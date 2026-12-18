@@ -1,11 +1,11 @@
-import { depthScale } from './anim';
+import { decayShake, depthScale, shakeOffset } from './anim';
 import { PW, obs, th } from './classic';
 import { circle, drawEncounter, drawWeather, hint } from './core';
 import { logEvent } from './diag';
 import { drawLampFloor, drawLampGlow, drawLampSigns, home, loc, logScreen, paintRogue, renderHUD } from './expedition';
 import { update } from './loop';
 import { IMG, body, play, playerMuzzle, screen, zombie } from './sprites';
-import { G, R, REDUCED, S, TAU, db, x } from './state';
+import { G, R, S, TAU, db, x } from './state';
 import type { Zombie } from './types';
 
 /* ===== Legibilidad: qué es cada zombi, qué amenaza y qué toca aprender ===== */
@@ -122,7 +122,7 @@ function vignette(){
  vigCache={w:G.W,h:G.H,g};return g;
 }
 export function draw(dt: number){
-x.save();if(G.shake>0){const sh=G.shake*(REDUCED?.3:1);x.translate((R()-.5)*sh,(R()-.5)*sh);G.shake-=dt*30}
+x.save();if(G.shake>0){const o=shakeOffset(G.now,G.shake);x.translate(G.W/2+o.x,G.H/2+o.y);x.rotate(o.r);x.translate(-G.W/2,-G.H/2);G.shake=decayShake(G.shake,dt)}
 x.drawImage(S,0,0);drawLampFloor();
 const drawObs=(o:{x:number,y:number})=>{const m=[IMG.crate,IMG.bush,IMG.rock][th()];if(m.width){const h=66*depthScale(o.y,G.H),w=h*m.width/m.height;x.save();x.fillStyle='rgba(0,0,0,.48)';x.beginPath();x.ellipse(o.x+5,o.y+24,Math.max(24,w*.42),10,0,0,TAU);x.fill();x.drawImage(m,o.x-w/2,o.y-h/2-4,w,h);x.fillStyle='rgba(255,214,150,.10)';x.beginPath();x.ellipse(o.x-6,o.y-16,17,8,-.5,0,TAU);x.fill();x.restore()}};
 for(const q of G.fx.acid||[])circle(x,q.x,q.y,7,'#9dff3b');

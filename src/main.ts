@@ -10,13 +10,13 @@ import { tickRescue } from './loop';
 import { spitMarkerRadius, teachWave } from './render';
 import { classicZombieHpFor, expectedOrbsFor, orbNeedFor } from './classic';
 import { dash, pause, play, size } from './sprites';
-import { GAIT, advanceGait, depthScale, frameIndex, lungePose, turnToward } from './anim';
+import { GAIT, advanceGait, decayShake, depthScale, frameIndex, lungePose, shakeOffset, turnToward } from './anim';
 import { BOSS_FURY, bossChargeDamage, bossMiniHordeSize, tickBoss } from './boss';
 import { loop } from './render';
 
 // Guardado versionado expuesto en window.Farola para los tests de
 // humo, que verifican el build real.
-(window as unknown as { Farola: object }).Farola = { loadSave, storeSave, KITS, keeperBurnDps, dimmerDrain, dimmerRange, dimmerChanneling, caravanReward, waveSizeFor, spawnInterval, lampDrain, scrapLightGain, zombieHpFor, classicZombieHpFor, orbNeedFor, expectedOrbsFor, G, hint, confirmHint, teachWave, GAIT, advanceGait, depthScale, frameIndex, lungePose, turnToward, BOSS_FURY, bossChargeDamage, bossMiniHordeSize, tickBoss, tickRescue, spitMarkerRadius, logEvent, readLog, clearLog, logText, EVO_SWAP_SCRAP, evolutionShop, size };
+(window as unknown as { Farola: object }).Farola = { loadSave, storeSave, KITS, keeperBurnDps, dimmerDrain, dimmerRange, dimmerChanneling, caravanReward, waveSizeFor, spawnInterval, lampDrain, scrapLightGain, zombieHpFor, classicZombieHpFor, orbNeedFor, expectedOrbsFor, G, hint, confirmHint, teachWave, GAIT, advanceGait, depthScale, frameIndex, lungePose, turnToward, BOSS_FURY, bossChargeDamage, bossMiniHordeSize, tickBoss, tickRescue, spitMarkerRadius, logEvent, readLog, clearLog, logText, EVO_SWAP_SCRAP, evolutionShop, size, shakeOffset, decayShake };
 
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();

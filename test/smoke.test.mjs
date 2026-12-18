@@ -481,3 +481,21 @@ test('teclas: al perder el foco se sueltan todas', () => {
   for (const fn of listeners.blur) fn();
   assert.ok(!F.G.keys.d, 'tecla liberada');
 });
+
+test('gráficos: sacudida suave, acotada y que se apaga sola', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  // Continua: dos instantes muy próximos dan offsets próximos (sin saltos).
+  const a = F.shakeOffset(1.000, 10), b = F.shakeOffset(1.004, 10);
+  assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < 4, 'sin saltos entre frames');
+  // Acotada aunque el golpe sea enorme.
+  for (let t = 0; t < 2; t += .05) {
+    const o = F.shakeOffset(t, 999);
+    assert.ok(Math.abs(o.x) <= 18 && Math.abs(o.y) <= 18);
+  }
+  // Se apaga en menos de un segundo desde un golpe fuerte.
+  let s = 16, t = 0;
+  while (s > 0 && t < 2) { s = F.decayShake(s, 1 / 60); t += 1 / 60; }
+  assert.equal(s, 0);
+  assert.ok(t < 1, `apagada en ${t.toFixed(2)} s`);
+});

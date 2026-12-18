@@ -66,6 +66,25 @@ export function turnToward(cur: number, target: number, maxRate: number, dt: num
   return cur + step;
 }
 
+/* Sacudida de cámara suave: suma de senos a frecuencias no
+   múltiplas en vez de un salto aleatorio por frame. Se lee como
+   impacto, no como vídeo con interferencias, y en pausa (tiempo
+   detenido) se queda quieta en lugar de seguir temblando. */
+export function shakeOffset(now: number, amt: number) {
+  const a = Math.min(18, amt) * (REDUCED ? .3 : 1);
+  return {
+    x: a * (.62 * Math.sin(now * 47.3) + .38 * Math.sin(now * 83.9 + 1.7)),
+    y: a * (.62 * Math.sin(now * 53.1 + .6) + .38 * Math.sin(now * 91.7 + 2.9)),
+    r: a * .0016 * Math.sin(now * 61.3 + .3),
+  };
+}
+/* Caída exponencial más un pequeño tramo lineal: los golpes
+   fuertes se notan al principio y se apagan sin corte seco. */
+export function decayShake(amt: number, dt: number) {
+  const v = amt * Math.exp(-dt * 7) - dt * 6;
+  return v > .25 ? v : 0;
+}
+
 type Ent = Vec & AnimState;
 
 /* Avanza el ciclo de paso según el desplazamiento real desde el
