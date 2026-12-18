@@ -1196,10 +1196,25 @@ export function renderRogueHUD() {
     '</small></div><div class="goal">' +
     tag +
     '</div>';
-  if (labels !== G.lastHUD) {
-    hud.innerHTML = labels;
-    G.lastHUD = labels;
-  }
+  setHUD(labels);
+}
+/* El HUD se reconstruye cuando cambia su texto; para que las barras
+   se deslicen (transición CSS) y no salten, cada barra nueva arranca
+   en el ancho que tenía la anterior y luego se lleva al nuevo. */
+let hudWidths: string[] = [];
+export function setHUD(html: string) {
+  if (html === G.lastHUD) return;
+  if (!G.lastHUD) hudWidths = [];
+  const widths = Array.from(html.matchAll(/width:(\d+(?:\.\d+)?)%/g), (m) => m[1] + '%');
+  hud.innerHTML = html;
+  G.lastHUD = html;
+  hud.querySelectorAll<HTMLElement>('.track i').forEach((bar, k) => {
+    if (hudWidths[k] === undefined || hudWidths[k] === widths[k]) return;
+    bar.style.width = hudWidths[k];
+    void bar.offsetWidth; // fuerza el estilo inicial antes de animar
+    bar.style.width = widths[k];
+  });
+  hudWidths = widths;
 }
 
 /* Registro de errores (diag.ts): verlo y copiarlo desde el menú o
@@ -1688,8 +1703,5 @@ export function renderHUD() {
         objective +
         '</div>'
       : '');
-  if (next !== G.lastHUD) {
-    hud.innerHTML = next;
-    G.lastHUD = next;
-  }
+  setHUD(next);
 }
