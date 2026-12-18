@@ -210,3 +210,35 @@ test('balance: orbes de mejora escasos por oleada', () => {
   assert.ok(F.expectedOrbsFor(6, F.waveSizeFor(6, null, 'normal')) <= 4);
   assert.ok(F.expectedOrbsFor(12, F.waveSizeFor(12, null, 'normal')) <= 5);
 });
+
+test('animación: el paso avanza con la distancia y se funde a reposo', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  const e = { x: 0, y: 0 };
+  F.advanceGait(e, 1 / 60, F.GAIT.player, 0, 0);
+  const gait0 = e.gait;
+  // Recorre media zancada: la fase avanza media vuelta, no por reloj.
+  for (let i = 0; i < 30; i++) { e.x += F.GAIT.player.stride / 60; F.advanceGait(e, 1 / 60, F.GAIT.player, 0, 0); }
+  assert.ok(e.gait - gait0 > Math.PI * .8, `fase avanzada: ${e.gait - gait0}`);
+  assert.ok(e.gaitAmt > .5, 'a plena marcha la amplitud sube');
+  // Al parar, la amplitud se funde a reposo sin corte brusco.
+  for (let i = 0; i < 90; i++) F.advanceGait(e, 1 / 60, F.GAIT.player, 0, 0);
+  assert.ok(e.gaitAmt < .1, `en reposo: ${e.gaitAmt}`);
+});
+
+test('animación: giro con inercia y embestida con anticipación', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  // El giro tiene techo de velocidad angular y envuelve bien.
+  const step = F.turnToward(0, Math.PI, 2.3, 1 / 60);
+  assert.ok(step > 0 && step <= 2.3 / 60 + 1e-9, `paso de giro: ${step}`);
+  assert.ok(F.turnToward(3.1, -3.1, 13, 1 / 60) > 3.1, 'cruza el ±π por el camino corto');
+  // La embestida primero se echa atrás y luego se lanza.
+  assert.ok(F.lungePose(.16) < -.5, 'anticipación hacia atrás');
+  assert.ok(F.lungePose(.48) > 1.4, 'impacto hacia delante');
+  assert.ok(Math.abs(F.lungePose(.85)) < .01, 'vuelve a cero al cerrar el ciclo');
+  // Cada tipo tiene su ritmo: el rápido pisa corto, el Capataz largo.
+  assert.ok(F.GAIT.fast.stride < F.GAIT.normal.stride);
+  assert.ok(F.GAIT.boss.stride > F.GAIT.brute.stride);
+  assert.ok(F.GAIT.brute.bob < F.GAIT.fast.bob, 'el blindado rebota menos');
+});
