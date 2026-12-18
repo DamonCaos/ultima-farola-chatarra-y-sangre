@@ -77,7 +77,7 @@ export function tinted(i: HTMLImageElement, col: string) {
 /* Frame según tipo y fase del paso. El escupidor reserva sus
    frames 1-2 para escupir (orbe y chorro); el Capataz es el
    blindado a escala mayor y el que va al poste, el normal. */
-function zombieFrame(z: Zombie) {
+function zombieFrame(z: Zombie, dead = false) {
   const base =
     z.kind === 'boss' || z.kind === 'brute'
       ? 'zom-brute'
@@ -88,6 +88,7 @@ function zombieFrame(z: Zombie) {
           : z.kind === 'spit' || (z.spit && z.kind === 'normal')
             ? 'zom-spit'
             : 'zom';
+  if (dead && z.shownFrame && IMG[z.shownFrame]) return IMG[z.shownFrame];
   if (base === 'zom-spit' && (z.atkAmt || 0) > 0.3) return IMG[base + '-ms' + ((z.sc ?? 1) < 0.45 ? 2 : 1)];
   return IMG[base + '-ms' + frameIndex(z.gait || 0, MS[base], z.gaitAmt || 0)];
 }
@@ -122,6 +123,35 @@ export function corpseAlpha(t: number) {
    profundidad y formas sueltas (sombra, ojos, cañón). Con Phaser,
    engine.ts lo convierte en sprites y gráficos ordenados por
    profundidad; sin Phaser, drawSpec lo pinta en el canvas igual. */
+/* Animaciones nativas de Phaser con los frames que existen: el
+   jugador tiene 2 de avance y 1 de guardia agachado apuntando; el
+   zombi normal, 4 de avance. No hay frames de daño, muerte ni
+   disparo: esos estados siguen con el destello, la sacudida y la
+   caída que se aplican al sprite. frameRate = frames por ciclo ×
+   ciclos por segundo a la velocidad de referencia (ref / zancada),
+   y speed escala con la velocidad real: el paso no patina. */
+export type AnimKey = 'player-walk' | 'player-guard' | 'zom-walk' | 'zom-idle';
+export const ANIMS: Record<AnimKey, { frames: string[]; frameRate: number }> = {
+  'player-walk': { frames: ['player-ms0', 'player-ms1'], frameRate: (2 * 150) / 104 },
+  'player-guard': { frames: ['player-ms2'], frameRate: 1 },
+  'zom-walk': { frames: ['zom-ms0', 'zom-ms1', 'zom-ms2', 'zom-ms3'], frameRate: (4 * 70) / 66 },
+  'zom-idle': { frames: ['zom-ms0'], frameRate: 1 },
+};
+/* Qué animación toca a una entidad: andando o quieta, ritmo según su
+   velocidad (0,25-2 veces el de referencia) y frame de arranque según
+   su fase de paso, para que dos zombis iguales no vayan sincronizados. */
+export function animFor(kind: 'player' | 'normal', e: { gait?: number; gaitAmt?: number; spd?: number }) {
+  const g = GAIT[kind],
+    moving = (e.gaitAmt || 0) > (kind === 'player' ? 0.18 : 0.12),
+    key: AnimKey =
+      kind === 'player' ? (moving ? 'player-walk' : 'player-guard') : moving ? 'zom-walk' : 'zom-idle';
+  const n = ANIMS[key].frames.length;
+  return {
+    key,
+    speed: moving ? Math.max(0.25, Math.min(2, (e.spd || 0) / g.ref)) : 1,
+    start: frameIndex(e.gait || 0, n, 1),
+  };
+}
 export type Prim =
   | { t: 'ellipse'; x: number; y: number; rx: number; ry: number; c: number; a: number; rot?: number }
   | { t: 'circle'; x: number; y: number; r: number; c: number; a: number }
@@ -141,6 +171,10 @@ export interface ActorSpec {
   alpha: number;
   depth: number;
   flash?: { img: HTMLCanvasElement; a: number };
+  // Animación nativa de Phaser (solo jugador y zombi normal, sin
+  // tinte): clave, ritmo relativo y frame con el que arranca. Sin
+  // Phaser se ignora y manda img, elegida por la fase del paso.
+  anim?: { key: AnimKey; speed: number; start: number };
   // Entidad dueña (jugador o zombi): con Phaser conserva su sprite.
   owner?: object;
   pre: Prim[];
@@ -204,7 +238,7 @@ function local(s: ActorSpec, lx: number, ly: number) {
   return { x: s.x + ax * c - ay * n, y: s.y + ax * n + ay * c };
 }
 export function zombieSpec(z: Zombie, col: string, dead = -1): ActorSpec | null {
-  const i = zombieFrame(z);
+  const i = zombieFrame(z, dead >= 0);
   if (!i || !i.complete || !i.width) return null;
   const g = GAIT[z.kind],
     frozen = G.fx.hielo > 0,
@@ -267,6 +301,8 @@ export function zombieSpec(z: Zombie, col: string, dead = -1): ActorSpec | null 
   // Impacto: destello blanco que se funde sobre el sprite, no una
   // silueta blanca plana que borraba al zombi.
   if (hitK > 0 && dead < 0) s.flash = { img: tinted(i, '#ffffff') as HTMLCanvasElement, a: hitK * 0.45 };
+  // Zombi normal vivo y sin tinte: animación nativa de Phaser.
+  if (dead < 0 && !col && z.kind === 'normal' && !z.spit) s.anim = animFor('normal', z);
   // Ojos brillantes en furia: dos brasas que se leen en la horda.
   if (z.boss && z.enraged)
     for (const ex of [w * 0.1 - 4, w * 0.1 + 5]) {
@@ -347,6 +383,8 @@ export function bodySpec(o: Vec, a: number, r: number, alpha = 1): ActorSpec | n
     ],
     post: [],
   };
+  // Jugador sin tinte (no los clones): animación nativa de Phaser.
+  if (o === G.p && !(G.fx.mini > 0)) s.anim = animFor('player', G.p);
   // Cañón orientado: cuando el objetivo cae arriba/abajo, el
   // rifle del sprite (horizontal) no basta; se dibuja el cañón
   // girado hacia el disparo desde las manos.

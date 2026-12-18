@@ -76,6 +76,9 @@ export interface Player extends Vec, AnimState {
 export type ZombieKind = 'normal' | 'fast' | 'brute' | 'spit' | 'sapper' | 'boss' | 'dimmer';
 
 export interface Zombie extends Vec, AnimState {
+  // Frame que Phaser mostraba en el último fotograma (animación nativa);
+  // el cadáver arranca de ese mismo frame para que no haya salto.
+  shownFrame?: string;
   r: number;
   kind: ZombieKind;
   hp: number;

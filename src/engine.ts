@@ -6,7 +6,7 @@
 import Phaser from 'phaser';
 import { keyDown, keyUp, pointerDown, pointerMove, pointerUp, releaseAll } from './input';
 import { tick } from './render';
-import { groundRes, size, texKey } from './sprites';
+import { ANIMS, IMG, groundRes, size, texKey, tinted } from './sprites';
 import type { ActorSpec, Prim } from './sprites';
 import { CU, G, S, c, hud } from './state';
 
@@ -161,6 +161,9 @@ export function bootPhaser(): boolean {
        fotogramas; los que sobran se ocultan y vuelven a la reserva. */
     private syncActors(list: ActorSpec[]) {
       const n = ++this.frameNo;
+      // En pausa, aviso abierto o parón de impacto las animaciones se
+      // congelan como el resto del juego.
+      const running = G.state === 'play' && !G.modal && !(G.fx && G.fx.stop > 0);
       for (const slot of this.loose) this.release(slot);
       this.loose.length = 0;
       // Primero se marcan los dueños presentes y se liberan los ausentes
@@ -190,14 +193,48 @@ export function bootPhaser(): boolean {
           this.hide(slot);
           continue;
         }
-        place(slot.sprite.setTexture(key), s, s.alpha, s.depth);
-        if (s.flash) {
-          const fk = this.texture(s.flash.img, s.pixel);
+        const spr = slot.sprite;
+        let flashImg = s.flash?.img;
+        if (s.anim && this.animsReady()) {
+          // Animación nativa: Phaser elige el frame; solo se cambia de
+          // animación al pasar de andar a quieto, sin reiniciar el ciclo.
+          // (Un sprite reciclado puede traer su animación anterior parada.)
+          if (!spr.anims.isPlaying || spr.anims.currentAnim?.key !== s.anim.key)
+            spr.play({ key: s.anim.key, startFrame: s.anim.start });
+          spr.anims.timeScale = running ? s.anim.speed : 0;
+          const shown = spr.frame.texture.key;
+          if (s.owner) (s.owner as { shownFrame?: string }).shownFrame = shown;
+          // El destello de impacto sigue la silueta del frame que se ve.
+          if (flashImg && IMG[shown]) flashImg = tinted(IMG[shown], '#ffffff') as HTMLCanvasElement;
+        } else {
+          if (spr.anims.isPlaying) spr.anims.stop();
+          spr.setTexture(key);
+        }
+        place(spr, s, s.alpha, s.depth);
+        if (s.flash && flashImg) {
+          const fk = this.texture(flashImg, s.pixel);
           place(slot.flash.setTexture(fk), s, s.alpha * s.flash.a, s.depth + 0.0002);
         } else slot.flash.setVisible(false);
         shapes(slot.pre, s.pre, s.alpha, s.depth - 0.0001);
         shapes(slot.post, s.post, s.alpha, s.depth + 0.0003);
       }
+    }
+    /* Registra las animaciones la primera vez que todos sus frames
+       están cargados (las imágenes llegan en segundo plano). */
+    private animsOk = false;
+    private animsReady() {
+      if (this.animsOk) return true;
+      const keys = Object.values(ANIMS).flatMap((a) => a.frames);
+      if (!keys.every((k) => IMG[k]?.complete && IMG[k].width)) return false;
+      for (const k of keys) this.texture(IMG[k], true);
+      for (const [key, a] of Object.entries(ANIMS))
+        this.anims.create({
+          key,
+          frames: a.frames.map((f) => ({ key: f })),
+          frameRate: a.frameRate,
+          repeat: -1,
+        });
+      return (this.animsOk = true);
     }
     private take(): Slot {
       return (
