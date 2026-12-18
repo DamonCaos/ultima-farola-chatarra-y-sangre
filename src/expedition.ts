@@ -660,7 +660,7 @@ export function rogueHit(z: Zombie) {
   }
   if (crit && q.kit === 'marks' && q.motes.length < 24)
     q.motes.push({ x: z.x, y: z.y - 15, t: 0.58, label: Math.round(damage) });
-  hurt(z, damage);
+  hurt(z, damage, crit);
 }
 export function rogueDash(near: number = 0) {
   const q = G.runR;

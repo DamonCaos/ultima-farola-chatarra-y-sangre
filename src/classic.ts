@@ -1,4 +1,5 @@
 import { OPTS, sfxBoom, sfxKill } from './settings';
+import { fx, fxOn } from './fxbus';
 import { BOSS_FURY } from './boss';
 import { hint, siege, siegeEntry } from './core';
 import { home, rogueEnemy, rogueKill } from './expedition';
@@ -292,7 +293,7 @@ export function orbNeedFor(wave: number) {
 export function expectedOrbsFor(wave: number, waveSize: number) {
   return waveSize / (orbNeedFor(wave) + 1);
 }
-export function hurt(z: Zombie, d: number) {
+export function hurt(z: Zombie, d: number, crit = false) {
   if (z.hp <= 0) return;
   if (z.boss && z.bossState === 'exposed') d *= BOSS_FURY.exposedDamageMult; // expuesto tras fallar la carga (boss.ts)
   z.hp -= d;
@@ -300,6 +301,11 @@ export function hurt(z: Zombie, d: number) {
   blood(z.x, z.y - z.r * 1.1, '#a3121c', 3, z.hitA);
   if (z.hp <= 0) {
     G.dead.push({ z, t: 0 });
+    if (fxOn()) {
+      fx({ t: 'kill', z, crit });
+      if (z.boss) fx({ t: 'punch', k: 0.05 });
+      else if (crit) fx({ t: 'punch', k: 0.018 });
+    }
     G.stats.kills++;
     if (G.dead.length > 40) G.dead.shift();
     if (z.boss) {
@@ -318,6 +324,7 @@ export function hurt(z: Zombie, d: number) {
     if (G.p.boom && R() < 0.25 * G.p.boom) {
       blood(z.x, z.y, '#ff9a2e', 25);
       sfxBoom();
+      if (fxOn()) fx({ t: 'punch', k: 0.03 });
       G.Z.forEach((o) => {
         if (Math.hypot(o.x - z.x, o.y - z.y) < 75) hurt(o, 20 + G.wave * 5);
       });

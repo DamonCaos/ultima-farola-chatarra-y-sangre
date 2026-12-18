@@ -42,6 +42,7 @@ export interface AnimState {
   atkAmt?: number;
   hitA?: number;
   born?: number; // segundos desde que apareció (fundido de entrada)
+  rise?: number; // 1 si nació a la vista: con Phaser sale del suelo
 }
 
 export interface Player extends Vec, AnimState {

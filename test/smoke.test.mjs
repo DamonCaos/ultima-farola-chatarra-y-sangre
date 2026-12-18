@@ -661,3 +661,48 @@ test('cámara: mundo mayor que la pantalla, sigue al jugador sin salirse', () =>
   assert.ok(F.inView(F.G.p.x, F.G.p.y), 'el jugador se ve');
   assert.ok(!F.inView(0, 0), 'la esquina opuesta queda fuera');
 });
+
+test('efectos: la lógica avisa de muertes y críticos solo si alguien escucha', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  F.G.W = 1280; F.G.H = 800; F.G.wave = 1; F.G.runR = null;
+  F.G.p = { x: 0, y: 0, hp: 100, max: 100, vamp: 0, boom: 0, kc: 0, need: 99, luck: 0 };
+  F.G.F = []; F.G.D = []; F.G.dead = []; F.G.fx = { stop: 0 };
+  const mk = () => ({ x: 100, y: 100, r: 13, kind: 'normal', hp: 5, max: 5, sp: 50, col: '#7f9e66', hit: 0, ph: 0 });
+  // Sin Phaser nadie escucha: matar no falla ni emite nada.
+  assert.equal(F.fxOn(), false);
+  const a = mk(); F.G.Z = [a]; F.hurt(a, 10);
+  assert.equal(F.G.dead.length, 1);
+  const got = [];
+  F.onFx((e) => got.push(e));
+  const b = mk(); F.G.Z = [b]; F.hurt(b, 10, true);
+  assert.deepEqual(got.map((e) => e.t), ['kill', 'punch']);
+  assert.equal(got[0].z, b);
+  assert.equal(got[0].crit, true);
+  // Un golpe que no mata no emite muerte; el balance no cambia.
+  got.length = 0;
+  const c = mk(); c.hp = 50; F.G.Z = [c]; F.hurt(c, 10);
+  assert.equal(got.length, 0);
+  assert.equal(c.hp, 40);
+  F.onFx(null);
+});
+
+test('efectos: nacer a la vista marca la salida del suelo; fuera, no', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  F.G.p = { x: F.G.W / 2, y: F.G.H / 2, mvx: 0, mvy: 0 };
+  F.G.fx = { hielo: 0 };
+  F.snapCamera();
+  const seen = { x: F.G.p.x + 50, y: F.G.p.y, r: 13, kind: 'normal', hp: 5, max: 5, sp: 50, hit: 0, ph: 0 };
+  const far = { x: -26, y: 10, r: 13, kind: 'normal', hp: 5, max: 5, sp: 50, hit: 0, ph: 0 };
+  F.G.Z = [seen, far];
+  const got = [];
+  F.onFx((e) => got.push(e));
+  F.tickAnim(1 / 60);
+  assert.equal(seen.rise, 1);
+  assert.ok(!far.rise, 'el que nace fuera de la vista no sale del suelo');
+  assert.equal(got.filter((e) => e.t === 'spawn').length, 1);
+  F.tickAnim(1 / 60);
+  assert.equal(got.filter((e) => e.t === 'spawn').length, 1, 'solo al nacer');
+  F.onFx(null);
+});

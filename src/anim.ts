@@ -8,6 +8,8 @@
 // rebote con doble frecuencia (dos apoyos por ciclo), inclinación
 // hacia el avance, sombra que respira con el rebote y giro con
 // inercia en vez de salto instantáneo de ángulo.
+import { inView } from './camera';
+import { fx, fxOn } from './fxbus';
 import { G, REDUCED, TAU } from './state';
 import type { AnimState, Vec, ZombieKind } from './types';
 
@@ -289,8 +291,11 @@ export function lungePose(atkT: number) {
 export function tickAnim(dt: number) {
   if (!G.p) return;
   const footfall = advanceGait(G.p, dt, GAIT.player, G.p.a, 0);
-  // Polvo en el apoyo cuando corre de verdad: el suelo responde.
-  if (footfall && (G.p.spd || 0) > 125 && G.F.length < 420 && !REDUCED) {
+  // Polvo en el apoyo cuando corre de verdad: el suelo responde. Con
+  // Phaser escuchando lo pinta su emisor de partículas (phaserfx.ts).
+  if (footfall && (G.p.spd || 0) > 125 && fxOn() && !REDUCED)
+    fx({ t: 'step', x: G.p.x, y: G.p.y + 14, vx: G.p.mvx || 0, heavy: false });
+  else if (footfall && (G.p.spd || 0) > 125 && G.F.length < 420 && !REDUCED) {
     G.F.push({
       x: G.p.x - (G.p.mvx || 0) * 0.04,
       y: G.p.y + 14,
@@ -301,9 +306,31 @@ export function tickAnim(dt: number) {
     });
   }
   const frozen = G.fx.hielo > 0;
+  const listening = fxOn() && !REDUCED;
   for (const z of G.Z) {
+    // Recién nacido a la vista (invocación): sale del suelo.
+    if (z.born === undefined && listening && inView(z.x, z.y, -10)) {
+      z.rise = 1;
+      fx({ t: 'spawn', z });
+    }
     z.born = (z.born || 0) + dt;
-    advanceGait(z, dt, GAIT[z.kind], z.face ?? Math.atan2(G.p.y - z.y, G.p.x - z.x), z.ph, frozen);
+    const step = advanceGait(
+      z,
+      dt,
+      GAIT[z.kind],
+      z.face ?? Math.atan2(G.p.y - z.y, G.p.x - z.x),
+      z.ph,
+      frozen,
+    );
+    // Pisadas de la horda que se ve: polvo; los pesados, más.
+    if (step && listening && inView(z.x, z.y, 30))
+      fx({
+        t: 'step',
+        x: z.x,
+        y: z.y + z.r * 0.95,
+        vx: z.mvx || 0,
+        heavy: z.kind === 'brute' || z.kind === 'boss',
+      });
     const atkTarget = z.atk && !frozen ? 1 : 0;
     z.atkAmt = (z.atkAmt || 0) + clamp(atkTarget - (z.atkAmt || 0), -6 * dt, 6 * dt);
     if ((z.atkAmt || 0) > 0.01) z.atkT = (z.atkT || 0) + dt * (z.atkAmt || 0);

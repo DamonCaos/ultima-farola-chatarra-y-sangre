@@ -1,4 +1,5 @@
 import { inView } from './camera';
+import { fx, fxOn } from './fxbus';
 import { sfxBoom, sfxShot } from './settings';
 import { tickAnim } from './anim';
 import { tickBoss } from './boss';
@@ -17,7 +18,7 @@ import {
   updateLamp,
   win,
 } from './expedition';
-import { beep, next, screen } from './sprites';
+import { beep, next, playerMuzzle, screen } from './sprites';
 import { DAWN, G, R, TAU } from './state';
 import type { Zombie } from './types';
 
@@ -292,6 +293,10 @@ export function update(dt: number) {
         );
       beep(220, 0.07, 'square', 0.025);
       sfxShot();
+      if (fxOn()) {
+        const m = playerMuzzle(G.fx.gigante > 0 ? 38 : 15);
+        fx({ t: 'shot', x: m.x, y: m.y, a: G.p.a });
+      }
     }
   }
   if (G.fx.nova > 0 && (G.fx.nt = (G.fx.nt || 0) - dt) <= 0) {
@@ -478,7 +483,10 @@ export function update(dt: number) {
       b.seen.add(z);
       z.hitA = Math.atan2(b.vy, b.vx);
       if (G.runR) rogueHit(z);
-      else hurt(z, G.p.dmg * (G.fx.furia > 0 ? 3 : 1) * (R() < G.p.crit ? 3 : 1));
+      else {
+        const crit = R() < G.p.crit;
+        hurt(z, G.p.dmg * (G.fx.furia > 0 ? 3 : 1) * (crit ? 3 : 1), crit);
+      }
       if (G.p.kb && !z.boss) {
         z.x += (b.vx / 560) * G.p.kb;
         z.y += (b.vy / 560) * G.p.kb;
@@ -486,6 +494,7 @@ export function update(dt: number) {
       if (b.boom) {
         blood(b.x, b.y, '#ff9a2e', 14);
         sfxBoom();
+        if (fxOn()) fx({ t: 'punch', k: 0.02 });
         G.shake = 4;
         G.Z.forEach((o) => {
           if (Math.hypot(o.x - b.x, o.y - b.y) < 60) hurt(o, G.p.dmg);

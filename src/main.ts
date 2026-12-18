@@ -6,6 +6,7 @@ import { G, c, loadSave, storeSave } from './state';
 import { confirmHint, hint } from './core';
 import { keyDown, keyUp, pointerDown, pointerMove, pointerUp, releaseAll } from './input';
 import { bootPhaser } from './engine';
+import { fxOn, onFx } from './fxbus';
 import { cameraTarget, inView, snapCamera, updateCamera, worldSize } from './camera';
 import { clearLog, installErrorCapture, logEvent, logText, readLog } from './diag';
 import {
@@ -29,6 +30,7 @@ import { spitMarkerRadius, teachWave } from './render';
 import { classicZombieHpFor, expectedOrbsFor, hurt, orbNeedFor } from './classic';
 import { CORPSE_TIME, corpseAlpha, corpseFall, dashAngle, size } from './sprites';
 import {
+  tickAnim,
   GAIT,
   advanceGait,
   artScale,
@@ -113,6 +115,9 @@ import { pips } from './expedition';
   updateCamera,
   snapCamera,
   inView,
+  onFx,
+  fxOn,
+  tickAnim,
 };
 
 /* Phaser lleva el bucle, la entrada y el escalado (engine.ts). Si no
