@@ -572,8 +572,10 @@ export function drawLampFloor(){
   x.save();x.fillStyle='rgba(255,232,180,.5)';
   for(let i=0;i<22;i++){const ph=i*2.39996,rr=r*(.18+.74*((i*37)%23)/23),mx=l.x+Math.cos(ph+G.now*.05)*rr,my=l.y+Math.sin(ph*1.7+G.now*.07)*rr*.72;x.globalAlpha=.10+.16*(.5+.5*Math.sin(G.now*1.3+i));x.fillRect(mx,my,1.6,1.6)}
   x.restore();
-  x.lineWidth=1.5;x.strokeStyle='rgba('+c+',.38)';x.beginPath();x.arc(l.x,l.y,r,0,TAU);x.stroke();
-  x.lineWidth=5;x.strokeStyle='rgba('+c+',.07)';x.beginPath();x.arc(l.x,l.y,r+3,0,TAU);x.stroke();
+  // Borde del círculo seguro: se sigue leyendo, pero como luz que
+  // se apaga (halo ancho y tenue + línea fina) y no como un aro dibujado.
+  x.lineWidth=9;x.strokeStyle='rgba('+c+',.05)';x.beginPath();x.arc(l.x,l.y,r-2,0,TAU);x.stroke();
+  x.lineWidth=1.2;x.strokeStyle='rgba('+c+',.24)';x.beginPath();x.arc(l.x,l.y,r,0,TAU);x.stroke();
  }
  const f=fuseLoc();if(f){const g=x.createRadialGradient(f.x,f.y,1,f.x,f.y,55);g.addColorStop(0,'#46def188');g.addColorStop(1,'#46def100');circle(x,f.x,f.y,55,g)}
 }

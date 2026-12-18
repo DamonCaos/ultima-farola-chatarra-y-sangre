@@ -158,7 +158,11 @@ if(G.fx.laser>0){const a=G.now*3.5,L=G.W+G.H;x.lineWidth=14;x.strokeStyle='#ff20
 if(G.fx.trail)for(const tr of G.fx.trail){x.globalAlpha=Math.max(0,tr.t*1.6);circle(x,tr.x,tr.y,5+tr.t*24,'#9fd0ff')}
 const g=x.createRadialGradient(G.p.x,G.p.y,40,G.p.x,G.p.y,Math.max(260,Math.min(G.W,G.H)*.68));g.addColorStop(0,'#ffd27a14');g.addColorStop(.55,'#0a122600');g.addColorStop(.82,G.lamp?'#04081266':'#04060eb8');g.addColorStop(1,G.lamp?'#02050dcc':'#02040af2');x.fillStyle=g;x.fillRect(-20,-20,G.W+40,G.H+40);x.fillStyle=vignette();x.fillRect(-20,-20,G.W+40,G.H+40);
 x.globalCompositeOperation='lighter';drawLampGlow();
-const muz=playerMuzzle(G.fx.gigante>0?38:15);const cone=x.createRadialGradient(muz.x,muz.y,10,muz.x,muz.y,260);cone.addColorStop(0,'#ffe9b044');cone.addColorStop(1,'#0000');x.fillStyle=cone;x.beginPath();x.moveTo(muz.x,muz.y);x.arc(muz.x,muz.y,260,muz.va-.4,muz.va+.4);x.fill();
+const muz=playerMuzzle(G.fx.gigante>0?38:15);// Linterna con bordes difuminados: cuñas apiladas de anchura
+// creciente (el centro suma más luz que los bordes) y caída suave
+// con la distancia. Antes era una sola cuña de bordes duros.
+const cone=x.createRadialGradient(muz.x,muz.y,6,muz.x,muz.y,280);cone.addColorStop(0,'rgba(255,233,176,.034)');cone.addColorStop(.45,'rgba(255,233,176,.019)');cone.addColorStop(1,'rgba(255,233,176,0)');x.fillStyle=cone;
+for(let i=0;i<10;i++){const half=.1+i*.042;x.beginPath();x.moveTo(muz.x,muz.y);x.arc(muz.x,muz.y,280,muz.va-half,muz.va+half);x.closePath();x.fill()}
 if(G.p.cd>G.p.rate*.7){const va=muz.va,mx=muz.x+Math.cos(va)*6,my=muz.y+Math.sin(va)*6;const mg=x.createRadialGradient(mx,my,0,mx,my,20);mg.addColorStop(0,'rgba(255,246,214,.95)');mg.addColorStop(.4,'rgba(255,177,59,.55)');mg.addColorStop(1,'rgba(255,177,59,0)');circle(x,mx,my,20,mg);x.save();x.translate(mx,my);x.rotate(va);x.fillStyle='#fff3cf';x.beginPath();x.moveTo(13,0);x.lineTo(0,-4);x.lineTo(-7,0);x.lineTo(0,4);x.closePath();x.fill();x.restore()}
 for(const b of G.B){x.lineCap='round';x.strokeStyle=b.boom?'#ff6a2a55':'#ffe7a044';x.lineWidth=b.boom?9:6;x.beginPath();x.moveTo(b.x,b.y);x.lineTo(b.x-b.vx*.04,b.y-b.vy*.04);x.stroke();x.strokeStyle=b.boom?'#ff8a3c':'#fff0bc';x.lineWidth=b.boom?4.5:2.4;x.beginPath();x.moveTo(b.x,b.y);x.lineTo(b.x-b.vx*.028,b.y-b.vy*.028);x.stroke()}
 x.globalCompositeOperation='source-over';drawLampSigns();
