@@ -167,7 +167,9 @@ export function rogueEnemy(z: Zombie){
  else if(G.wave>=5&&r>.84){z.r=19;z.hp*=1.65;z.sp*=.72;z.kind='brute'}
  if((G.wave===12||G.wave===13)&&!q.bossDone&&G.left<=(G.wave===13?12:9)){
   q.bossDone=true;
-  Object.assign(z,{boss:1,kind:'boss',r:35,hp:(G.wave===13?1150:980)*diffF(),sp:72,col:'#e45b52'});z.sapper=false;
+  // +10 % de vida sobre el diseño anterior: la fase 2 (furia a
+  // media vida, boss.ts) tiene que durar lo bastante para vivirse.
+  Object.assign(z,{boss:1,kind:'boss',r:35,hp:(G.wave===13?1265:1080)*diffF(),sp:72,col:'#e45b52'});z.sapper=false;
   G.fx.msg={t:2.2,n:'EL CAPATAZ',col:'#ff5d4d'};G.shake=Math.max(G.shake,10);G.fx.stop=Math.max(G.fx.stop||0,.12);beep(55,.7,'sawtooth',.16);
  }
  z.max=z.hp;
@@ -262,8 +264,11 @@ export function discharge(){
 export function rogueKill(z: Zombie){
  const q=G.runR;
  if(++q.serial%4===0||z.boss||z.sapper||z.kind==='dimmer'){
-  q.drops.push({x:Math.max(12,Math.min(G.W-12,z.x)),y:Math.max(13,Math.min(G.H-13,z.y)),val:z.boss?12:z.sapper||z.kind==='dimmer'?3:2,t0:G.now});
+  // Tumbar al Capataz tras su furia paga más: 16 de chatarra y
+  // +1 ficha sobre lo que ya daba la oleada.
+  q.drops.push({x:Math.max(12,Math.min(G.W-12,z.x)),y:Math.max(13,Math.min(G.H-13,z.y)),val:z.boss?(z.enraged?16:12):z.sapper||z.kind==='dimmer'?3:2,t0:G.now});
  }
+ if(z.boss&&z.enraged){q.earned+=1;if(q.motes.length<25)q.motes.push({x:z.x,y:z.y-30,t:.9,label:'+1 ficha · furia superada',scrap:true})}
  if(q.kit==='coil'){q.meter=Math.min(99,q.meter+3);return}
  if(q.kit!=='marks'||!z.mark)return;
  const r=62+rank('blast')*16+(q.ev.volatile?18:0),d=(18+G.wave*2+rank('blast')*7)*(q.ev.volatile?1.55:1);
@@ -428,7 +433,7 @@ export function paintRogue(){
 }
 export function renderRogueHUD(){
  const q=G.runR,hp=Math.max(0,Math.ceil(G.p.hp)),build=KITS[q.kit];
- let tag=q.caravan?'CARAVANA · '+Math.ceil(q.caravan.hp)+' vida · premio +12 ⛭ y +1 ficha si cruza':G.Z.some(z=>z.kind==='dimmer'&&z.channel)?'APAGADOR · Está estrechando la luz':blackout()?'APAGÓN · Relés '+G.lamp.relay.done+'/2 · '+(G.lamp.relay.progress>0?'Mantente quieto':'Sigue la señal cian'):
+ let tag=G.Z.some(z=>z.boss&&z.bossState==='exposed')?'CAPATAZ EXPUESTO · Daño +50%: castígalo ahora':G.Z.some(z=>z.boss&&z.enraged)?'CAPATAZ EN FURIA · Esquiva la carga roja y castiga la exposición':q.caravan?'CARAVANA · '+Math.ceil(q.caravan.hp)+' vida · premio +12 ⛭ y +1 ficha si cruza':G.Z.some(z=>z.kind==='dimmer'&&z.channel)?'APAGADOR · Está estrechando la luz':blackout()?'APAGÓN · Relés '+G.lamp.relay.done+'/2 · '+(G.lamp.relay.progress>0?'Mantente quieto':'Sigue la señal cian'):
  siege()?'ASEDIO · Farola '+Math.ceil(G.lamp.guard.hp)+'%'+(G.lamp.guard.repair>0?' · Reparando…':G.lamp.guard.spare&&G.lamp.guard.hp<=63?' · Acércate para reparar':'') :
  q.active==='acid'?'LLUVIA ÁCIDA · Sal de los círculos verdes':
  q.active==='bonus'?'DOBLE O NADA · '+q.earned+' fichas en juego':
