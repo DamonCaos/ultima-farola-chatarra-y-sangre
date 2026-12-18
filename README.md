@@ -21,6 +21,8 @@ Juego de supervivencia contra zombis visto desde arriba, en TypeScript con Vite 
 
 Desde la oleada 6 aparece el **Apagador** (anillo índigo y luna): se planta a distancia de la farola y canaliza un pulso que estrecha la luz mientras vive. No es el más duro, pero si lo ignoras juegas casi a oscuras: hay que priorizarlo.
 
+En la oleada 12 (y en la 13, doble o nada) manda **El Capataz**, y a media vida entra en **furia**: corre más, se para y brilla con un carril rojo antes de cargar en línea recta, y ruge para llamar una mini-horda desde los bordes haciendo temblar la farola y estrechando la luz. La carga se esquiva: si falla, queda expuesto unos segundos recibiendo daño extra. Tumbarlo tras la furia paga 16 de chatarra y +1 ficha.
+
 ## Evento: caravana de chatarra
 
 En la oleada 8 una caravana cruza la arena soltando chatarra. Los zombis cercanos la atacan: si llega al otro lado ganas 12 de chatarra y 1 ficha; si sobrevive hasta limpiar la oleada, 8 de chatarra y 1 ficha. Si cae, no hay premio.
@@ -60,6 +62,7 @@ src/core.ts           Encuentros especiales, derrota y escenario
 src/expedition.ts     Modo principal: kits, contratos, taller y oleadas
 src/sprites.ts        Sprites, menús y flujo de partida
 src/classic.ts        Variantes clásicas: mejoras, powerups y tienda
+src/boss.ts           Segunda fase del Capataz: furia, carga y rugido
 src/loop.ts           Bucle de juego con delta-time
 src/render.ts         Dibujo y legibilidad en pantalla
 src/style.css         Estilos (importados desde main.ts)
