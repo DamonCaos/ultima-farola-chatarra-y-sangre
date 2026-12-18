@@ -13,8 +13,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Sintaxis de los módulos
-        run: |
-          for f in js/*.js; do node --check "$f"; done
-      - name: Tests de humo
-        run: node --test test/smoke.test.mjs
+          cache: npm
+      - name: Instalar dependencias
+        run: npm ci
+      - name: Comprobar tipos
+        run: npm run typecheck
+      - name: Tests de humo (compila el build y lo prueba)
+        run: npm test
+      - name: Build de producción
+        run: npm run build
