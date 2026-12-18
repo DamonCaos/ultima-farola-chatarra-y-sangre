@@ -136,5 +136,5 @@ addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0});
 c.onpointerdown=e=>{joy={id:e.pointerId,ox:e.clientX,oy:e.clientY,x:e.clientX,y:e.clientY};c.setPointerCapture(e.pointerId)};
 c.onpointermove=e=>{if(joy&&e.pointerId==joy.id){const dx=e.clientX-joy.ox,dy=e.clientY-joy.oy,k=Math.min(1,40/(Math.hypot(dx,dy)||1));joy.x=joy.ox+dx*k;joy.y=joy.oy+dy*k}};
 c.onpointerup=c.onpointercancel=()=>joy=null;
-home();
+size();home();
 requestAnimationFrame(loop);
