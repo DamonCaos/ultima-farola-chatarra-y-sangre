@@ -49,18 +49,18 @@ export function kindMarker(z: Zombie){
 }
 export function teachWave(){
  if(G.wave===1){
-  hint('move','Muévete con el dedo o WASD · disparas solo');
-  if(G.runR)hint('scrap','Recoge la chatarra ⛭ · también alimenta la farola');
-  else if(G.lamp)hint('fuse','Sigue el fusible azul y tráelo a la farola');
-  else hint('dash','Esquiva con ⚡ o Espacio para salir de un cerco');
+  if(G.runR)hint('scrap','La luz es tu vida','Recoge chatarra para recargar la luz y mejorar tus habilidades.');
+  else if(G.lamp)hint('fuse','El fusible','Sigue el indicador azul, recoge el fusible y tráelo a la farola para encenderla.');
+  hint('move','Muévete y dispara solo','Muévete con el dedo o con WASD. Tu arma dispara sola al zombi más cercano: tu trabajo es posicionarte y esquivar.');
+  if(!G.runR&&!G.lamp)hint('dash','Esquiva','Pulsa ⚡ o Espacio para esquivar. Si esquivas rozando a un zombi, es esquiva perfecta y tiene premio.');
  }
  if(G.wave===2){
-  if(G.runR&&G.runR.kit==='coil')hint('kit','Cada esquiva carga la farola; al llenarla, descarga rayos');
+  if(G.runR&&G.runR.kit==='coil')hint('kit','Bobina','Cada esquiva carga la farola. Al llenarla, descarga rayos sobre la horda.');
   else{
-   hint('dash','Esquiva con ⚡ o Espacio para salir de un cerco');
-   if(G.runR&&G.runR.kit==='marks')hint('kit','Tus críticos marcan: el marcado explota al morir');
-   if(G.runR&&G.runR.kit==='drone')hint('kit','El dron recoge chatarra y entra en sobrecarga');
-   if(G.runR&&G.runR.kit==='keeper')hint('kit','Tu luz llega más lejos: esquiva junto a zombis para alimentarla');
+   hint('dash','Esquiva','Pulsa ⚡ o Espacio para esquivar. Si esquivas rozando a un zombi, es esquiva perfecta y tiene premio.');
+   if(G.runR&&G.runR.kit==='marks')hint('kit','Piromante','Tus críticos marcan al zombi: el marcado explota al morir y daña a los de alrededor.');
+   if(G.runR&&G.runR.kit==='drone')hint('kit','Chatarrero','Tu dron recoge la chatarra por ti y entra en sobrecarga con ella.');
+   if(G.runR&&G.runR.kit==='keeper')hint('kit','Farolero','Tu luz llega más lejos que la de nadie. Esquiva junto a los zombis para alimentar la farola.');
   }
  }
 }
@@ -95,19 +95,7 @@ export function drawOverlays(){
   g.addColorStop(0,'rgba(200,20,20,0)');g.addColorStop(1,'rgba(200,20,20,'+a+')');
   x.fillStyle=g;x.fillRect(0,0,G.W,G.H);
  }
- // Aviso del tutorial, abajo en el centro, sin bloquear.
- const h=G.fx.hintQ&&G.fx.hintQ[0];
- if(h){
-  x.save();
-  let fs=14;x.font='600 '+fs+'px system-ui';
-  while(x.measureText(h.text).width>G.W-56&&fs>11){fs--;x.font='600 '+fs+'px system-ui'}
-  const w=x.measureText(h.text).width+28,px=(G.W-w)/2,py=G.H-118;
-  x.globalAlpha=Math.min(1,(h.dur-h.t)*4,h.t*1.6);
-  x.fillStyle='#0a1220d9';x.strokeStyle='#ffca7666';x.lineWidth=1;
-  x.beginPath();if(x.roundRect)x.roundRect(px,py,w,34,17);else x.rect(px,py,w,34);x.fill();x.stroke();
-  x.fillStyle='#f2e8d5';x.textAlign='center';x.fillText(h.text,G.W/2,py+22);
-  x.restore();
- }
+
 }
 export function draw(dt: number){
 x.save();if(G.shake>0){const sh=G.shake*(REDUCED?.3:1);x.translate((R()-.5)*sh,(R()-.5)*sh);G.shake-=dt*30}
@@ -144,4 +132,4 @@ if(G.flash>0){x.fillStyle=`rgba(255,250,210,${G.flash})`;x.fillRect(0,0,G.W,G.H)
 if(G.fx.msg&&G.fx.msg.t>0){G.fx.msg.t-=dt;let fs=30;x.font='800 '+fs+'px system-ui';while(x.measureText(G.fx.msg.n).width>G.W-24&&fs>15){fs-=2;x.font='800 '+fs+'px system-ui'}x.textAlign='center';x.lineWidth=5;x.strokeStyle='#000a';x.strokeText(G.fx.msg.n,G.W/2,G.H*.25);x.fillStyle=G.fx.msg.col;x.fillText(G.fx.msg.n,G.W/2,G.H*.25)}
 if(G.joy){circle(x,G.joy.ox,G.joy.oy,40,'#ffffff22');circle(x,G.joy.x,G.joy.y,18,'#ffffff55')}
 drawOverlays();renderHUD()}
-export function loop(t: number){const dt=Math.min(.033,(t-G.last)/1000||0);G.last=t;let frozen=false;if(G.state=='play'){if(G.fx&&G.fx.stop>0){G.fx.stop-=dt;frozen=true}else{G.now+=dt;update(dt)}}if(G.p)draw(G.state=='pause'||frozen?0:dt);requestAnimationFrame(loop)}
+export function loop(t: number){const dt=Math.min(.033,(t-G.last)/1000||0);G.last=t;let frozen=false;if(G.state=='play'&&!G.modal){if(G.fx&&G.fx.stop>0){G.fx.stop-=dt;frozen=true}else{G.now+=dt;update(dt)}}if(G.p)draw(G.state=='pause'||G.modal||frozen?0:dt);requestAnimationFrame(loop)}
