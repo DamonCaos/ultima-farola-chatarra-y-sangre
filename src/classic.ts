@@ -40,10 +40,11 @@ export function spawn(){const driver=siege()?siegeEntry((G.runR?G.runR.waveSize:
  if(G.runR)rogueEnemy(z);
  if(G.wave>(G.runR?5:7)&&!z.boss&&!z.sapper&&R()<.15){z.spit=1;if(z.kind==='normal')z.kind='spit'}
  z.max=z.hp;
- if(z.kind==='fast')hint('t-fast','Amarillo y pequeño: rápido, pero frágil');
- else if(z.kind==='brute')hint('t-brute','Anillo violeta: blindado, tarda en caer');
- else if(z.kind==='sapper')hint('t-sapper','Rojo: va a por el poste, no a por ti');
- else if(z.kind==='boss'&&!G.runR)hint('t-boss','El capataz: cuidado con su embestida');
- if(z.spit)hint('t-spit','Verde: escupe ácido, no te quedes quieto');
+ if(z.kind==='fast')hint('t-fast','El rápido','Amarillo y pequeño: viene muy rápido, pero es frágil. No dejes que te cerque.');
+ else if(z.kind==='brute')hint('t-brute','El blindado','Anillo violeta y barra de vida: aguanta mucho. Mantén la distancia mientras cae.');
+ else if(z.kind==='sapper')hint('t-sapper','Va a por el poste','El de anillo rojo no viene a por ti: va a dañar la farola. Mátalo antes de que llegue.');
+ else if(z.kind==='dimmer')hint('t-dimmer','El Apagador','Índigo con una luna: se planta a distancia y drena la luz de la farola. Mátalo primero o jugarás a oscuras.');
+ else if(z.kind==='boss'&&!G.runR)hint('t-boss','El Capataz','El grande de la corona roja: cuidado con su embestida y con lo que escupe.');
+ if(z.spit)hint('t-spit','El escupidor','Verde, con una gota sobre la cabeza: escupe ácido a distancia. No te quedes quieto.');
  G.Z.push(z)}
 export function shoot(a: number,boom?: boolean){G.B.push({x:G.p.x+Math.cos(a)*16,y:G.p.y+Math.sin(a)*16,vx:Math.cos(a)*560,vy:Math.sin(a)*560,n:G.p.pierce,seen:new Set,boom})}
