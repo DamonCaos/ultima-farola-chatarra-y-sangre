@@ -1,3 +1,4 @@
+import { GAIT, lungePose, poseFor } from './anim';
 import { SHOP, SV, blood, th } from './classic';
 import { beginEncounter, circle, clearHints, showEncounter, showNextHint, siege } from './core';
 import { configureKit, home, newRun, nightRoad, placeFuse, rank, rogueBegin, rogueCount, rogueDash } from './expedition';
@@ -14,22 +15,33 @@ const TINT = new Map<HTMLImageElement, Record<string, HTMLCanvasElement>>();expo
    y el que va al poste usa el zombi normal con anillo y tinte rojos. */
 export function zombieSprite(z: Zombie){return z.kind==='boss'||z.kind==='brute'?IMG['zom-brute']:z.kind==='fast'?IMG['zom-fast']:z.kind==='dimmer'?IMG['zom-dimmer']:z.kind==='spit'||(z.spit&&z.kind==='normal')?IMG['zom-spit']:IMG.zom}
 export function zombie(z: Zombie,col: string){const i=zombieSprite(z);if(!i.complete||!i.width)return;
- const atk=Math.hypot(G.p.x-z.x,G.p.y-z.y)<z.r+34;
+ // Pose procedural por tipo (anim.ts): cada zombi camina con su
+ // ritmo y su semilla, embiste con anticipación al atacar y se
+ // sacude en la dirección del impacto al recibir.
+ const g=GAIT[z.kind],frozen=G.fx.hielo>0,pose=poseFor(z,g,frozen?0:G.now,z.ph);
+ const k=Math.min(1.8,z.r/13),va=z.va??Math.atan2(G.p.y-z.y,G.p.x-z.x);
+ const lunge=lungePose(z.atkT||0)*g.lunge*(z.atkAmt||0)*k;
+ const hitK=Math.max(0,Math.min(1,z.hit/.13)),hitA=z.hitA??va;
  x.save();x.translate(z.x,z.y);
- // Sombra de contacto elíptica; sin frames, la animación es procedural:
- // balanceo y bamboleo al caminar, embestida al atacar, aplastamiento al recibir.
- x.fillStyle='rgba(0,0,0,.5)';x.beginPath();x.ellipse(3,z.r*.95,z.r*1.05,z.r*.42,0,0,TAU);x.fill();
- const frozen=G.fx.hielo>0,step=frozen?0:Math.sin(G.now*(z.sp/5.5)+z.ph);
- const bob=atk?0:Math.abs(step)*-2.4,squash=z.hit>0?.9:1,lunge=atk?1+.07*Math.sin(G.now*13+z.ph):1;
- const h=z.r*4.7*lunge,w=h*i.width/i.height;
- x.translate(0,bob);x.rotate(Math.atan2(G.p.y-z.y,G.p.x-z.x)+Math.PI/2+step*.07);x.scale(squash,2-squash);
+ x.fillStyle='rgba(0,0,0,'+pose.shadowA+')';x.beginPath();x.ellipse(3-pose.leanX*.4,z.r*.95,z.r*1.05*pose.shadow,z.r*.42*pose.shadow,0,0,TAU);x.fill();
+ const pulse=z.channel?1+.02*Math.sin(G.now*10):1;
+ const h=z.r*4.7*pulse,w=h*i.width/i.height;
+ x.translate(pose.leanX*k-Math.sin(va)*pose.sway*k+Math.cos(va)*lunge+Math.cos(hitA)*3.5*hitK,
+             pose.leanY*k+Math.cos(va)*pose.sway*k+Math.sin(va)*lunge+Math.sin(hitA)*3.5*hitK+pose.bob*k);
+ x.rotate(va+Math.PI/2+pose.roll);
+ x.scale(pose.scaleW*(1+.06*hitK),pose.scaleH*(1-.08*hitK)*(1+.03*(z.atkAmt||0)*Math.max(0,lungePose(z.atkT||0))));
  x.drawImage(tinted(i,col),-w/2,-h/2,w,h);x.restore();
- if(z.hit>0){x.save();x.globalAlpha=Math.min(1,z.hit*7);x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(z.x,z.y,z.r+7,0,TAU);x.stroke();x.restore()}}
-export function body(o: Vec,a: number,r: number,walk: number){const i=IMG.player;if(!i.width)return;x.save();x.translate(o.x,o.y);
- x.fillStyle='rgba(0,0,0,.5)';x.beginPath();x.ellipse(3,r*1.05,r*1.05,r*.44,0,0,TAU);x.fill();
- const bob=walk?Math.abs(Math.sin(walk))*-2.4:Math.sin(G.now*2.2)*.7;
+ if(z.hit>0){x.save();x.globalAlpha=hitK; x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(z.x,z.y,z.r+7,0,TAU);x.stroke();x.restore()}}
+export function body(o: Vec,a: number,r: number){const i=IMG.player;if(!i.width)return;
+ // Pose procedural del ciclo de paso (anim.ts): balanceo lateral,
+ // rebote, inclinación hacia el avance y sombra que respira con el
+ // rebote. Los clones comparten la pose del jugador.
+ const pose=poseFor(G.p,GAIT.player,G.now,0),k=r/15,va=o===G.p?(G.p.va??a):a;
+ x.save();x.translate(o.x,o.y);
+ x.fillStyle='rgba(0,0,0,'+pose.shadowA+')';x.beginPath();x.ellipse(3-pose.leanX*.4,r*1.05,r*1.05*pose.shadow,r*.44*pose.shadow,0,0,TAU);x.fill();
  const h=r*4.6*(G.fx.mini>0?1.1:1),w=h*i.width/i.height;
- x.translate(0,bob);x.rotate(a+Math.PI/2+Math.sin(walk)*.07);
+ x.translate(pose.leanX*k-Math.sin(va)*pose.sway*k,pose.leanY*k+Math.cos(va)*pose.sway*k+pose.bob*k);
+ x.rotate(va+Math.PI/2+pose.roll);x.scale(pose.scaleW,pose.scaleH);
  x.drawImage(tinted(i,G.fx.mini>0?'rgba(255,177,59,.35)':''),-w/2,-h/2,w,h);x.restore()}
 export function ground(){S.width=G.W;S.height=G.H;if(th()===0){nightRoad();return}if(!IMG.road.width){s.fillStyle='#4a4a4a';s.fillRect(0,0,G.W,G.H)}else{for(let X=0;X<G.W;X+=64)for(let Y=0;Y<G.H;Y+=64)s.drawImage(IMG.road,X,Y)}
 s.fillStyle='#0004';for(let i=0;i<G.W*G.H/120;i++)s.fillRect(R()*G.W,R()*G.H,1+R()*3,1+R()*3);
