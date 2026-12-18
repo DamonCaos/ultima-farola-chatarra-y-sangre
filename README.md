@@ -6,7 +6,7 @@
 
 **▶ [Jugar ahora](https://damoncaos.github.io/ultima-farola-chatarra-y-sangre/)** · sin instalación, en móvil o en PC
 
-Juego de supervivencia contra zombis visto desde arriba, en HTML, CSS y JavaScript sin dependencias. Defiendes la última farola de la calle: te mueves, disparas automáticamente, recoges chatarra y eliges mejoras entre oleadas.
+Juego de supervivencia contra zombis visto desde arriba, en TypeScript con Vite y canvas 2D, sin dependencias en runtime. Defiendes la última farola de la calle: te mueves, disparas automáticamente, recoges chatarra y eliges mejoras entre oleadas.
 
 ## Cómo se juega
 
@@ -18,28 +18,35 @@ Juego de supervivencia contra zombis visto desde arriba, en HTML, CSS y JavaScri
 
 Modos: expedición de 12 oleadas como modo principal, variantes clásicas (fusibles, asedio y oleadas sin final) y selector de dificultad Normal/Pesadilla.
 
-## Ejecutarlo en local
+## Desarrollo
 
-No necesita instalación ni build. Sirve la carpeta con cualquier servidor estático:
+Requiere Node 22 o similar.
 
 ```bash
-npx serve .
+npm install     # dependencias de desarrollo (Vite y TypeScript)
+npm run dev     # servidor de desarrollo con recarga en caliente
+npm run build   # typecheck + build de producción en dist/
+npm run preview # sirve el build localmente
+npm run typecheck
+npm test        # compila y pasa los tests de humo contra el build
 ```
-
-o abre `index.html` en el navegador (los sprites cargan como archivos, así que un servidor local es lo recomendado).
 
 ## Estructura
 
 ```
-index.html          Estructura de la página
-css/style.css       Estilos
-js/core.js          Estado global, guardado versionado y utilidades
-js/expedition.js    Modo principal: kits, contratos, taller y oleadas
-js/sprites.js       Carga de sprites y tintes
-js/classic.js       Variantes clásicas: mejoras, powerups y tienda
-js/loop.js          Bucle de juego con delta-time
-js/render.js        Dibujo y legibilidad en pantalla
-assets/sprites/     Sprites PNG
+index.html            Página; carga src/main.ts como módulo
+src/main.ts           Entrada: estilos, teclado/táctil y arranque
+src/state.ts          Estado compartido tipado (objeto G), DOM y guardado
+src/types.ts          Tipos de entidades: jugador, zombi, farola, run...
+src/core.ts           Encuentros especiales, derrota y escenario
+src/expedition.ts     Modo principal: kits, contratos, taller y oleadas
+src/sprites.ts        Sprites, menús y flujo de partida
+src/classic.ts        Variantes clásicas: mejoras, powerups y tienda
+src/loop.ts           Bucle de juego con delta-time
+src/render.ts         Dibujo y legibilidad en pantalla
+src/style.css         Estilos (importados desde main.ts)
+public/assets/sprites/ Sprites PNG (se sirven tal cual)
+test/smoke.test.mjs   Tests de humo contra el bundle de dist/
 ```
 
 El progreso (fichas, tienda y récords) se guarda en `localStorage` con guardado versionado y migración desde las claves de las primeras versiones.
@@ -49,16 +56,16 @@ El progreso (fichas, tienda y récords) se guarda en `localStorage` con guardado
 - **Misión en una frase:** defender la farola. Todo lo demás (chatarra, kits, evoluciones) cuelga de ahí.
 - **Legibilidad antes que espectáculo:** cada tipo de zombi anuncia lo que es por color e icono; la farola comunica su estado con el halo.
 - **Dificultad por presión y decisiones,** no por números injustos: entradas por flancos con aviso, economía apretada y la luz como recurso.
-- **Sin dependencias:** canvas 2D y Web Audio, para que el juego funcione en cualquier navegador y sin conexión.
+- **Sin dependencias en runtime:** canvas 2D y Web Audio; Vite y TypeScript son solo herramientas de desarrollo. El build es un único JS que funciona en cualquier navegador.
 
 ## Tests
 
-Tests de humo sin dependencias, con el runner nativo de Node: cargan los seis módulos en orden con un DOM simulado, comprueban que el menú se construye y que el guardado versionado migra y resiste datos corruptos. GitHub Actions los ejecuta en cada push.
+Tests de humo con el runner nativo de Node contra el build real: cargan el bundle de `dist/` con un DOM simulado, comprueban que el menú se construye y que el guardado versionado migra y resiste datos corruptos. GitHub Actions ejecuta typecheck, tests y build en cada push, y despliega `dist/` en GitHub Pages.
 
 ```bash
-node --test test/smoke.test.mjs
+npm test
 ```
 
 ## Autor
 
-Francisco Javier Rodríguez Romera ([@DamonCaos](https://github.com/DamonCaos)). Proyecto personal de portfolio: nació como un único HTML y evolucionó a proyecto ordenado con historial de cambios.
+Francisco Javier Rodríguez Romera ([@DamonCaos](https://github.com/DamonCaos)). Proyecto personal de portfolio: nació como un único HTML y evolucionó a proyecto TypeScript con Vite, tests y despliegue continuo.
