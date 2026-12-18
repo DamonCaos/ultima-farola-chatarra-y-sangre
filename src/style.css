@@ -22,3 +22,11 @@ button{flex-shrink:0;width:min(360px,100%);padding:12px;border:1px solid #879eaa
 #menu button.aux{border-color:#527081;background:#132533;color:#cbdfe8}
 #pz{position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);width:38px;height:38px;padding:0;background:#141a2ecc;border:1px solid #9db5ca85;font-weight:800;display:none}
 #dash[hidden]{display:none}
+
+#hint-modal{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(3,6,14,.72)}
+#hint-modal[hidden]{display:none}
+.hint-card{width:min(420px,100%);padding:26px 24px 22px;border:1px solid #ffca7688;border-radius:14px;background:linear-gradient(180deg,#172330f5,#0a1220f8);box-shadow:0 18px 60px #000c;text-align:center}
+.hint-card h2{font:900 clamp(1.5rem,6vw,2rem)/1.1 system-ui,sans-serif;color:var(--l);margin-bottom:12px}
+.hint-card p{font-size:1.05rem;line-height:1.55;color:#e6edf5;margin-bottom:22px}
+#hint-ok{width:100%;min-height:56px;padding:14px;border:0;border-radius:10px;background:var(--l);color:#17100b;font:850 1.15rem system-ui,sans-serif;cursor:pointer}
+#hint-ok:hover,#hint-ok:focus-visible{background:#ffe4ae;outline:3px solid #8fcfdc;outline-offset:2px}
