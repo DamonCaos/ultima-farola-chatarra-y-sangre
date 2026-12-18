@@ -85,6 +85,13 @@ export interface Zombie extends Vec, AnimState {
   n?: number;
   rush?: number;
   channel?: boolean;
+  // Anti-softlock (loop.ts): ancla de progreso, tiempo sin avanzar
+  // ni recibir daño y ventana de objetivo prioritario tras rescate.
+  stuckT?: number;
+  anchorX?: number;
+  anchorY?: number;
+  anchorHp?: number;
+  rescueT?: number;
   // Segunda fase del Capataz (ver boss.ts).
   phase?: 1 | 2;
   enraged?: boolean;
