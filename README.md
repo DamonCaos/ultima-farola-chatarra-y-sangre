@@ -67,6 +67,10 @@ test/smoke.test.mjs   Tests de humo contra el bundle de dist/
 
 El progreso (fichas, tienda y récords) se guarda en `localStorage` con guardado versionado y migración desde las claves de las primeras versiones.
 
+## Aspecto
+
+Canvas 2D con luz dinámica: halo cálido de la farola con núcleo y polvo en el haz, noche con viñeta y borde suave, calle con aceras, farolas apagadas y asfalto con manchas, sombras de contacto y marcas de color por tipo de zombi para leer la amenaza de un vistazo.
+
 ## Decisiones de diseño
 
 - **Misión en una frase:** defender la farola. Todo lo demás (chatarra, kits, evoluciones) cuelga de ahí.
