@@ -16,6 +16,7 @@ function bundleCode() {
 
 function loadGame(storage = {}) {
   const elements = {};
+  const listeners = {};
   const gradient = { addColorStop() {} };
   const ctx = new Proxy(
     {
@@ -51,7 +52,7 @@ function loadGame(storage = {}) {
     innerHeight: 800,
     devicePixelRatio: 1,
     matchMedia: () => ({ matches: false }),
-    addEventListener() {},
+    addEventListener: (type, fn) => { (listeners[type] ??= []).push(fn); },
     requestAnimationFrame() {},
     Image: class {
       decode() { return Promise.resolve(); }
@@ -74,7 +75,7 @@ function loadGame(storage = {}) {
   sandbox.self = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(bundleCode(), sandbox, { filename: 'dist bundle' });
-  return { sandbox, elements, storage };
+  return { sandbox, elements, storage, listeners };
 }
 
 test('el bundle arranca y el menú se construye', () => {
@@ -408,4 +409,75 @@ test('registro de errores: tope de 60, lectura y borrado, solo en local', () => 
   F.clearLog();
   assert.equal(F.readLog().length, 0);
   assert.equal(F.logText(), 'Sin errores registrados.');
+});
+
+test('contrato: el botón de renunciar promete lo mismo que paga', () => {
+  const { sandbox, elements } = loadGame();
+  const F = sandbox.window.Farola;
+  F.G.wave = 3;
+  F.G.p = { hp: 100, max: 100 };
+  F.G.runR = { kit: 'marks', scrap: 0, ev: {}, lvl: {}, earned: 0, invest: 0, diff: 'normal' };
+  F.evolutionShop(true);
+  const buttons = elements.menu.children.filter((b) => typeof b.onclick === 'function');
+  const swap = buttons.find((b) => /Cambiar premio/.test(b.textContent));
+  assert.ok(swap, 'hay botón de cambiar premio');
+  const promised = Number(swap.textContent.match(/(\d+) de chatarra/)[1]);
+  swap.onclick();
+  assert.equal(promised, F.EVO_SWAP_SCRAP);
+  assert.equal(F.G.runR.scrap, promised, 'paga exactamente lo prometido');
+});
+
+test('anti-softlock: un zombi congelado no se rescata como atascado', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  F.G.W = 390; F.G.H = 700; F.G.wave = 7; F.G.left = 5;
+  F.G.fx = { dcd: 0, dmax: 3, inv: 0, stop: 0, trail: [], flank: null, acid: [], hielo: 8 };
+  F.G.p = { x: 200, y: 350, hp: 100, max: 100, arm: 1 };
+  F.G.F = [];
+  const z = { x: -26, y: 343, r: 13, kind: 'normal', hp: 50, max: 50, sp: 60, col: '#7f9e66', hit: 0, ph: 0 };
+  F.G.Z = [z];
+  F.tickRescue(0);
+  for (let i = 0; i < 8; i++) assert.equal(F.tickRescue(1), 0, 'congelado no cuenta');
+  assert.equal(z.x, -26, 'sigue donde estaba');
+  F.G.fx.hielo = 0;
+  F.tickRescue(0);
+  assert.equal(F.tickRescue(3.9), 0, 'el margen empieza al descongelar');
+  assert.equal(F.tickRescue(.2), 1);
+});
+
+test('resize: la chatarra y la lluvia ácida se reescalan con la pantalla', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  F.G.p = { x: 640, y: 400, hp: 100, max: 100 };
+  F.G.fx = { dcd: 0, dmax: 3, inv: 0, stop: 0, trail: [], flank: null, acid: [] };
+  const drop = { x: 1200, y: 700, val: 2, t0: 0 };
+  const acid = { x: 1000, y: 100, r: 45, t: 1, max: 1, hit: false };
+  F.G.runR = { drops: [drop], debt: [acid], caravan: null };
+  sandbox.innerWidth = 400; sandbox.innerHeight = 800;
+  F.size();
+  assert.ok(drop.x <= 400 && drop.y <= 800, `chatarra dentro: (${drop.x},${drop.y})`);
+  assert.equal(drop.x, 1200 * 400 / 1280);
+  assert.equal(acid.x, 1000 * 400 / 1280);
+});
+
+test('joystick: solo el dedo que lo creó lo suelta; un segundo dedo no lo roba', () => {
+  const { sandbox, elements } = loadGame();
+  const F = sandbox.window.Farola;
+  const c = elements.c;
+  c.onpointerdown({ pointerId: 1, clientX: 100, clientY: 100 });
+  c.onpointerdown({ pointerId: 2, clientX: 300, clientY: 300 });
+  assert.equal(F.G.joy.id, 1, 'el segundo dedo no sustituye al primero');
+  c.onpointerup({ pointerId: 2 });
+  assert.ok(F.G.joy, 'levantar otro dedo no suelta el joystick');
+  c.onpointerup({ pointerId: 1 });
+  assert.equal(F.G.joy, null);
+});
+
+test('teclas: al perder el foco se sueltan todas', () => {
+  const { sandbox, listeners } = loadGame();
+  const F = sandbox.window.Farola;
+  for (const fn of listeners.keydown) fn({ key: 'D', repeat: false, preventDefault() {} });
+  assert.equal(F.G.keys.d, 1);
+  for (const fn of listeners.blur) fn();
+  assert.ok(!F.G.keys.d, 'tecla liberada');
 });

@@ -84,16 +84,20 @@ export const SPECIAL: Record<KitId, Upgrade[]> = {
  drone:[['range','Antena de rapiña','Mayor alcance de recogida',9,3,()=>{}],['motor','Rotor rápido','Dron más rápido y preciso',14,3,()=>{}]],
  keeper:[['wick','Mecha larga','+7% al radio de luz por rango',9,3,()=>{}],['oil','Aceite bendito','Esquivas perfectas y luz que quema más potentes',14,3,()=>{}]]
 };
+/* Chatarra al renunciar a la evolución de un contrato (o si ya no
+   quedan evoluciones): el texto del botón sale de aquí para no
+   volver a prometer una cantidad y pagar otra. */
+export const EVO_SWAP_SCRAP=16;
 export function evolveCost(){return 38+Object.keys(G.runR.ev).length*12}
 export function evolutionShop(free: boolean=false){
  G.state='evoMenu';const entries=evolutionList().filter(([key])=>!G.runR.ev[key]),cost=evolveCost();
- if(!entries.length){if(free)G.runR.scrap+=16;workbench();return}
+ if(!entries.length){if(free)G.runR.scrap+=EVO_SWAP_SCRAP;workbench();return}
  screen('Evolución',free?'Contrato completado. Elige lo que hará tu build a partir de ahora.':'Chatarra: '+G.runR.scrap+' · Esta evolución cuesta '+cost+'.',
  [...entries.map(([key,name,detail]): MenuOption=>[name+' · '+detail,()=>{
   if(!free&&G.runR.scrap<cost)return;
   if(!free){G.runR.scrap-=cost;G.runR.invest+=cost}
   G.runR.ev[key]=true;workbench()
- }]),[free?'Cambiar premio por 24 de chatarra':'Volver al taller',()=>{if(free)G.runR.scrap+=16;workbench()},'aux']]);
+ }]),[free?'Cambiar premio por '+EVO_SWAP_SCRAP+' de chatarra':'Volver al taller',()=>{if(free)G.runR.scrap+=EVO_SWAP_SCRAP;workbench()},'aux']]);
  if(!free)entries.forEach((_,i)=>addLock(i,G.runR.scrap<cost));
 }
 export function workbench(){

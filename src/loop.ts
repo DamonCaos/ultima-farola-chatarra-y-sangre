@@ -46,6 +46,9 @@ export function tickRescue(dt: number){
   G.p.x=G.W/2;G.p.y=G.H/2;
  }
  const cleanup=G.left<=0&&G.Z.length<=3;
+ // Con Tiempo congelado nadie se mueve a propósito: no es un
+ // atasco. Se reinicia el ancla para no acumular el tiempo helado.
+ const frozen=G.fx?.hielo>0;
  for(const z of G.Z){
   if(z.rescueT&&z.rescueT>0)z.rescueT-=dt;
   if(!Number.isFinite(z.x)||!Number.isFinite(z.y)||!Number.isFinite(z.hp)){
@@ -56,7 +59,7 @@ export function tickRescue(dt: number){
    rescueZombie(z,'valores NaN');rescued++;
    continue;
   }
-  if(z.anchorX===undefined){z.anchorX=z.x;z.anchorY=z.y;z.anchorHp=z.hp;z.stuckT=0;continue}
+  if(z.anchorX===undefined||frozen){z.anchorX=z.x;z.anchorY=z.y;z.anchorHp=z.hp;z.stuckT=0;continue}
   const moved=Math.hypot(z.x-z.anchorX,z.y-(z.anchorY??z.y));
   const damaged=z.hp<(z.anchorHp??z.hp)-.5;
   if(moved>=28||damaged){z.anchorX=z.x;z.anchorY=z.y;z.anchorHp=z.hp;z.stuckT=0;continue}

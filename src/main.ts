@@ -5,7 +5,7 @@ import './style.css';
 import { G, c, loadSave, storeSave } from './state';
 import { confirmHint, hint } from './core';
 import { clearLog, installErrorCapture, logEvent, logText, readLog } from './diag';
-import { KITS, caravanReward, dimmerChanneling, dimmerDrain, dimmerRange, home, keeperBurnDps, lampDrain, scrapLightGain, spawnInterval, waveSizeFor, zombieHpFor } from './expedition';
+import { EVO_SWAP_SCRAP, KITS, evolutionShop, caravanReward, dimmerChanneling, dimmerDrain, dimmerRange, home, keeperBurnDps, lampDrain, scrapLightGain, spawnInterval, waveSizeFor, zombieHpFor } from './expedition';
 import { tickRescue } from './loop';
 import { spitMarkerRadius, teachWave } from './render';
 import { classicZombieHpFor, expectedOrbsFor, orbNeedFor } from './classic';
@@ -16,7 +16,7 @@ import { loop } from './render';
 
 // Guardado versionado expuesto en window.Farola para los tests de
 // humo, que verifican el build real.
-(window as unknown as { Farola: object }).Farola = { loadSave, storeSave, KITS, keeperBurnDps, dimmerDrain, dimmerRange, dimmerChanneling, caravanReward, waveSizeFor, spawnInterval, lampDrain, scrapLightGain, zombieHpFor, classicZombieHpFor, orbNeedFor, expectedOrbsFor, G, hint, confirmHint, teachWave, GAIT, advanceGait, depthScale, frameIndex, lungePose, turnToward, BOSS_FURY, bossChargeDamage, bossMiniHordeSize, tickBoss, tickRescue, spitMarkerRadius, logEvent, readLog, clearLog, logText };
+(window as unknown as { Farola: object }).Farola = { loadSave, storeSave, KITS, keeperBurnDps, dimmerDrain, dimmerRange, dimmerChanneling, caravanReward, waveSizeFor, spawnInterval, lampDrain, scrapLightGain, zombieHpFor, classicZombieHpFor, orbNeedFor, expectedOrbsFor, G, hint, confirmHint, teachWave, GAIT, advanceGait, depthScale, frameIndex, lungePose, turnToward, BOSS_FURY, bossChargeDamage, bossMiniHordeSize, tickBoss, tickRescue, spitMarkerRadius, logEvent, readLog, clearLog, logText, EVO_SWAP_SCRAP, evolutionShop, size };
 
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
@@ -32,6 +32,8 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { G.keys[e.key.toLowerCase()] = 0; });
 c.onpointerdown = (e) => {
+  // Un segundo dedo no roba el joystick al primero.
+  if (G.joy) return;
   G.joy = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
   c.setPointerCapture(e.pointerId);
 };
@@ -43,7 +45,10 @@ c.onpointermove = (e) => {
     G.joy.y = G.joy.oy + dy * k;
   }
 };
-c.onpointerup = c.onpointercancel = () => { G.joy = null; };
+c.onpointerup = c.onpointercancel = (e) => { if (G.joy && e.pointerId == G.joy.id) G.joy = null; };
+// Al cambiar de ventana con una tecla pulsada el keyup no llega:
+// sin esto el personaje seguiría andando solo al volver.
+addEventListener('blur', () => { G.keys = {}; G.joy = null; });
 
 installErrorCapture();
 size();
