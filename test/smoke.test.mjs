@@ -336,3 +336,76 @@ test('si la carga pilla, daño fuerte y empuje; el rugido llama a la horda y est
   assert.equal(F.bossChargeDamage(), 35);
   assert.equal(F.bossMiniHordeSize(), 8);
 });
+
+test('anti-softlock: el Apagador no canaliza fuera de pantalla en móvil estrecho', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  F.G.W = 390; F.G.H = 700; // móvil en vertical: farola a 195 px del borde
+  assert.ok(F.dimmerRange() < 195, `alcance adaptado: ${F.dimmerRange()}`);
+  const dimmer = { x: -26, y: 343, r: 15, kind: 'dimmer', hp: 90, max: 90, sp: 60, col: '#5f6fb8', hit: 0, ph: 0 };
+  assert.equal(F.dimmerChanneling(dimmer), false, 'recién aparecido fuera: sigue andando, no drena');
+  dimmer.x = 40; // ya dentro y dentro del alcance adaptado
+  assert.equal(F.dimmerChanneling(dimmer), true, 'dentro de la arena sí canaliza, a la vista');
+  dimmer.x = 195; dimmer.y = 343 - 220; // a 220 px pero por encima del HUD
+  assert.equal(F.dimmerChanneling(dimmer), false, 'tras el HUD tampoco se planta');
+});
+
+test('anti-softlock: un enemigo atascado fuera de pantalla es rescatado a la arena', () => {
+  const { sandbox, storage } = loadGame();
+  const F = sandbox.window.Farola;
+  F.G.W = 390; F.G.H = 700; F.G.wave = 7; F.G.left = 0;
+  F.G.fx = { dcd: 0, dmax: 3, inv: 0, stop: 0, trail: [], flank: null, acid: [] };
+  F.G.p = { x: 300, y: 600, hp: 100, max: 100, arm: 1 };
+  F.G.F = [];
+  const dimmer = { x: -26, y: 343, r: 15, kind: 'dimmer', hp: 90, max: 90, sp: 60, col: '#5f6fb8', hit: 0, ph: 0, channel: true };
+  F.G.Z = [dimmer];
+  F.tickRescue(0); // primera vista: fija el ancla
+  assert.equal(F.tickRescue(3.9), 0, 'aún no: margen de 4 s fuera de pantalla');
+  assert.equal(F.tickRescue(.2), 1, 'pasado el margen, rescate');
+  assert.ok(dimmer.x >= 36 && dimmer.x <= 390 - 36 && dimmer.y >= 96 && dimmer.y <= 700 - 36,
+    `dentro de la arena visible: (${dimmer.x},${dimmer.y})`);
+  assert.ok(dimmer.rescueT > 0, 'marcado objetivo prioritario');
+  assert.equal(dimmer.channel, false);
+  const log = JSON.parse(storage.farolaLog);
+  assert.ok(log.some((e) => e.kind === 'softlock' && /dimmer/.test(e.msg)), 'queda en el registro');
+});
+
+test('anti-softlock: valores NaN se sanean y el enemigo vuelve a la arena', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  F.G.W = 390; F.G.H = 700; F.G.wave = 8; F.G.left = 5;
+  F.G.fx = { dcd: 0, dmax: 3, inv: 0, stop: 0, trail: [], flank: null, acid: [] };
+  F.G.p = { x: NaN, y: 100, hp: 100, max: 100, arm: 1 };
+  F.G.F = [];
+  const z = { x: NaN, y: 300, r: 13, kind: 'normal', hp: NaN, max: 80, sp: 60, col: '#7f9e66', hit: 0, ph: 0 };
+  F.G.Z = [z];
+  assert.equal(F.tickRescue(.016), 1);
+  assert.ok(Number.isFinite(z.x) && Number.isFinite(z.y) && z.hp > 0, 'enemigo saneado');
+  assert.ok(Number.isFinite(F.G.p.x), 'jugador devuelto al centro');
+  assert.ok(F.readLog().some((e) => e.kind === 'nan'), 'apuntado en el registro');
+});
+
+test('la gota verde del escupidor tiene radio con tope', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  assert.equal(F.spitMarkerRadius(2.2), 4, 'en reposo, pequeña');
+  assert.ok(F.spitMarkerRadius(.2) > 4 && F.spitMarkerRadius(.2) < 8, 'crece al acercarse el escupitajo');
+  assert.equal(F.spitMarkerRadius(0), 8, 'justo antes de escupir, máximo');
+  assert.equal(F.spitMarkerRadius(-600), 8, 'aunque sc se fuera a negativo, no pasa de 8 (la mancha verde)');
+});
+
+test('registro de errores: tope de 60, lectura y borrado, solo en local', () => {
+  const { sandbox, storage } = loadGame();
+  const F = sandbox.window.Farola;
+  F.clearLog();
+  assert.equal(F.readLog().length, 0);
+  for (let i = 0; i < 75; i++) F.logEvent('error', 'fallo ' + i);
+  const entries = F.readLog();
+  assert.equal(entries.length, 60, 'tope de 60 entradas');
+  assert.equal(entries[0].msg, 'fallo 15', 'se quedan las más recientes');
+  assert.match(F.logText(), /\[error\] fallo 74/);
+  assert.ok(storage.farolaLog, 'persistido en localStorage');
+  F.clearLog();
+  assert.equal(F.readLog().length, 0);
+  assert.equal(F.logText(), 'Sin errores registrados.');
+});
