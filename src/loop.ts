@@ -7,7 +7,7 @@ import type { Zombie } from './types';
 
 /* ===== Bucle de juego (delta-time) ===== */
 export function update(dt: number){
-updateLamp(dt);if(G.fx.hintQ&&G.fx.hintQ.length){G.fx.hintQ[0].t-=dt;if(G.fx.hintQ[0].t<=0)G.fx.hintQ.shift()}const timers=G.fx as unknown as Record<string, number>;for(const k in PW)if(timers[k]>0)timers[k]-=dt;
+updateLamp(dt);const timers=G.fx as unknown as Record<string, number>;for(const k in PW)if(timers[k]>0)timers[k]-=dt;
 let dx=(G.keys.d||G.keys.arrowright?1:0)-(G.keys.a||G.keys.arrowleft?1:0),dy=(G.keys.s||G.keys.arrowdown?1:0)-(G.keys.w||G.keys.arrowup?1:0);
 if(G.joy){dx=(G.joy.x-G.joy.ox)/40;dy=(G.joy.y-G.joy.oy)/40}
 const m=Math.max(1,Math.hypot(dx,dy));G.p.mx=dx;G.p.my=dy;G.fx.dcd-=dt;G.fx.inv-=dt;if(G.p.saw)G.fx.sierra=1;
