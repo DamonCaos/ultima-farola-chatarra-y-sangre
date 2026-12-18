@@ -6,43 +6,56 @@ import { teachWave } from './render';
 import { G, R, S, SAVE_V, SIEGE_COUNT, TAU, c, db, menu, pz, s, storeSave, x } from './state';
 import type { GameMode, KitId, Difficulty, MenuOption, Vec, Zombie } from './types';
 
-/* ===== Sprites ilustrados oscuros (assets/sprites) =====
-   Personajes cenitales mirando hacia arriba (-Y): al dibujar se rota
-   el canvas ángulo+PI/2 para orientarlos hacia su objetivo. */
-export const IMG: Record<string, HTMLImageElement> = {};for(const k of ['player','zom','zom-fast','zom-brute','zom-spit','zom-dimmer','lamp','cart','road','crate','bush','rock','junk']){IMG[k]=new Image();IMG[k].src='assets/sprites/'+k+'.png'}
+/* ===== Sprites (assets/sprites) =====
+   Prueba de contraste: escenario, farola, cajas, chatarra y
+   caravana ilustrados oscuros; personajes y zombis en pixel art.
+   Los pixel son de pie en vista tres cuartos frontal, NO cenitales:
+   rotarlos 360° los tumbaba. Se dibujan siempre derechos, con
+   volteo horizontal según la dirección y una inclinación leve,
+   anclados por los pies, sin suavizado para que el píxel se lea
+   nítido. Los ilustrados de personaje quedan en el repo por si la
+   prueba se revierte. */
+export const IMG: Record<string, HTMLImageElement> = {};for(const k of ['player','zom','zom-fast','zom-brute','zom-spit','zom-dimmer','player-px','zom-px','zom-fast-px','zom-brute-px','zom-spit-px','zom-dimmer-px','lamp','cart','road','crate','bush','rock','junk']){IMG[k]=new Image();IMG[k].src='assets/sprites/'+k+'.png'}
 const TINT = new Map<HTMLImageElement, Record<string, HTMLCanvasElement>>();export function tinted(i: HTMLImageElement,col: string){if(!col)return i;let m=TINT.get(i);if(!m)TINT.set(i,m={});if(!m[col]){const t=document.createElement('canvas');t.width=i.width;t.height=i.height;const g=t.getContext('2d');g.drawImage(i,0,0);g.globalCompositeOperation='source-atop';g.fillStyle=col;g.fillRect(0,0,t.width,t.height);m[col]=t}return m[col]}
 /* Un sprite por tipo: el Capataz es el blindado a escala mayor (su r manda)
    y el que va al poste usa el zombi normal con anillo y tinte rojos. */
-export function zombieSprite(z: Zombie){return z.kind==='boss'||z.kind==='brute'?IMG['zom-brute']:z.kind==='fast'?IMG['zom-fast']:z.kind==='dimmer'?IMG['zom-dimmer']:z.kind==='spit'||(z.spit&&z.kind==='normal')?IMG['zom-spit']:IMG.zom}
+export function zombieSprite(z: Zombie){return z.kind==='boss'||z.kind==='brute'?IMG['zom-brute-px']:z.kind==='fast'?IMG['zom-fast-px']:z.kind==='dimmer'?IMG['zom-dimmer-px']:z.kind==='spit'||(z.spit&&z.kind==='normal')?IMG['zom-spit-px']:IMG['zom-px']}
+/* Volteo según dirección horizontal real (velocidad suavizada de
+   anim.ts); si va casi en vertical, manda el objetivo. Sin rotación
+   completa: el sprite camina de pie, como en un beat'em up. */
+const flipFor=(mvx: number|undefined,va: number)=>Math.abs(mvx||0)>9?((mvx||0)<0?-1:1):(Math.cos(va)<0?-1:1);
 export function zombie(z: Zombie,col: string){const i=zombieSprite(z);if(!i.complete||!i.width)return;
- // Pose procedural por tipo (anim.ts): cada zombi camina con su
- // ritmo y su semilla, embiste con anticipación al atacar y se
- // sacude en la dirección del impacto al recibir.
+ // Pose procedural por tipo (anim.ts), con amplitudes cortas y
+ // cuantizadas a píxel entero: rebote de 1-2 px, balanceo mínimo.
  const g=GAIT[z.kind],frozen=G.fx.hielo>0,pose=poseFor(z,g,frozen?0:G.now,z.ph);
  const k=Math.min(1.8,z.r/13),va=z.va??Math.atan2(G.p.y-z.y,G.p.x-z.x);
  const lunge=lungePose(z.atkT||0)*g.lunge*(z.atkAmt||0)*k;
  const hitK=Math.max(0,Math.min(1,z.hit/.13)),hitA=z.hitA??va;
- x.save();x.translate(z.x,z.y);
- x.fillStyle='rgba(0,0,0,'+pose.shadowA+')';x.beginPath();x.ellipse(3-pose.leanX*.4,z.r*.95,z.r*1.05*pose.shadow,z.r*.42*pose.shadow,0,0,TAU);x.fill();
+ x.save();x.translate(z.x,z.y+z.r*.95);
+ x.fillStyle='rgba(0,0,0,'+pose.shadowA+')';x.beginPath();x.ellipse(2,0,z.r*1.05*pose.shadow,z.r*.4*pose.shadow,0,0,TAU);x.fill();
  const pulse=z.channel?1+.02*Math.sin(G.now*10):1;
- const h=z.r*4.7*pulse,w=h*i.width/i.height;
- x.translate(pose.leanX*k-Math.sin(va)*pose.sway*k+Math.cos(va)*lunge+Math.cos(hitA)*3.5*hitK,
-             pose.leanY*k+Math.cos(va)*pose.sway*k+Math.sin(va)*lunge+Math.sin(hitA)*3.5*hitK+pose.bob*k);
- x.rotate(va+Math.PI/2+pose.roll);
- x.scale(pose.scaleW*(1+.06*hitK),pose.scaleH*(1-.08*hitK)*(1+.03*(z.atkAmt||0)*Math.max(0,lungePose(z.atkT||0))));
- x.drawImage(tinted(i,col),-w/2,-h/2,w,h);x.restore();
+ const h=Math.round(z.r*4.5*pulse),w=Math.round(h*i.width/i.height);
+ const flip=flipFor(z.mvx,va);
+ x.translate(Math.round(pose.sway*.6*k+Math.cos(va)*lunge+Math.cos(hitA)*3*hitK),
+             Math.round(Math.sin(va)*lunge*.6+Math.sin(hitA)*2*hitK+pose.bob*.7*k));
+ x.rotate(pose.roll*.45+Math.max(-.09,Math.min(.09,(z.mvx||0)/g.ref*.09)));
+ x.scale(flip*pose.scaleW*(1+.05*hitK),pose.scaleH*(1-.07*hitK)*(1+.02*(z.atkAmt||0)*Math.max(0,lungePose(z.atkT||0))));
+ x.imageSmoothingEnabled=false;
+ x.drawImage(tinted(i,col),-w/2,-h,w,h);x.restore();
  if(z.hit>0){x.save();x.globalAlpha=hitK; x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(z.x,z.y,z.r+7,0,TAU);x.stroke();x.restore()}}
-export function body(o: Vec,a: number,r: number){const i=IMG.player;if(!i.width)return;
- // Pose procedural del ciclo de paso (anim.ts): balanceo lateral,
- // rebote, inclinación hacia el avance y sombra que respira con el
- // rebote. Los clones comparten la pose del jugador.
+export function body(o: Vec,a: number,r: number){const i=IMG['player-px'];if(!i.width)return;
+ // Igual que los zombis: de pie, volteo según hacia dónde apunta
+ // (el arma manda), inclinación leve según el avance y rebote
+ // cuantizado. Los clones comparten la pose del jugador.
  const pose=poseFor(G.p,GAIT.player,G.now,0),k=r/15,va=o===G.p?(G.p.va??a):a;
- x.save();x.translate(o.x,o.y);
- x.fillStyle='rgba(0,0,0,'+pose.shadowA+')';x.beginPath();x.ellipse(3-pose.leanX*.4,r*1.05,r*1.05*pose.shadow,r*.44*pose.shadow,0,0,TAU);x.fill();
- const h=r*4.6*(G.fx.mini>0?1.1:1),w=h*i.width/i.height;
- x.translate(pose.leanX*k-Math.sin(va)*pose.sway*k,pose.leanY*k+Math.cos(va)*pose.sway*k+pose.bob*k);
- x.rotate(va+Math.PI/2+pose.roll);x.scale(pose.scaleW,pose.scaleH);
- x.drawImage(tinted(i,G.fx.mini>0?'rgba(255,177,59,.35)':''),-w/2,-h/2,w,h);x.restore()}
+ x.save();x.translate(o.x,o.y+r*.95);
+ x.fillStyle='rgba(0,0,0,'+pose.shadowA+')';x.beginPath();x.ellipse(2,0,r*1.05*pose.shadow,r*.42*pose.shadow,0,0,TAU);x.fill();
+ const h=Math.round(r*4.5*(G.fx.mini>0?1.1:1)),w=Math.round(h*i.width/i.height);
+ x.translate(Math.round(pose.sway*.6*k),Math.round(pose.bob*.7*k));
+ x.rotate(pose.roll*.45+Math.max(-.08,Math.min(.08,(G.p.mvx||0)/150*.08)));
+ x.scale((Math.cos(va)<0?-1:1)*pose.scaleW,pose.scaleH);
+ x.imageSmoothingEnabled=false;
+ x.drawImage(tinted(i,G.fx.mini>0?'rgba(255,177,59,.35)':''),-w/2,-h,w,h);x.restore()}
 export function ground(){S.width=G.W;S.height=G.H;if(th()===0){nightRoad();return}if(!IMG.road.width){s.fillStyle='#4a4a4a';s.fillRect(0,0,G.W,G.H)}else{for(let X=0;X<G.W;X+=64)for(let Y=0;Y<G.H;Y+=64)s.drawImage(IMG.road,X,Y)}
 s.fillStyle='#0004';for(let i=0;i<G.W*G.H/120;i++)s.fillRect(R()*G.W,R()*G.H,1+R()*3,1+R()*3);
 if(th()){s.fillStyle=th()==1?'#2f7a3599':'#8a100c77';s.fillRect(0,0,G.W,G.H)}else{s.fillStyle='#d9c27a66';for(let j=0;j<G.H;j+=70)s.fillRect(G.W/2-4,j,8,36)}
