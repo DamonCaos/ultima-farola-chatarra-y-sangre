@@ -14,7 +14,7 @@ if(th()){s.fillStyle=th()==1?'#2f7a3599':'#8a100c77';s.fillRect(0,0,W,H)}else{s.
 for(const [n,q,z] of [['bush',6,56],['rock',8,34],['junk',8,40]])for(let i=0;i<q;i++){const m=IMG[n];if(!m.width)continue;s.save();s.translate(R()<.5?R()*W*.25:W-R()*W*.25,R()*H);s.rotate(R()*6.28);s.shadowColor='#000a';s.shadowBlur=8;s.shadowOffsetY=5;s.drawImage(m,-z/2,-z/2,z,z);s.restore()}}
 IMG.road.onload=()=>{};Promise.all(Object.values(IMG).map(i=>i.decode())).then(ground).catch(()=>{});
 function size(){const d=Math.min(2,devicePixelRatio||1),oldW=W,oldH=H;W=innerWidth;H=innerHeight;if(oldW&&oldH&&p){const seen=new Set;for(const o of [p,...Z,...B,...F,...D,...(fx.acid||[]),fx.pos,fx.hole]){if(!o||seen.has(o))continue;seen.add(o);o.x*=W/oldW;o.y*=H/oldH}}c.width=W*d;c.height=H*d;c.style.width=W+'px';c.style.height=H+'px';x.setTransform(d,0,0,d,0,0);ground()}
-addEventListener('resize',size);size();
+addEventListener('resize',size); /* la llamada inicial va en render.js, cuando ya existen th() y home() */
 function beep(f,t,type,v){if(!ac)return;f*=.93+R()*.14;const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,ac.currentTime);o.frequency.exponentialRampToValueAtTime(f/3,ac.currentTime+t);g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+t);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+t)}
 function best(v){
  try{
