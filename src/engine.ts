@@ -1,7 +1,8 @@
 // Motor: Phaser 3 lleva el bucle de juego, la entrada (teclado y
-// táctil), el escalado a la pantalla y el dibujo en WebGL (o canvas
-// si no hay WebGL). La lógica sigue en los módulos de siempre, sobre
-// el estado compartido G; la escena llama a tick() en cada update.
+// táctil), el escalado a la pantalla, la cámara y el dibujo: suelo
+// del mundo, sprites de actores ordenados por profundidad y dos capas
+// de canvas 2D (suelo y luz). La lógica sigue en los módulos de
+// siempre, sobre el estado compartido G; la escena llama a tick().
 import Phaser from 'phaser';
 import { keyDown, keyUp, pointerDown, pointerMove, pointerUp, releaseAll } from './input';
 import { tick } from './render';
@@ -191,7 +192,12 @@ export function bootPhaser(): boolean {
   }
 
   new Phaser.Game({
-    type: Phaser.AUTO,
+    // Renderizador canvas de Phaser: la noche, la luz y los efectos se
+    // pintan en canvas 2D, y en WebGL había que subir dos capas del
+    // tamaño de la pantalla a la GPU en cada fotograma (medido: 23 fps
+    // frente a 60 con WebGL por software). ?render=webgl lo fuerza
+    // para probar.
+    type: /[?&]render=webgl/.test(location.search) ? Phaser.WEBGL : Phaser.CANVAS,
     parent: document.body,
     backgroundColor: '#080e18',
     banner: false,
