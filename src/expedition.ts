@@ -1,4 +1,5 @@
 import { SV, blood, hurt, save, shop } from './classic';
+import { clearLog, formatLogEntry, logText, readLog } from './diag';
 import { blackout, circle, hint, siege, streetDetails, trialMenu, vision } from './core';
 import { IMG, beep, best, ground, next, screen, start, tinted } from './sprites';
 import { G, R, S, SIEGE_COUNT, TAU, hud, loadSave, menu, s, storeSave, x } from './state';
@@ -320,6 +321,20 @@ export function acidRain(dt: number){
  });
 }
 export const DIMMER_RANGE=230;
+/* Alcance de canalización del Apagador, adaptado a la pantalla: a
+   230 px fijos, en un móvil estrecho (farola en el centro, ~195 px
+   al borde) se plantaba FUERA de pantalla, drenando sin que el
+   disparo automático pudiera apuntarle: softlock de oleada. Ahora
+   el alcance se estrecha con la pantalla y, además, solo canaliza
+   ya dentro de la arena visible; si aún está fuera, sigue andando
+   hacia la farola hasta entrar. */
+export function dimmerRange(){return Math.min(DIMMER_RANGE,Math.max(110,Math.min(G.W,G.H)*.44))}
+export function dimmerChanneling(z: Zombie){
+ const l=loc();
+ return z.kind==='dimmer'&&z.hp>0&&
+  z.x>=28&&z.x<=G.W-28&&z.y>=84&&z.y<=G.H-28&&
+  Math.hypot(z.x-l.x,z.y-l.y)<=dimmerRange();
+}
 /* La luz como recurso: drena ~1,7 %/s en oleada 1 y ~3,2 %/s en la
    12 si te alejas; junto a la farola drena menos de la mitad. Cada
    chatarra recogida devuelve 8-10 %, que se nota en el círculo. */
@@ -334,7 +349,7 @@ export function tickRogue(dt: number){
   const l=loc(),nearLamp=Math.hypot(l.x-G.p.x,l.y-G.p.y)<58;
   G.lamp.energy=Math.max(16,G.lamp.energy-lampDrain(G.wave,q.diff,nearLamp)*dt);
   if(G.lamp.energy<=34)hint('lampdim','La luz se estrecha','La farola se está apagando y tu círculo seguro encoge. Recoge chatarra para alimentarla.');
-  const l2=loc(),channeling=G.Z.filter(z=>z.kind==='dimmer'&&z.hp>0&&Math.hypot(z.x-l2.x,z.y-l2.y)<=DIMMER_RANGE).length;
+  const channeling=G.Z.filter(z=>dimmerChanneling(z)).length;
   if(channeling>0){
    G.lamp.energy=Math.max(18,G.lamp.energy-dimmerDrain(channeling)*dt);
    hint('t-dimmer','El Apagador','Índigo con una luna: se planta a distancia y drena la luz de la farola. Mátalo primero o jugarás a oscuras.');
@@ -449,9 +464,29 @@ export function renderRogueHUD(){
  if(labels!==G.lastHUD){hud.innerHTML=labels;G.lastHUD=labels}
 }
 
+/* Registro de errores (diag.ts): verlo y copiarlo desde el menú o
+   la pausa. Solo vive en este dispositivo, máximo 60 entradas. */
+export function logScreen(back: () => void,note: string=''){
+ G.state='menu';
+ const entries=readLog();
+ const body=entries.length
+  ? entries.slice(-14).reverse().map(formatLogEntry).join('\n')
+  : 'Sin errores registrados. Si algo se atasca o falla, quedará apuntado aquí.';
+ screen('Registro de errores',
+  (note?note+'\n\n':'')+body+'\n\nSe guarda solo en este dispositivo (máx. 60 entradas). No se envía a ningún servidor.',
+  [['Copiar registro',()=>{
+     const done=(ok: boolean)=>logScreen(back,ok?'Registro copiado. Pégalo donde quieras.':'No se pudo copiar automáticamente.');
+     try{
+      const p=navigator.clipboard?.writeText(logText());
+      if(p)p.then(()=>done(true),()=>done(false));else done(false);
+     }catch{done(false)}
+    }],
+   ['Borrar registro',()=>{clearLog();logScreen(back,'Registro borrado.')} ,'aux'],
+   ['Volver',back,'aux']]);
+}
 export function home(){
  G.state='menu';G.p=undefined;hud.innerHTML='';G.lastHUD='';G.mode='mission';G.lamp=null;G.runR=null;G.wave=0;ground();x.drawImage(S,0,0);
- screen('Chatarra<br>y sangre','Doce oleadas para montar una build imposible. La horda entra por los flancos y la luz se estrecha si descuidas la farola. Recoge chatarra, invierte en mejoras y decide si te juegas el botín al final. Pesadilla paga +50% de fichas. Disparo automático · dedo o WASD · esquiva con ⚡ o Espacio.',[['Nueva expedición · 12 oleadas',()=>pickKit(false)],['Laboratorio · probar las cuatro builds',()=>pickKit(true),'aux'],['Variantes clásicas',classicMenu,'aux']]);
+ screen('Chatarra<br>y sangre','Doce oleadas para montar una build imposible. La horda entra por los flancos y la luz se estrecha si descuidas la farola. Recoge chatarra, invierte en mejoras y decide si te juegas el botín al final. Pesadilla paga +50% de fichas. Disparo automático · dedo o WASD · esquiva con ⚡ o Espacio.',[['Nueva expedición · 12 oleadas',()=>pickKit(false)],['Laboratorio · probar las cuatro builds',()=>pickKit(true),'aux'],['Variantes clásicas',classicMenu,'aux'],['Registro de errores',()=>logScreen(home),'aux']]);
 }
 export function loc(){return {x:G.W*.5,y:G.H*.49}}
 export function fuseLoc(){return G.lamp&&G.lamp.fuse?{x:G.W*G.lamp.fuse[0],y:G.H*G.lamp.fuse[1]}:null}
