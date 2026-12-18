@@ -30,6 +30,7 @@ En la oleada 8 una caravana cruza la arena soltando chatarra. Los zombis cercano
 - Esquivar cerca de los enemigos carga la farola; al llenarla, descarga rayos.
 - La luz de la farola se estrecha con el tiempo y se alimenta de la chatarra que recoges: salir a por ella compite con quedarse a salvo.
 - Entre oleadas gastas la chatarra en mejoras o ahorras para evolucionar tu kit.
+- La primera vez que aparece algo nuevo, un aviso emergente pausa el juego y espera tu OK: así no se te escapa ninguna mecánica.
 
 Modos: expedición de 12 oleadas como modo principal, variantes clásicas (fusibles, asedio y oleadas sin final) y selector de dificultad Normal/Pesadilla.
 
