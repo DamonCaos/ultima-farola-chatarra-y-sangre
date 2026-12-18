@@ -599,3 +599,32 @@ test('ajustes: la pantalla rota el volumen y vuelve atrás', () => {
   elements.menu.children.findLast((b) => b.textContent === 'Volver').onclick();
   assert.ok(backed);
 });
+
+test('menús: estadísticas, rangos en pastillas y resumen de pausa', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  assert.equal(F.formatTime(0), '0:00');
+  assert.equal(F.formatTime(125.7), '2:05');
+  assert.equal(F.pips(2, 3), '●●○');
+  F.G.stats = { kills: 42, time: 61 };
+  F.G.wave = 4;
+  F.G.runR = { kit: 'marks', diff: 'normal', scrap: 17, ev: { chain: true }, lvl: { dmg: 2 }, peak: 5, earned: 3, practice: false };
+  assert.equal(F.statsLine(), 'Bajas 42 · Tiempo 1:01 · Mejor cadena ×5');
+  const sum = F.runSummary();
+  assert.match(sum, /Piromante · Oleada 4 · 17 ⚙/);
+  assert.match(sum, /Evoluciones: Reacción en cadena/);
+  assert.match(sum, /Munición pesada ●●○/);
+});
+
+test('menús: abandonar pide confirmación y avisa de las fichas en juego', () => {
+  const { sandbox, elements } = loadGame();
+  const F = sandbox.window.Farola;
+  F.G.runR = { kit: 'marks', diff: 'normal', earned: 4, practice: false };
+  let left = false, back = false;
+  F.confirmLeave(() => { left = true; }, () => { back = true; });
+  assert.ok(elements.menu.children.some((c) => /4 fichas en juego/.test(c.textContent)));
+  elements.menu.children.findLast((b) => b.textContent === 'Seguir jugando').onclick();
+  assert.ok(back && !left, 'seguir no abandona');
+  elements.menu.children.findLast((b) => b.textContent === 'Abandonar').onclick();
+  assert.ok(left);
+});

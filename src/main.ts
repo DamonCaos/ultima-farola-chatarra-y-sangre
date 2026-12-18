@@ -39,7 +39,8 @@ import {
 import { BOSS_FURY, bossChargeDamage, bossMiniHordeSize, tickBoss } from './boss';
 import { frameSteps, loop } from './render';
 import { OPTS, readOpts, saveOpts } from './settings';
-import { settingsScreen, volumeLabel } from './menus';
+import { confirmLeave, formatTime, runSummary, settingsScreen, statsLine, volumeLabel } from './menus';
+import { pips } from './expedition';
 
 // Guardado versionado expuesto en window.Farola para los tests de
 // humo, que verifican el build real.
@@ -99,6 +100,11 @@ import { settingsScreen, volumeLabel } from './menus';
   saveOpts,
   settingsScreen,
   volumeLabel,
+  runSummary,
+  statsLine,
+  formatTime,
+  pips,
+  confirmLeave,
 };
 
 addEventListener('keydown', (e) => {

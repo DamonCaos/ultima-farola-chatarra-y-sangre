@@ -1,5 +1,5 @@
 import { OPTS, audioOut } from './settings';
-import { settingsScreen } from './menus';
+import { confirmLeave, runSummary, settingsScreen } from './menus';
 import { GAIT, frameIndex, lungePose, poseFor, spriteScale } from './anim';
 import { SHOP, SV, blood, th } from './classic';
 import { beginEncounter, circle, clearHints, showEncounter, showNextHint, siege } from './core';
@@ -460,18 +460,16 @@ export function play() {
 }
 export function pauseScreen() {
   G.state = 'pause';
-  screen('Pausa', 'Respira. Ellos esperan.', [
+  const restart = () =>
+    G.runR
+      ? start('rogue', 0, G.runR.kit, G.runR.practice, G.runR.diff)
+      : start(G.mode, G.trial ? G.wave : 0);
+  screen('Pausa', runSummary(), [
     ['Seguir', play],
-    [
-      'Reiniciar',
-      () =>
-        G.runR
-          ? start('rogue', 0, G.runR.kit, G.runR.practice, G.runR.diff)
-          : start(G.mode, G.trial ? G.wave : 0),
-    ],
+    ['Reiniciar', () => confirmLeave(restart, pauseScreen)],
     ['Ajustes · volumen, sacudida y efectos', () => settingsScreen(pauseScreen), 'aux'],
     ['Registro de errores', () => logScreen(pauseScreen), 'aux'],
-    ['Volver al inicio', home, 'aux'],
+    ['Volver al inicio', () => confirmLeave(home, pauseScreen), 'aux'],
   ]);
 }
 export function pause() {
@@ -593,6 +591,7 @@ export function start(
   };
   G.Z = [];
   G.dead = [];
+  G.stats = { kills: 0, time: 0 };
   G.F = [];
   G.D = [];
   G.fx = { dcd: 0, dmax: 3, inv: 0, trail: [], stop: 0, flank: null };

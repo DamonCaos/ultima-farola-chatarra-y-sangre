@@ -1,4 +1,4 @@
-import { settingsScreen } from './menus';
+import { settingsScreen, statsLine } from './menus';
 import { SV, blood, hurt, save, shop } from './classic';
 import { clearLog, formatLogEntry, logText, readLog } from './diag';
 import { blackout, circle, hint, siege, streetDetails, trialMenu, vision } from './core';
@@ -328,6 +328,10 @@ export function evolutionShop(free: boolean = false) {
   );
   if (!free) entries.forEach((_, i) => addLock(i, G.runR.scrap < cost));
 }
+/* Rango de una mejora en pastillas: ●●○ = 2 de 3. */
+export function pips(n: number, max: number) {
+  return '●'.repeat(Math.min(n, max)) + '○'.repeat(Math.max(0, max - n));
+}
 export function workbench() {
   G.state = 'work';
   const opts = [...SPECIAL[G.runR.kit], ...COMMON].filter(([key, , , , max]) => rank(key) < max);
@@ -340,7 +344,7 @@ export function workbench() {
   const labels: [string, () => void, number][] = offers.map(([key, name, detail, base, max, apply]) => {
     const cost = base + rank(key) * 6;
     return [
-      name + ' · ' + cost + ' ⚙ · ' + detail,
+      name + ' · ' + cost + ' ⚙ · ' + detail + ' · Rango ' + pips(rank(key), max),
       () => {
         if (G.runR.scrap < cost || rank(key) >= max) return;
         G.runR.scrap -= cost;
@@ -390,20 +394,16 @@ export function advanceRogue() {
     return;
   }
   G.state = 'contract';
-  screen(
-    'Firma si te atreves',
-    'Oleada ' + (G.wave + 1) + '. Elige qué complicación le conviene a tu kit.',
-    [
-      ...offers.map(([id, label, detail]): MenuOption => [
-        label + ' · ' + detail,
-        () => {
-          G.runR.active = id;
-          next();
-        },
-      ]),
-      ['Volver al taller', workbench],
-    ],
-  );
+  screen('Firma si te atreves', 'Oleada ' + (G.wave + 1) + '. Elige qué complicación le conviene a tu kit.', [
+    ...offers.map(([id, label, detail]): MenuOption => [
+      label + ' · ' + detail,
+      () => {
+        G.runR.active = id;
+        next();
+      },
+    ]),
+    ['Volver al taller', workbench],
+  ]);
 }
 export function rogueCount() {
   return G.runR.waveSize;
@@ -600,7 +600,8 @@ export function roguePayout(doubled: boolean) {
       q.contracts +
       ' contratos · ' +
       q.invest +
-      ' chatarra invertida.',
+      ' chatarra invertida.\n\n' +
+      statsLine(),
     [
       ['Nueva expedición', () => pickKit(false)],
       ['Volver al inicio', home],
@@ -627,7 +628,9 @@ export function rogueFail() {
         ? 'Práctica: sin fichas'
         : q.bonus
           ? 'Has perdido las ' + Math.round(q.earned * fichaMult()) + ' fichas en juego.'
-          : n + ' fichas al almacén.'),
+          : n + ' fichas al almacén.') +
+      '\n\n' +
+      statsLine(),
     [
       ['Otra expedición', () => pickKit(q.practice)],
       ['Volver al inicio', home],
@@ -1371,7 +1374,9 @@ export function win() {
     'Has restaurado la farola y sobrevivido a ' +
       G.wave +
       ' oleadas.' +
-      (G.trial ? ' Prueba completada.' : ' Ganas ' + got + ' puntos.'),
+      (G.trial ? ' Prueba completada.' : ' Ganas ' + got + ' puntos.') +
+      '\n\n' +
+      statsLine(),
     [
       ['Otra noche', () => start('mission')],
       ['Modo infinito', () => start('endless')],

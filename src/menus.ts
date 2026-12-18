@@ -1,6 +1,7 @@
 // Pantallas de menú que no son de una partida concreta: ajustes.
 import { OPTS, saveOpts } from './settings';
 import { beep, screen } from './sprites';
+import { COMMON, KITS, SPECIAL, evolutionList, fichaMult, pips, rank } from './expedition';
 import { G } from './state';
 
 const VOL_STEPS = [0, 0.25, 0.5, 0.75, 1];
@@ -56,4 +57,52 @@ export function settingsScreen(back: () => void) {
     ],
     ['Volver', back, 'aux'],
   ]);
+}
+
+/* Línea de estadísticas del final de partida. */
+export function formatTime(s: number) {
+  const t = Math.max(0, Math.floor(s));
+  return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+}
+export function statsLine() {
+  const peak = G.runR?.kit === 'marks' && G.runR.peak > 1 ? ' · Mejor cadena ×' + G.runR.peak : '';
+  return 'Bajas ' + G.stats.kills + ' · Tiempo ' + formatTime(G.stats.time) + peak;
+}
+
+/* Resumen de la partida para la pausa: con qué juegas ahora mismo. */
+export function runSummary() {
+  const q = G.runR;
+  if (!q) return 'Oleada ' + G.wave + ' · ' + G.score + ' pts · ' + statsLine();
+  const ups = [...SPECIAL[q.kit], ...COMMON]
+    .filter(([key]) => rank(key) > 0)
+    .map(([key, name, , , max]) => name + ' ' + pips(rank(key), max));
+  const evos = evolutionList()
+    .filter(([key]) => q.ev[key])
+    .map(([, name]) => name);
+  return (
+    KITS[q.kit].name +
+    (q.diff === 'pesadilla' ? ' · Pesadilla' : '') +
+    ' · Oleada ' +
+    G.wave +
+    ' · ' +
+    q.scrap +
+    ' ⚙\n' +
+    (evos.length ? 'Evoluciones: ' + evos.join(', ') + '\n' : '') +
+    (ups.length ? 'Mejoras: ' + ups.join(' · ') + '\n' : 'Sin mejoras todavía\n') +
+    statsLine()
+  );
+}
+
+/* Confirmación antes de perder la partida en curso. */
+export function confirmLeave(action: () => void, back: () => void) {
+  const q = G.runR,
+    stake = q && !q.practice && q.earned > 0 ? Math.round(q.earned * fichaMult()) : 0;
+  screen(
+    '¿Abandonar?',
+    'Se pierde la partida en curso' + (stake ? ' y las ' + stake + ' fichas en juego.' : '.'),
+    [
+      ['Seguir jugando', back],
+      ['Abandonar', action, 'aux'],
+    ],
+  );
 }

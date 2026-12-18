@@ -300,6 +300,7 @@ export function hurt(z: Zombie, d: number) {
   blood(z.x, z.y - z.r * 1.1, '#a3121c', 3, z.hitA);
   if (z.hp <= 0) {
     G.dead.push({ z, t: 0 });
+    G.stats.kills++;
     if (G.dead.length > 40) G.dead.shift();
     if (z.boss) {
       G.fx.stop = Math.max(G.fx.stop || 0, 0.18);

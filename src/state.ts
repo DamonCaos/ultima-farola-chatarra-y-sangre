@@ -102,6 +102,7 @@ export interface GameStateShape {
   taught: Set<string>;
   modalQ: Hint[];
   modal: Hint | null;
+  stats: { kills: number; time: number };
 }
 
 export const G: GameStateShape = {
@@ -137,6 +138,7 @@ export const G: GameStateShape = {
   taught: new Set<string>(),
   modalQ: [],
   modal: null,
+  stats: { kills: 0, time: 0 },
 };
 
 /* Guardado versionado: se escribe {v:1,...}; se lee eso o el formato

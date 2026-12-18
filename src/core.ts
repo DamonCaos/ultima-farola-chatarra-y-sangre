@@ -1,3 +1,4 @@
+import { statsLine } from './menus';
 import { SV, save } from './classic';
 import { home, lampRadius, loc, placeFuse, rogueFail } from './expedition';
 import { beep, best, play, screen, start } from './sprites';
@@ -224,7 +225,9 @@ export function lose() {
     (lost ? 'La horda ha derribado el poste. ' : '') +
       'Oleada ' +
       G.wave +
-      (G.trial ? '. Prueba sin puntos.' : ', récord ' + r + '. Ganas ' + got + ' puntos.'),
+      (G.trial ? '. Prueba sin puntos.' : ', récord ' + r + '. Ganas ' + got + ' puntos.') +
+      '\n\n' +
+      statsLine(),
     [
       ['Reintentar', () => start(G.mode, G.trial ? G.wave : 0)],
       ['Volver al inicio', home],
