@@ -540,3 +540,24 @@ test('fluidez: el fotograma se reparte en subpasos de 1/60 s como mucho', () => 
   assert.equal(hitch.total, 0.1, 'un tirón largo (pestaña en segundo plano) se recorta');
   assert.equal(F.frameSteps(NaN).total, 0);
 });
+
+test('esquiva: quieto, sale lejos del zombi; moviéndote, hacia donde vas', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  F.G.p = { x: 400, y: 400, mx: 0, my: 0, a: 0 };
+  F.G.Z = [{ x: 460, y: 400, hp: 10 }]; // zombi a la derecha, apuntándole
+  const a = F.dashAngle();
+  assert.ok(Math.cos(a) < -0.9, 'se aleja hacia la izquierda, no hacia el zombi');
+  F.G.p.mx = 0; F.G.p.my = 1;
+  assert.ok(Math.abs(F.dashAngle() - Math.PI / 2) < 1e-9, 'moviéndote manda tu dirección');
+});
+
+test('disparo: el Apagador canalizando y el del poste tienen prioridad', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  const normal = { kind: 'normal' }, dimmer = { kind: 'dimmer', channel: true }, sapper = { kind: 'sapper', sapper: true };
+  assert.ok(F.targetScore(dimmer, 300) < F.targetScore(normal, 200), 'el Apagador lejos gana a un normal');
+  assert.ok(F.targetScore(sapper, 300) < F.targetScore(normal, 200));
+  assert.ok(F.targetScore(normal, 40) < F.targetScore(dimmer, 300), 'uno encima sigue ganando');
+  assert.equal(F.targetScore({ kind: 'dimmer', channel: false }, 300), 300, 'sin canalizar, sin prioridad');
+});

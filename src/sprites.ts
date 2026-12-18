@@ -475,9 +475,30 @@ export function pause() {
   pauseScreen();
 }
 pz.onclick = pause;
+/* Dirección de la esquiva. Si te mueves, hacia donde vas. Si estás
+   quieto, antes salía hacia donde apuntabas, que es justo hacia el
+   zombi; ahora sale en sentido contrario a la amenaza cercana
+   (ponderada por cercanía) y, sin nadie cerca, hacia donde apuntas. */
+export function dashAngle() {
+  if (G.p.mx || G.p.my) return Math.atan2(G.p.my, G.p.mx);
+  let ax = 0,
+    ay = 0;
+  for (const z of G.Z) {
+    if (z.hp <= 0) continue;
+    const dx = G.p.x - z.x,
+      dy = G.p.y - z.y,
+      d = Math.hypot(dx, dy) || 1;
+    if (d > 240) continue;
+    const w = 1 / (d * d);
+    ax += dx * w;
+    ay += dy * w;
+  }
+  if (ax || ay) return Math.atan2(ay, ax);
+  return G.p.a + Math.PI;
+}
 export function dash() {
   if (G.state != 'play' || G.modal || G.fx.dcd > 0) return;
-  const a = G.p.mx || G.p.my ? Math.atan2(G.p.my, G.p.mx) : G.p.a,
+  const a = dashAngle(),
     ox = G.p.x,
     oy = G.p.y;
   const near = G.Z.filter((z) => z.hp > 0 && Math.hypot(z.x - G.p.x, z.y - G.p.y) < 80).length;

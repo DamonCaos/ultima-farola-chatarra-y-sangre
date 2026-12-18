@@ -156,6 +156,15 @@ export function tickRescue(dt: number) {
   return rescued;
 }
 
+/* Prioridad del disparo automático: el Apagador canalizando y el
+   que va a por el poste cuentan como si estuvieran mucho más cerca
+   (el juego te pide priorizarlos y no podías), y el Capataz expuesto
+   algo más cerca. Un zombi encima de ti sigue ganando por cercanía. */
+export function targetScore(z: Zombie, d: number) {
+  if ((z.kind === 'dimmer' && z.channel) || z.sapper) return d * 0.45;
+  if (z.boss && z.bossState === 'exposed') return d * 0.6;
+  return d;
+}
 /* ===== Bucle de juego (delta-time) ===== */
 export function update(dt: number) {
   tickAnim(dt);
@@ -240,8 +249,9 @@ export function update(dt: number) {
       td = d;
       t = z;
     }
-    if (onScreen(z) && (!blackout() || d < vision() * 0.88) && d < tvd && los(G.p.x, G.p.y, z.x, z.y)) {
-      tvd = d;
+    const score = targetScore(z, d);
+    if (onScreen(z) && (!blackout() || d < vision() * 0.88) && score < tvd && los(G.p.x, G.p.y, z.x, z.y)) {
+      tvd = score;
       tv = z;
     }
   }
