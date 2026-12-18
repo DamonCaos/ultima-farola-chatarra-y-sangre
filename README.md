@@ -8,7 +8,7 @@
 
 **▶ [Jugar ahora](https://damoncaos.github.io/ultima-farola-chatarra-y-sangre/)** · sin instalación, en móvil o en PC
 
-Juego de supervivencia contra zombis visto desde arriba, en TypeScript con Vite y canvas 2D, sin dependencias en runtime. Defiendes la última farola de la calle: te mueves, disparas automáticamente, recoges chatarra y eliges mejoras entre oleadas.
+Juego de supervivencia contra zombis visto desde arriba, en TypeScript con Vite y Phaser 3. El mapa es más grande que la pantalla y la cámara te sigue. Defiendes la última farola de la calle: te mueves, disparas automáticamente, recoges chatarra y eliges mejoras entre oleadas.
 
 ## Kits
 
@@ -56,19 +56,22 @@ npm test        # compila y pasa los tests de humo contra el build
 
 ```
 index.html            Página; carga src/main.ts como módulo
-src/main.ts           Entrada: estilos, teclado/táctil y arranque
+src/main.ts           Entrada: estilos, arranque y bucle de respaldo sin Phaser
+src/engine.ts         Escena de Phaser: bucle, entrada, escalado, cámara, sprites
+src/camera.ts         Mundo mayor que la pantalla y cámara que sigue al jugador
+src/input.ts          Teclado y joystick táctil, comunes a Phaser y al respaldo
 src/state.ts          Estado compartido tipado (objeto G), DOM y guardado
 src/types.ts          Tipos de entidades: jugador, zombi, farola, run...
 src/core.ts           Encuentros especiales, derrota y escenario
 src/expedition.ts     Modo principal: kits, contratos, taller y oleadas
-src/sprites.ts        Sprites, menús y flujo de partida
+src/sprites.ts        Actores como datos (ActorSpec), menús y flujo de partida
 src/classic.ts        Variantes clásicas: mejoras, powerups y tienda
 src/boss.ts           Segunda fase del Capataz: furia, carga y rugido
 src/loop.ts           Bucle de juego con delta-time y anti-softlock
 src/diag.ts           Registro local de errores y eventos anómalos
 src/settings.ts       Ajustes guardados y bus de audio con efectos
 src/menus.ts          Ajustes, resumen de pausa, confirmación y estadísticas
-src/render.ts         Dibujo y legibilidad en pantalla
+src/render.ts         Capas de suelo y luz, actores del fotograma y legibilidad
 src/style.css         Estilos (importados desde main.ts)
 public/assets/sprites/ Sprites PNG (se sirven tal cual)
 test/smoke.test.mjs   Tests de humo contra el bundle de dist/
@@ -85,7 +88,8 @@ Canvas 2D con luz dinámica y contraste de estilos: escenario, farola, caja, roc
 - **Misión en una frase:** defender la farola. Todo lo demás (chatarra, kits, evoluciones) cuelga de ahí.
 - **Legibilidad antes que espectáculo:** cada tipo de zombi anuncia lo que es por color e icono; la farola comunica su estado con el halo.
 - **Dificultad por presión y decisiones,** no por números injustos: entradas por flancos con aviso, economía apretada y la luz como recurso.
-- **Sin dependencias en runtime:** canvas 2D y Web Audio; Vite y TypeScript son solo herramientas de desarrollo. El build es un único JS que funciona en cualquier navegador.
+- **Phaser 3 como motor:** lleva el bucle, la entrada (teclado y táctil), el escalado al dpr, la cámara y el dibujo por capas: el suelo del mundo entero como imagen, los personajes, zombis, cadáveres y obstáculos como sprites ordenados por la y de los pies, y por encima una capa de canvas 2D con la noche, la luz, las partículas y los avisos (más otra bajo los sprites para lo que va a ras de suelo). Cada actor se describe con un `ActorSpec` en `sprites.ts`; `engine.ts` lo convierte en sprites de Phaser. Se usa el renderizador canvas de Phaser porque la luz se pinta en canvas 2D y en WebGL esas capas se subían a la GPU en cada fotograma (`?render=webgl` lo fuerza para probar). Phaser se sirve aparte en `vendor/phaser.min.js` (plugin en `vite.config.ts`). Si no carga, el juego sigue con su bucle de respaldo en canvas, que es también lo que usan los tests en Node. El sonido es síntesis propia con Web Audio.
+- **Mapa mayor que la pantalla:** el mundo mide unas 1,4 veces la ventana (mínimo 820×900) y la cámara sigue al jugador con suavizado y un poco de adelanto hacia donde camina. Los radios de luz, visión y alcance se miden con la ventana visible, el disparo automático prefiere lo que se ve y una flecha ámbar en el borde señala la farola cuando queda fuera de la vista.
 
 ## Ajustes y accesibilidad
 
