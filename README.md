@@ -71,7 +71,7 @@ El progreso (fichas, tienda y récords) se guarda en `localStorage` con guardado
 
 ## Aspecto
 
-Canvas 2D con luz dinámica y sprites ilustrados oscuros tipo cómic: superviviente y un zombi por tipo (normal, rápido, blindado/Capataz, escupidor y Apagador con su luna), farola, caja, roca, arbusto, montón de chatarra y carrito de la caravana, con animación procedural de balanceo y embestida. Halo cálido de la farola con núcleo y polvo en el haz, noche con viñeta y borde suave, calle con aceras, farolas apagadas y asfalto con manchas, sombras de contacto y marcas de color por tipo de zombi para leer la amenaza de un vistazo.
+Canvas 2D con luz dinámica y sprites ilustrados oscuros tipo cómic: superviviente y un zombi por tipo (normal, rápido, blindado/Capataz, escupidor y Apagador con su luna), farola, caja, roca, arbusto, montón de chatarra y carrito de la caravana, con animación procedural de movimiento: el ciclo de paso avanza con la distancia recorrida (balanceo lateral, rebote de doble apoyo, inclinación hacia el avance y sombra que respira), cada tipo de zombi camina con su ritmo y su semilla, el giro lleva inercia y la embestida anticipa antes de lanzarse. Halo cálido de la farola con núcleo y polvo en el haz, noche con viñeta y borde suave, calle con aceras, farolas apagadas y asfalto con manchas, sombras de contacto y marcas de color por tipo de zombi para leer la amenaza de un vistazo.
 
 ## Decisiones de diseño
 
