@@ -1,7 +1,7 @@
 import { GAIT, depthScale, frameIndex, lungePose, poseFor } from './anim';
 import { SHOP, SV, blood, th } from './classic';
 import { beginEncounter, circle, clearHints, showEncounter, showNextHint, siege } from './core';
-import { configureKit, home, newRun, nightRoad, placeFuse, rank, rogueBegin, rogueCount, rogueDash } from './expedition';
+import { configureKit, home, logScreen, newRun, nightRoad, placeFuse, rank, rogueBegin, rogueCount, rogueDash } from './expedition';
 import { teachWave } from './render';
 import { G, R, S, SAVE_V, SIEGE_COUNT, TAU, c, db, menu, pz, s, storeSave, x } from './state';
 import type { GameMode, KitId, Difficulty, MenuOption, Vec, Zombie } from './types';
@@ -139,7 +139,8 @@ export function screen(title: string,text: string,opts: MenuOption[]){
  opts.forEach(([l,f,cls])=>{const b=document.createElement('button');b.textContent=l;if(cls)b.className=cls;b.onclick=f;menu.append(b)});
 }
 export function play(){menu.style.display='none';pz.style.display='block';db.hidden=false;G.joy=null;G.keys={};G.state='play';showNextHint()}
-export function pause(){if(G.state!='play'||G.modal)return;G.state='pause';screen('Pausa','Respira. Ellos esperan.',[['Seguir',play],['Reiniciar',()=>G.runR?start('rogue',0,G.runR.kit,G.runR.practice,G.runR.diff):start(G.mode,G.trial?G.wave:0)],['Volver al inicio',home]])}
+export function pauseScreen(){G.state='pause';screen('Pausa','Respira. Ellos esperan.',[['Seguir',play],['Reiniciar',()=>G.runR?start('rogue',0,G.runR.kit,G.runR.practice,G.runR.diff):start(G.mode,G.trial?G.wave:0)],['Registro de errores',()=>logScreen(pauseScreen),'aux'],['Volver al inicio',home,'aux']])}
+export function pause(){if(G.state!='play'||G.modal)return;pauseScreen()}
 pz.onclick=pause;
 export function dash(){if(G.state!='play'||G.modal||G.fx.dcd>0)return;const a=G.p.mx||G.p.my?Math.atan2(G.p.my,G.p.mx):G.p.a,ox=G.p.x,oy=G.p.y;
 const near=G.Z.filter(z=>z.hp>0&&Math.hypot(z.x-G.p.x,z.y-G.p.y)<80).length;
