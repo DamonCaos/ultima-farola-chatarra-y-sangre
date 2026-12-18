@@ -1,4 +1,4 @@
-import { GAIT, lungePose, poseFor } from './anim';
+import { GAIT, depthScale, frameIndex, lungePose, poseFor } from './anim';
 import { SHOP, SV, blood, th } from './classic';
 import { beginEncounter, circle, clearHints, showEncounter, showNextHint, siege } from './core';
 import { configureKit, home, newRun, nightRoad, placeFuse, rank, rogueBegin, rogueCount, rogueDash } from './expedition';
@@ -7,55 +7,102 @@ import { G, R, S, SAVE_V, SIEGE_COUNT, TAU, c, db, menu, pz, s, storeSave, x } f
 import type { GameMode, KitId, Difficulty, MenuOption, Vec, Zombie } from './types';
 
 /* ===== Sprites (assets/sprites) =====
-   Prueba de contraste: escenario, farola, cajas, chatarra y
-   caravana ilustrados oscuros; personajes y zombis en pixel art.
-   Los pixel son de pie en vista tres cuartos frontal, NO cenitales:
-   rotarlos 360° los tumbaba. Se dibujan siempre derechos, con
-   volteo horizontal según la dirección y una inclinación leve,
-   anclados por los pies, sin suavizado para que el píxel se lea
-   nítido. Los ilustrados de personaje quedan en el repo por si la
-   prueba se revierte. */
-export const IMG: Record<string, HTMLImageElement> = {};for(const k of ['player','zom','zom-fast','zom-brute','zom-spit','zom-dimmer','player-px','zom-px','zom-fast-px','zom-brute-px','zom-spit-px','zom-dimmer-px','lamp','cart','road','crate','bush','rock','junk']){IMG[k]=new Image();IMG[k].src='assets/sprites/'+k+'.png'}
+   Rediseño arcade lateral: escenario, farola, cajas, chatarra y
+   caravana ilustrados oscuros; personaje y zombis en pixel art
+   lateral mirando a la derecha, con frames de verdad recortados
+   de la hoja (sufijo -ms). Un sprite lateral solo mira a
+   izquierda/derecha, así que la dirección en arena se lee con
+   volteo horizontal según la componente x, inclinación y escala
+   según la componente y (profundidad ±8 %, anim.ts) y orden de
+   dibujo por y en render.ts: quien está delante tapa a quien
+   está detrás. Nada de rotación completa: no se tumban. Los
+   sets anteriores (ilustrado y pixel tres cuartos) quedan en el
+   repo por si se revierte. */
+const MS: Record<string, number> = { player: 3, zom: 4, 'zom-fast': 4, 'zom-brute': 3, 'zom-spit': 3, 'zom-dimmer': 4 };
+export const IMG: Record<string, HTMLImageElement> = {};
+for (const k of ['player','zom','zom-fast','zom-brute','zom-spit','zom-dimmer','player-px','zom-px','zom-fast-px','zom-brute-px','zom-spit-px','zom-dimmer-px','lamp','cart','road','crate','bush','rock','junk']) { IMG[k] = new Image(); IMG[k].src = 'assets/sprites/' + k + '.png' }
+for (const [k, n] of Object.entries(MS)) for (let i = 0; i < n; i++) { IMG[k + '-ms' + i] = new Image(); IMG[k + '-ms' + i].src = 'assets/sprites/' + k + '-ms' + i + '.png' }
 const TINT = new Map<HTMLImageElement, Record<string, HTMLCanvasElement>>();export function tinted(i: HTMLImageElement,col: string){if(!col)return i;let m=TINT.get(i);if(!m)TINT.set(i,m={});if(!m[col]){const t=document.createElement('canvas');t.width=i.width;t.height=i.height;const g=t.getContext('2d');g.drawImage(i,0,0);g.globalCompositeOperation='source-atop';g.fillStyle=col;g.fillRect(0,0,t.width,t.height);m[col]=t}return m[col]}
-/* Un sprite por tipo: el Capataz es el blindado a escala mayor (su r manda)
-   y el que va al poste usa el zombi normal con anillo y tinte rojos. */
-export function zombieSprite(z: Zombie){return z.kind==='boss'||z.kind==='brute'?IMG['zom-brute-px']:z.kind==='fast'?IMG['zom-fast-px']:z.kind==='dimmer'?IMG['zom-dimmer-px']:z.kind==='spit'||(z.spit&&z.kind==='normal')?IMG['zom-spit-px']:IMG['zom-px']}
-/* Volteo según dirección horizontal real (velocidad suavizada de
-   anim.ts); si va casi en vertical, manda el objetivo. Sin rotación
-   completa: el sprite camina de pie, como en un beat'em up. */
-const flipFor=(mvx: number|undefined,va: number)=>Math.abs(mvx||0)>9?((mvx||0)<0?-1:1):(Math.cos(va)<0?-1:1);
-export function zombie(z: Zombie,col: string){const i=zombieSprite(z);if(!i.complete||!i.width)return;
- // Pose procedural por tipo (anim.ts), con amplitudes cortas y
- // cuantizadas a píxel entero: rebote de 1-2 px, balanceo mínimo.
- const g=GAIT[z.kind],frozen=G.fx.hielo>0,pose=poseFor(z,g,frozen?0:G.now,z.ph);
- const k=Math.min(1.8,z.r/13),va=z.va??Math.atan2(G.p.y-z.y,G.p.x-z.x);
- const lunge=lungePose(z.atkT||0)*g.lunge*(z.atkAmt||0)*k;
- const hitK=Math.max(0,Math.min(1,z.hit/.13)),hitA=z.hitA??va;
- x.save();x.translate(z.x,z.y+z.r*.95);
- x.fillStyle='rgba(0,0,0,'+pose.shadowA+')';x.beginPath();x.ellipse(2,0,z.r*1.05*pose.shadow,z.r*.4*pose.shadow,0,0,TAU);x.fill();
- const pulse=z.channel?1+.02*Math.sin(G.now*10):1;
- const h=Math.round(z.r*4.5*pulse),w=Math.round(h*i.width/i.height);
- const flip=flipFor(z.mvx,va);
- x.translate(Math.round(pose.sway*.6*k+Math.cos(va)*lunge+Math.cos(hitA)*3*hitK),
-             Math.round(Math.sin(va)*lunge*.6+Math.sin(hitA)*2*hitK+pose.bob*.7*k));
- x.rotate(pose.roll*.45+Math.max(-.09,Math.min(.09,(z.mvx||0)/g.ref*.09)));
- x.scale(flip*pose.scaleW*(1+.05*hitK),pose.scaleH*(1-.07*hitK)*(1+.02*(z.atkAmt||0)*Math.max(0,lungePose(z.atkT||0))));
- x.imageSmoothingEnabled=false;
- x.drawImage(tinted(i,col),-w/2,-h,w,h);x.restore();
- if(z.hit>0){x.save();x.globalAlpha=hitK; x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(z.x,z.y,z.r+7,0,TAU);x.stroke();x.restore()}}
-export function body(o: Vec,a: number,r: number){const i=IMG['player-px'];if(!i.width)return;
- // Igual que los zombis: de pie, volteo según hacia dónde apunta
- // (el arma manda), inclinación leve según el avance y rebote
- // cuantizado. Los clones comparten la pose del jugador.
- const pose=poseFor(G.p,GAIT.player,G.now,0),k=r/15,va=o===G.p?(G.p.va??a):a;
- x.save();x.translate(o.x,o.y+r*.95);
- x.fillStyle='rgba(0,0,0,'+pose.shadowA+')';x.beginPath();x.ellipse(2,0,r*1.05*pose.shadow,r*.42*pose.shadow,0,0,TAU);x.fill();
- const h=Math.round(r*4.5*(G.fx.mini>0?1.1:1)),w=Math.round(h*i.width/i.height);
- x.translate(Math.round(pose.sway*.6*k),Math.round(pose.bob*.7*k));
- x.rotate(pose.roll*.45+Math.max(-.08,Math.min(.08,(G.p.mvx||0)/150*.08)));
- x.scale((Math.cos(va)<0?-1:1)*pose.scaleW,pose.scaleH);
- x.imageSmoothingEnabled=false;
- x.drawImage(tinted(i,G.fx.mini>0?'rgba(255,177,59,.35)':''),-w/2,-h,w,h);x.restore()}
+/* Frame según tipo y fase del paso. El escupidor reserva sus
+   frames 1-2 para escupir (orbe y chorro); el Capataz es el
+   blindado a escala mayor y el que va al poste, el normal. */
+function zombieFrame(z: Zombie) {
+  const base = z.kind === 'boss' || z.kind === 'brute' ? 'zom-brute' : z.kind === 'fast' ? 'zom-fast' : z.kind === 'dimmer' ? 'zom-dimmer' : z.kind === 'spit' || (z.spit && z.kind === 'normal') ? 'zom-spit' : 'zom';
+  if (base === 'zom-spit' && (z.atkAmt || 0) > .3) return IMG[base + '-ms' + ((z.sc ?? 1) < .45 ? 2 : 1)];
+  return IMG[base + '-ms' + frameIndex(z.gait || 0, MS[base], z.gaitAmt || 0)];
+}
+/* Volteo según dirección horizontal real (velocidad suavizada);
+   si va casi en vertical manda el objetivo, con histéresis para
+   que no parpadee al cruzar el eje. */
+const flipFor = (mvx: number | undefined, va: number) => Math.abs(mvx || 0) > 9 ? ((mvx || 0) < 0 ? -1 : 1) : (Math.cos(va) < -.18 ? -1 : Math.cos(va) > .18 ? 1 : (mvx || 0) < 0 ? -1 : 1);
+export function zombie(z: Zombie, col: string) {
+  const i = zombieFrame(z); if (!i.complete || !i.width) return;
+  const g = GAIT[z.kind], frozen = G.fx.hielo > 0, pose = poseFor(z, g, frozen ? 0 : G.now, z.ph);
+  const k = Math.min(1.8, z.r / 13), va = z.va ?? Math.atan2(G.p.y - z.y, G.p.x - z.x);
+  const depth = depthScale(z.y, G.H);
+  const lunge = lungePose(z.atkT || 0) * g.lunge * (z.atkAmt || 0) * k;
+  const hitK = Math.max(0, Math.min(1, z.hit / .13)), hitA = z.hitA ?? va;
+  const flip = flipFor(z.mvx, va);
+  x.save(); x.translate(z.x, z.y + z.r * .95);
+  x.fillStyle = 'rgba(0,0,0,' + pose.shadowA + ')'; x.beginPath(); x.ellipse(2, 0, z.r * 1.05 * pose.shadow * depth, z.r * .4 * pose.shadow, 0, 0, TAU); x.fill();
+  const pulse = z.channel ? 1 + .02 * Math.sin(G.now * 10) : 1;
+  const h = Math.round(z.r * 4.5 * pulse * depth), w = Math.round(h * i.width / i.height);
+  // Componente y: hacia la cámara se aplasta un pelo y baja;
+  // alejándose se estira. Es la tercera vía de dirección.
+  const vyK = Math.max(-1, Math.min(1, (z.mvy || 0) / g.ref));
+  x.translate(Math.round(pose.sway * .5 * k + Math.cos(va) * lunge + Math.cos(hitA) * 3 * hitK),
+              Math.round(Math.sin(va) * lunge * .6 + Math.sin(hitA) * 2 * hitK + pose.bob * .6 * k + vyK * 2));
+  x.rotate(pose.roll * .4 + Math.max(-.1, Math.min(.1, (z.mvx || 0) / g.ref * .1)) * flip);
+  x.scale(flip * pose.scaleW * (1 + .05 * hitK), pose.scaleH * (1 - .07 * hitK) * (1 - vyK * .035) * (1 + .02 * (z.atkAmt || 0) * Math.max(0, lungePose(z.atkT || 0))));
+  x.imageSmoothingEnabled = false;
+  x.drawImage(tinted(i, col), -w / 2, -h, w, h); x.restore();
+  if (z.hit > 0) { x.save(); x.globalAlpha = hitK; x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.arc(z.x, z.y, z.r + 7, 0, TAU); x.stroke(); x.restore() }
+}
+/* Dónde está el cañón de verdad: sale del sprite volteado y se
+   desplaza hacia la dirección real del disparo, para que el
+   fogonazo y el cono de linterna nazcan del arma y no del
+   centro del personaje. */
+export function playerMuzzle(r = 15) {
+  const va = G.p.va ?? G.p.a, flip = Math.cos(va) < 0 ? -1 : 1, depth = depthScale(G.p.y, G.H);
+  const h = r * 4.5 * depth, feet = G.p.y + r * .95;
+  return {
+    x: G.p.x + flip * h * .42 * Math.abs(Math.cos(va)) + Math.cos(va) * 10,
+    y: feet - h * .66 + Math.sin(va) * h * .3,
+    flip, depth, h, va,
+  };
+}
+export function body(o: Vec, a: number, r: number) {
+  const pose = poseFor(G.p, GAIT.player, G.now, 0), k = r / 15, va = o === G.p ? (G.p.va ?? a) : a;
+  const depth = depthScale(o.y, G.H);
+  // En movimiento, frames de avance; quieto apuntando, la pose
+  // agachada de tiro de la hoja. Apunta él, no solo la linterna.
+  const moving = (G.p.gaitAmt || 0) > .18;
+  const i = IMG['player-ms' + (moving ? frameIndex(G.p.gait || 0, 2, G.p.gaitAmt || 0) : 2)];
+  if (!i.width) return;
+  const flip = Math.cos(va) < 0 ? -1 : 1, aimY = Math.sin(va);
+  x.save(); x.translate(o.x, o.y + r * .95);
+  x.fillStyle = 'rgba(0,0,0,' + pose.shadowA + ')'; x.beginPath(); x.ellipse(2, 0, r * 1.05 * pose.shadow * depth, r * .42 * pose.shadow, 0, 0, TAU); x.fill();
+  const h = Math.round(r * 4.5 * (G.fx.mini > 0 ? 1.1 : 1) * depth), w = Math.round(h * i.width / i.height);
+  x.translate(Math.round(pose.sway * .5 * k), Math.round(pose.bob * .6 * k + aimY * 2));
+  // El torso se inclina hacia donde apunta en vertical y el
+  // cuerpo se aplasta/estira: arriba se estira, abajo se agacha.
+  x.rotate(pose.roll * .4 + flip * aimY * .07 + Math.max(-.08, Math.min(.08, (G.p.mvx || 0) / 150 * .08)) * flip);
+  x.scale(flip * pose.scaleW, pose.scaleH * (1 - aimY * .045));
+  x.imageSmoothingEnabled = false;
+  x.drawImage(tinted(i, G.fx.mini > 0 ? 'rgba(255,177,59,.35)' : ''), -w / 2, -h, w, h); x.restore();
+  // Cañón orientado: cuando el objetivo cae arriba/abajo, el
+  // rifle del sprite (horizontal) no basta; se dibuja el cañón
+  // girado hacia el disparo desde las manos.
+  if (o === G.p && Math.abs(aimY) > .32) {
+    const m = playerMuzzle(r), hx = o.x + flip * h * .18, hy = o.y + r * .95 - h * .62;
+    x.save(); x.globalAlpha = Math.min(1, (Math.abs(aimY) - .32) * 2.2);
+    x.lineCap = 'round'; x.strokeStyle = '#14161c'; x.lineWidth = 6;
+    x.beginPath(); x.moveTo(hx, hy); x.lineTo(m.x, m.y); x.stroke();
+    x.strokeStyle = '#3a4152'; x.lineWidth = 2.4;
+    x.beginPath(); x.moveTo(hx, hy - 1); x.lineTo(m.x, m.y - 1); x.stroke();
+    x.restore();
+  }
+}
 export function ground(){S.width=G.W;S.height=G.H;if(th()===0){nightRoad();return}if(!IMG.road.width){s.fillStyle='#4a4a4a';s.fillRect(0,0,G.W,G.H)}else{for(let X=0;X<G.W;X+=64)for(let Y=0;Y<G.H;Y+=64)s.drawImage(IMG.road,X,Y)}
 s.fillStyle='#0004';for(let i=0;i<G.W*G.H/120;i++)s.fillRect(R()*G.W,R()*G.H,1+R()*3,1+R()*3);
 if(th()){s.fillStyle=th()==1?'#2f7a3599':'#8a100c77';s.fillRect(0,0,G.W,G.H)}else{s.fillStyle='#d9c27a66';for(let j=0;j<G.H;j+=70)s.fillRect(G.W/2-4,j,8,36)}
