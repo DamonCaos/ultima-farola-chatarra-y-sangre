@@ -9,11 +9,12 @@ import { teachWave } from './render';
 import { classicZombieHpFor, expectedOrbsFor, orbNeedFor } from './classic';
 import { dash, pause, play, size } from './sprites';
 import { GAIT, advanceGait, depthScale, frameIndex, lungePose, turnToward } from './anim';
+import { BOSS_FURY, bossChargeDamage, bossMiniHordeSize, tickBoss } from './boss';
 import { loop } from './render';
 
 // Guardado versionado expuesto en window.Farola para los tests de
 // humo, que verifican el build real.
-(window as unknown as { Farola: object }).Farola = { loadSave, storeSave, KITS, keeperBurnDps, dimmerDrain, caravanReward, waveSizeFor, spawnInterval, lampDrain, scrapLightGain, zombieHpFor, classicZombieHpFor, orbNeedFor, expectedOrbsFor, G, hint, confirmHint, teachWave, GAIT, advanceGait, depthScale, frameIndex, lungePose, turnToward };
+(window as unknown as { Farola: object }).Farola = { loadSave, storeSave, KITS, keeperBurnDps, dimmerDrain, caravanReward, waveSizeFor, spawnInterval, lampDrain, scrapLightGain, zombieHpFor, classicZombieHpFor, orbNeedFor, expectedOrbsFor, G, hint, confirmHint, teachWave, GAIT, advanceGait, depthScale, frameIndex, lungePose, turnToward, BOSS_FURY, bossChargeDamage, bossMiniHordeSize, tickBoss };
 
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
