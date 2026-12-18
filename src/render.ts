@@ -1,6 +1,7 @@
 import { OPTS } from './settings';
 import { decayShake, depthScale, shakeOffset, spriteScale } from './anim';
 import { inView, updateCamera } from './camera';
+import { fxOn } from './fxbus';
 import { PW, obs, th } from './classic';
 import { circle, drawEncounter, drawWeather, hint } from './core';
 import { logEvent } from './diag';
@@ -556,7 +557,8 @@ export function draw(dt: number) {
   // vivos y obstáculos (profundidad negativa en zombieSpec).
   const actors: ActorSpec[] = [];
   const add = (s: ActorSpec | null) => s && actors.push(s);
-  for (const c of G.dead) add(zombieSpec(c.z, '', c.t));
+  // Con Phaser escuchando, los abatidos los anima phaserfx.ts con tweens.
+  if (!fxOn()) for (const c of G.dead) add(zombieSpec(c.z, '', c.t));
   for (const o of obs()) add(obsSpec(o));
   for (const z of G.Z)
     add(

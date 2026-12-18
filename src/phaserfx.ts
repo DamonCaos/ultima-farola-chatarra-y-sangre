@@ -6,7 +6,9 @@
 import Phaser from 'phaser';
 import type { FxEvent } from './fxbus';
 import { OPTS } from './settings';
+import { zombieSpec } from './sprites';
 import { G } from './state';
+import type { Zombie } from './types';
 
 /* Profundidades: el polvo, a ras de suelo bajo los actores; los restos
    en el suelo, sobre los cadáveres y bajo los vivos; las chispas, por
@@ -17,6 +19,22 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 /* Un resto con altura sobre el suelo: vuela, bota, se queda un rato y
    se funde. x, y son el punto del suelo; h, la altura. */
+/* Cadáver animado con tweens: los tweens mueven estos números y cada
+   fotograma se copian a la imagen (suelo gx, gy; salto h; giro;
+   aplastamiento sq; transparencia). */
+type Corpse = {
+  img: Phaser.GameObjects.Image;
+  on: boolean;
+  gx: number;
+  gy: number;
+  h: number;
+  rot: number;
+  sq: number;
+  a: number;
+  sx: number;
+  sy: number;
+  w: number;
+};
 type Bit = {
   img: Phaser.GameObjects.Image;
   on: boolean;
@@ -41,8 +59,15 @@ export class Effects {
   private dir = 0;
   private push = 0;
   private lastP: object | undefined;
+  private corpses: Corpse[] = [];
+  private nextCorpse = 0;
+  private shadows: Phaser.GameObjects.Graphics;
 
-  constructor(private scene: Phaser.Scene) {
+  constructor(
+    private scene: Phaser.Scene,
+    // Clave de textura de Phaser para una imagen del juego (engine.ts).
+    private texture: (img: HTMLImageElement | HTMLCanvasElement, pixel: boolean) => string,
+  ) {
     makeTextures(scene);
     // Polvo: bocanadas suaves que crecen y se desvanecen, empujadas un
     // poco hacia atrás respecto a la marcha.
@@ -70,6 +95,22 @@ export class Effects {
         maxAliveParticles: 60,
       })
       .setDepth(FX_DEPTH.spark);
+    for (let i = 0; i < 24; i++)
+      this.corpses.push({
+        img: scene.add.image(0, 0, '__DEFAULT').setOrigin(0.5, 1).setVisible(false),
+        on: false,
+        gx: 0,
+        gy: 0,
+        h: 0,
+        rot: 0,
+        sq: 1,
+        a: 1,
+        sx: 1,
+        sy: 1,
+        w: 0,
+      });
+    // Sombras de los cadáveres: un único Graphics redibujado.
+    this.shadows = scene.add.graphics().setDepth(-1e6 - 1);
     for (let i = 0; i < 96; i++)
       this.bits.push({
         img: scene.add.image(0, 0, 'fx-shell').setVisible(false).setScale(0.5),
@@ -94,7 +135,8 @@ export class Effects {
   }
 
   handle(e: FxEvent) {
-    if (e.t === 'step') {
+    if (e.t === 'kill') this.death(e.z, e.crit);
+    else if (e.t === 'step') {
       this.push = -e.vx * 0.15;
       this.dust.explode(this.n(e.heavy ? 7 : 3), e.x, e.y);
     } else if (e.t === 'shot') {
@@ -102,6 +144,90 @@ export class Effects {
       this.sparks.explode(this.n(5), e.x, e.y);
       this.shell(e.a);
     }
+  }
+
+  /* Muerte en secuencia: aplastamiento por el impacto, sale despedido
+     hacia donde iba la bala (menos cuanto más pesa), salto corto,
+     caída girando que rebota contra el suelo, polvo al aterrizar y
+     fundido. Sangre en gotas que botan y, en críticos y con el
+     Capataz, vísceras. Los tweens se crean al morir, no por fotograma. */
+  private death(z: Zombie, crit: boolean) {
+    const s = zombieSpec(z, '', 0);
+    const key = s && this.texture(s.img, s.pixel);
+    const a = z.hitA ?? Math.atan2(z.y - (G.p?.y ?? z.y), z.x - (G.p?.x ?? z.x));
+    const big = crit || !!z.boss;
+    if (s && key) {
+      const c = this.corpses[this.nextCorpse];
+      this.nextCorpse = (this.nextCorpse + 1) % this.corpses.length;
+      this.scene.tweens.killTweensOf(c);
+      const weight = Math.min(1, 13 / Math.max(13, z.r)),
+        push = (crit ? 44 : 24) * weight * (z.boss ? 0.4 : 1),
+        side = Math.cos(a) >= 0 ? 1 : -1;
+      c.on = true;
+      c.gx = s.x;
+      c.gy = s.y;
+      c.h = 0;
+      c.rot = s.rot;
+      c.sq = 1;
+      c.a = 1;
+      c.sx = s.sx * (s.w / c.img.setTexture(key).width);
+      c.sy = s.sy * (s.h / c.img.height);
+      c.w = s.w;
+      c.img.setVisible(true);
+      const tw = this.scene.tweens;
+      tw.add({ targets: c, sq: 0.78, duration: 70, yoyo: true, ease: 'Quad.Out' });
+      tw.add({
+        targets: c,
+        gx: s.x + Math.cos(a) * push,
+        gy: s.y + Math.sin(a) * push * 0.55,
+        duration: 380,
+        ease: 'Cubic.Out',
+      });
+      tw.add({ targets: c, h: (big ? 16 : 9) * weight, duration: 160, yoyo: true, ease: 'Quad.Out' });
+      tw.add({
+        targets: c,
+        rot: s.rot + side * 1.45,
+        duration: 340,
+        ease: 'Bounce.Out',
+        onComplete: () => this.dust.explode(this.n(big ? 7 : 4), c.gx, c.gy),
+      });
+      tw.add({
+        targets: c,
+        a: 0,
+        delay: 900,
+        duration: 480,
+        ease: 'Quad.In',
+        onComplete: () => {
+          c.on = false;
+          c.img.setVisible(false);
+        },
+      });
+    }
+    // Gotas de sangre desde el torso, en abanico hacia el disparo.
+    const torso = z.r * 2.2;
+    for (let i = this.n(big ? 9 : 5); i > 0; i--) {
+      const d = a + rnd(-0.7, 0.7),
+        sp = rnd(40, 170);
+      this.bit('fx-drop', z.x, z.y + z.r * 0.95, torso, {
+        vx: Math.cos(d) * sp,
+        vy: Math.sin(d) * sp * 0.55,
+        vh: rnd(40, 200),
+        spin: 0,
+        rest: rnd(0.5, 1.1),
+      });
+    }
+    if (big)
+      for (let i = this.n(z.boss ? 10 : 6); i > 0; i--) {
+        const d = a + rnd(-0.9, 0.9),
+          sp = rnd(60, 210);
+        this.bit('fx-gib' + (i % 3), z.x, z.y + z.r * 0.95, torso * 1.15, {
+          vx: Math.cos(d) * sp,
+          vy: Math.sin(d) * sp * 0.55,
+          vh: rnd(140, 300),
+          spin: rnd(-18, 18),
+          rest: rnd(1.1, 2),
+        });
+      }
   }
 
   /* Casquillo: sale del arma hacia un lado del disparo, gira, bota
@@ -159,6 +285,19 @@ export class Effects {
     this.dust.timeScale = ts;
     this.sparks.timeScale = ts;
     this.scene.tweens.timeScale = ts;
+    // Cadáveres: de los números de los tweens a la imagen y su sombra.
+    this.shadows.clear();
+    for (const c of this.corpses) {
+      if (!c.on) continue;
+      c.img
+        .setPosition(c.gx, c.gy - c.h)
+        .setRotation(c.rot)
+        .setScale(c.sx * (1 + (1 - c.sq) * 0.6), c.sy * c.sq)
+        .setAlpha(c.a)
+        .setDepth(-1e6 + c.gy);
+      this.shadows.fillStyle(0x000000, 0.38 * c.a * Math.max(0.3, 1 - c.h / 30));
+      this.shadows.fillEllipse(c.gx + 2, c.gy, c.w * 0.62, c.w * 0.2);
+    }
     if (!running) return;
     const drag = Math.pow(0.04, dt);
     for (const b of this.bits) {
@@ -198,6 +337,12 @@ export class Effects {
   }
 
   clear() {
+    for (const c of this.corpses) {
+      this.scene.tweens.killTweensOf(c);
+      c.on = false;
+      c.img.setVisible(false);
+    }
+    this.shadows.clear();
     for (const b of this.bits) {
       b.on = false;
       b.img.setVisible(false);

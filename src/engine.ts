@@ -95,7 +95,7 @@ export function bootPhaser(): boolean {
       // izquierda de la vista en px CSS del mundo, también con zoom.
       this.cameras.main.setOrigin(0, 0);
       // Efectos (partículas, restos, tweens) que escuchan a la lógica.
-      this.effects = new Effects(this);
+      this.effects = new Effects(this, (img, pixel) => this.texture(img, pixel));
       onFx((e) => this.effects.handle(e));
 
       const kb = this.input.keyboard!;
