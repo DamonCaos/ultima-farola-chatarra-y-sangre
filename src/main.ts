@@ -1,0 +1,37 @@
+// Entrada del juego: estilos, entrada de teclado/táctil y arranque.
+// El resto son módulos ES por responsabilidad (core, expedition,
+// sprites, classic, loop, render) sobre el estado compartido de state.ts.
+import './style.css';
+import { G, c, loadSave, storeSave } from './state';
+import { home } from './expedition';
+import { dash, pause, play, size } from './sprites';
+import { loop } from './render';
+
+// Guardado versionado expuesto en window.Farola para los tests de
+// humo, que verifican el build real.
+(window as unknown as { Farola: object }).Farola = { loadSave, storeSave };
+
+addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (k == 'p' || k == 'escape') { if (G.state == 'pause') play(); else pause(); }
+  else if (k == ' ') { e.preventDefault(); dash(); }
+  else G.keys[k] = 1;
+});
+addEventListener('keyup', (e) => { G.keys[e.key.toLowerCase()] = 0; });
+c.onpointerdown = (e) => {
+  G.joy = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
+  c.setPointerCapture(e.pointerId);
+};
+c.onpointermove = (e) => {
+  if (G.joy && e.pointerId == G.joy.id) {
+    const dx = e.clientX - G.joy.ox, dy = e.clientY - G.joy.oy;
+    const k = Math.min(1, 40 / (Math.hypot(dx, dy) || 1));
+    G.joy.x = G.joy.ox + dx * k;
+    G.joy.y = G.joy.oy + dy * k;
+  }
+};
+c.onpointerup = c.onpointercancel = () => { G.joy = null; };
+
+size();
+home();
+requestAnimationFrame(loop);
