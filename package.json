@@ -1,0 +1,1 @@
+{"devDependencies":{"typescript":"^5.9.3","vite":"^7.3.0"},"name":"ultima-farola-chatarra-y-sangre","private":true,"scripts":{"build":"tsc --noEmit && vite build","dev":"vite","preview":"vite preview","test":"vite build && node --test test/smoke.test.mjs","typecheck":"tsc --noEmit"},"type":"module","version":"1.0.0"}
