@@ -1,0 +1,129 @@
+// Estado compartido del juego y referencias al DOM.
+//
+// Antes los seis scripts clásicos compartían el ámbito global y el
+// orden de carga importaba (eso rompió el arranque una vez). Ahora el
+// estado mutable vive en un único objeto tipado, G, y cada módulo lo
+// importa: sin orden de carga y sin globales sueltos.
+import type {
+  Bullet, Difficulty, Fx, GameMode, GameState, Joy, Lamp, Particle,
+  Player, PowerupDrop, Run, Zombie,
+} from './types';
+
+const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
+
+export const c = $('c') as HTMLCanvasElement;
+export const x = c.getContext('2d') as CanvasRenderingContext2D;
+export const menu = $('menu');
+export const hud = $('hud');
+export const pz = $('pz');
+// Canvas auxiliar donde se pinta el suelo una vez por oleada.
+export const S = document.createElement('canvas');
+export const s = S.getContext('2d') as CanvasRenderingContext2D;
+// Botón táctil de esquiva; su handler se conecta en main.ts.
+export const db = document.createElement('button');
+db.id = 'dash';
+db.hidden = true;
+db.textContent = '⚡';
+db.setAttribute('aria-label', 'Esquivar');
+db.style.cssText = 'position:fixed;font-size:22px;right:16px;bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 18px);width:62px;height:62px;border-radius:50%;background:#141a2ecc';
+document.body.insertBefore(db, menu);
+
+export const R = Math.random;
+export const TAU = Math.PI * 2;
+export const DAWN = 6;
+export const RELAY_TIME = 1.35;
+export const SIEGE_COUNT = 27;
+export const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export interface GameStateShape {
+  W: number;
+  H: number;
+  p: Player;
+  Z: Zombie[];
+  B: Bullet[];
+  F: Particle[];
+  D: PowerupDrop[];
+  fx: Fx;
+  wave: number;
+  left: number;
+  spawnT: number;
+  score: number;
+  state: GameState;
+  shake: number;
+  flash: number;
+  last: number;
+  now: number;
+  ac: AudioContext | null;
+  joy: Joy | null;
+  keys: Record<string, number>;
+  runR: Run | null;
+  diffSel: Difficulty;
+  lamp: Lamp | null;
+  mode: GameMode;
+  lastHUD: string;
+  trial: boolean;
+  taught: Set<string>;
+}
+
+export const G: GameStateShape = {
+  W: 0,
+  H: 0,
+  // El jugador solo existe durante la partida; fuera de ella p es
+  // undefined en runtime (home/pickKit lo anulan) y el bucle lo comprueba.
+  p: undefined as unknown as Player,
+  Z: [],
+  B: [],
+  F: [],
+  D: [],
+  fx: undefined as unknown as Fx,
+  wave: 0,
+  left: 0,
+  spawnT: 0,
+  score: 0,
+  state: 'menu',
+  shake: 0,
+  flash: 0,
+  last: 0,
+  now: 0,
+  ac: null,
+  joy: null,
+  keys: {},
+  runR: null,
+  diffSel: 'normal',
+  lamp: null,
+  mode: 'mission',
+  lastHUD: '',
+  trial: false,
+  taught: new Set<string>(),
+};
+
+/* Guardado versionado: se escribe {v:1,...}; se lee eso o el formato
+   original sin envolver. Datos corruptos o de otra versión -> defecto. */
+export const SAVE_V = 1;
+
+export function loadSave<T>(
+  key: string,
+  fallback: T,
+  check: (data: Record<string, unknown>) => boolean,
+): T {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw == null) return fallback;
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      parsed && typeof parsed === 'object' && 'v' in parsed &&
+      (parsed as { v: unknown }).v !== SAVE_V
+    ) return fallback;
+    return check(parsed as Record<string, unknown>) ? (parsed as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function storeSave(key: string, data: object): void {
+  try {
+    localStorage.setItem(key, JSON.stringify({ v: SAVE_V, ...data }));
+  } catch {
+    // Sin almacenamiento (modo privado, cuota): el juego sigue sin guardar.
+  }
+}
