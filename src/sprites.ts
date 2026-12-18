@@ -1,5 +1,5 @@
 import { SHOP, SV, blood, th } from './classic';
-import { beginEncounter, circle, showEncounter, siege } from './core';
+import { beginEncounter, circle, clearHints, showEncounter, showNextHint, siege } from './core';
 import { configureKit, home, newRun, nightRoad, placeFuse, rank, rogueBegin, rogueCount, rogueDash } from './expedition';
 import { teachWave } from './render';
 import { G, R, S, SAVE_V, SIEGE_COUNT, c, db, menu, pz, s, storeSave, x } from './state';
@@ -39,10 +39,10 @@ export function screen(title: string,text: string,opts: MenuOption[]){
  const pe=document.createElement('p');pe.textContent=text;menu.append(pe);
  opts.forEach(([l,f,cls])=>{const b=document.createElement('button');b.textContent=l;if(cls)b.className=cls;b.onclick=f;menu.append(b)});
 }
-export function play(){menu.style.display='none';pz.style.display='block';db.hidden=false;G.joy=null;G.keys={};G.state='play'}
-export function pause(){if(G.state!='play')return;G.state='pause';screen('Pausa','Respira. Ellos esperan.',[['Seguir',play],['Reiniciar',()=>G.runR?start('rogue',0,G.runR.kit,G.runR.practice,G.runR.diff):start(G.mode,G.trial?G.wave:0)],['Volver al inicio',home]])}
+export function play(){menu.style.display='none';pz.style.display='block';db.hidden=false;G.joy=null;G.keys={};G.state='play';showNextHint()}
+export function pause(){if(G.state!='play'||G.modal)return;G.state='pause';screen('Pausa','Respira. Ellos esperan.',[['Seguir',play],['Reiniciar',()=>G.runR?start('rogue',0,G.runR.kit,G.runR.practice,G.runR.diff):start(G.mode,G.trial?G.wave:0)],['Volver al inicio',home]])}
 pz.onclick=pause;
-export function dash(){if(G.state!='play'||G.fx.dcd>0)return;const a=G.p.mx||G.p.my?Math.atan2(G.p.my,G.p.mx):G.p.a,ox=G.p.x,oy=G.p.y;
+export function dash(){if(G.state!='play'||G.modal||G.fx.dcd>0)return;const a=G.p.mx||G.p.my?Math.atan2(G.p.my,G.p.mx):G.p.a,ox=G.p.x,oy=G.p.y;
 const near=G.Z.filter(z=>z.hp>0&&Math.hypot(z.x-G.p.x,z.y-G.p.y)<80).length;
 blood(G.p.x,G.p.y,'#9fd0ff',16);G.p.x=Math.max(14,Math.min(G.W-14,G.p.x+Math.cos(a)*120));G.p.y=Math.max(14,Math.min(G.H-14,G.p.y+Math.sin(a)*120));
 G.fx.trail=G.fx.trail||[];for(let i=0;i<=8;i++)G.fx.trail.push({x:ox+(G.p.x-ox)*i/8,y:oy+(G.p.y-oy)*i/8,t:.34});
@@ -51,7 +51,7 @@ if(near>0){G.fx.inv=.7;G.fx.stop=Math.max(G.fx.stop||0,.05);G.fx.msg={t:1,n:'¡E
  if(G.runR){const gain=Math.min(3,near);G.runR.scrap+=gain;G.fx.msg.n='¡Esquiva perfecta! +'+gain+' ⛭'}else G.score+=25;}
 if(G.runR)rogueDash(near);beep(600,.15,'triangle',.08)}
 db.onpointerdown=e=>{e.preventDefault();dash()};document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
-export function start(kind: GameMode='mission',scene: number=0,kit: KitId='marks',practice: boolean=false,diff?: Difficulty){G.mode=kind;G.trial=!!scene;G.runR=kind==='rogue'?newRun(kit,practice,diff):null;if(G.runR)G.diffSel=G.runR.diff;G.lamp=(kind==='mission'||kind==='rogue')?{energy:100,installed:0,carry:false,fuse:null,serial:0,out:false}:null;G.shake=G.flash=G.now=0;G.lastHUD='';G.taught=new Set();try{G.ac=G.ac||new AudioContext();void G.ac.resume()}catch{ /* sin audio */ }
-G.p={x:G.W/2,y:G.H/2,hp:100,max:100,sp:165,rate:.42,dmg:11,shots:1,pierce:0,cd:0,a:0,vamp:0,arm:1,regen:0,crit:0,luck:0,dur:1,gren:0,kb:0,n:0,boom:0,twin:0,saw:0,storm:0,kc:0,need:3,mx:0,my:0};G.Z=[];G.F=[];G.D=[];G.fx={dcd:0,dmax:3,inv:0,hintQ:[],trail:[],stop:0,flank:null};if(G.runR)configureKit();else SHOP.forEach(s=>{for(let i=0;i<(SV.lv[s[0]]||0);i++)s[4]()});G.wave=scene?scene-1:0;G.score=0;if(scene){G.lamp.installed=scene===3?1:3;G.p.dmg=scene===3?17:24;G.p.rate=.32;if(scene===6){G.p.shots=2;G.p.hp=G.p.max=125}}ground();next()}
+export function start(kind: GameMode='mission',scene: number=0,kit: KitId='marks',practice: boolean=false,diff?: Difficulty){G.mode=kind;G.trial=!!scene;G.runR=kind==='rogue'?newRun(kit,practice,diff):null;if(G.runR)G.diffSel=G.runR.diff;G.lamp=(kind==='mission'||kind==='rogue')?{energy:100,installed:0,carry:false,fuse:null,serial:0,out:false}:null;G.shake=G.flash=G.now=0;G.lastHUD='';G.taught=new Set();clearHints();try{G.ac=G.ac||new AudioContext();void G.ac.resume()}catch{ /* sin audio */ }
+G.p={x:G.W/2,y:G.H/2,hp:100,max:100,sp:165,rate:.42,dmg:11,shots:1,pierce:0,cd:0,a:0,vamp:0,arm:1,regen:0,crit:0,luck:0,dur:1,gren:0,kb:0,n:0,boom:0,twin:0,saw:0,storm:0,kc:0,need:3,mx:0,my:0};G.Z=[];G.F=[];G.D=[];G.fx={dcd:0,dmax:3,inv:0,trail:[],stop:0,flank:null};if(G.runR)configureKit();else SHOP.forEach(s=>{for(let i=0;i<(SV.lv[s[0]]||0);i++)s[4]()});G.wave=scene?scene-1:0;G.score=0;if(scene){G.lamp.installed=scene===3?1:3;G.p.dmg=scene===3?17:24;G.p.rate=.32;if(scene===6){G.p.shots=2;G.p.hp=G.p.max=125}}ground();next()}
 export function next(){G.p.vamp=Math.min(G.p.vamp,2);G.p.regen=Math.min(G.p.regen,3);G.p.arm=Math.max(G.p.arm,.55);G.p.shots=Math.min(G.p.shots,5);G.p.rate=Math.max(G.p.rate,.15);G.p.dur=Math.min(G.p.dur,1.6);G.p.storm=Math.min(G.p.storm,2);G.p.twin=Math.min(G.p.twin,2);G.p.boom=Math.min(G.p.boom,2);G.p.crit=Math.min(G.p.crit,G.runR ? .62 : .36);G.p.pierce=Math.min(G.p.pierce,4);
 G.wave++;if(G.lamp){beginEncounter();if(G.runR)rogueBegin();else placeFuse()}if(G.wave%10==1){ground();if(G.wave>1)G.fx.msg={t:2.5,n:['La calle','El parque','El infierno'][th()],col:'#ffd27a'}}G.left=G.runR?rogueCount():siege()?SIEGE_COUNT:8+G.wave*3;G.spawnT=0;G.B=[];G.fx.acid=[];if(G.runR||!showEncounter())play();teachWave()}
