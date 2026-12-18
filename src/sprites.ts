@@ -2,7 +2,7 @@ import { SHOP, SV, blood, th } from './classic';
 import { beginEncounter, circle, clearHints, showEncounter, showNextHint, siege } from './core';
 import { configureKit, home, newRun, nightRoad, placeFuse, rank, rogueBegin, rogueCount, rogueDash } from './expedition';
 import { teachWave } from './render';
-import { G, R, S, SAVE_V, SIEGE_COUNT, c, db, menu, pz, s, storeSave, x } from './state';
+import { G, R, S, SAVE_V, SIEGE_COUNT, TAU, c, db, menu, pz, s, storeSave, x } from './state';
 import type { GameMode, KitId, Difficulty, MenuOption, Vec, Zombie } from './types';
 
 /* ===== Sprites (assets/sprites, mismos PNG que iban en base64) ===== */
@@ -10,8 +10,17 @@ export const IMG: Record<string, HTMLImageElement> = {};for(const k of ['gun','m
 export const MOVE: HTMLImageElement[] =Array.from({length:8},(_,i)=>{const im=new Image();im.src='assets/sprites/move-'+i+'.png';return im});
 export const ATK: HTMLImageElement[] =Array.from({length:5},(_,i)=>{const im=new Image();im.src='assets/sprites/atk-'+i+'.png';return im});
 const TINT = new Map<HTMLImageElement, Record<string, HTMLCanvasElement>>();export function tinted(i: HTMLImageElement,col: string){if(!col)return i;let m=TINT.get(i);if(!m)TINT.set(i,m={});if(!m[col]){const t=document.createElement('canvas');t.width=i.width;t.height=i.height;const g=t.getContext('2d');g.drawImage(i,0,0);g.globalCompositeOperation='source-atop';g.fillStyle=col;g.fillRect(0,0,t.width,t.height);m[col]=t}return m[col]}
-export function zombie(z: Zombie,col: string){const atk=Math.hypot(G.p.x-z.x,G.p.y-z.y)<z.r+34,l=atk?ATK:MOVE,i=l[(G.fx.hielo>0?z.ph|0:G.now*(atk?14:z.sp/7)+z.ph|0)%l.length];if(!i.complete||!i.width)return;const k=z.r/21;x.save();x.translate(z.x,z.y);circle(x,4,7,z.r,'#0007');x.rotate(Math.atan2(G.p.y-z.y,G.p.x-z.x));x.scale(k,k);x.drawImage(tinted(i,col),atk?-46:-39,atk?-55:-62);x.restore()}
-export function body(o: Vec,a: number,r: number,walk: number){const i=G.fx.mini>0?IMG.mg:IMG.gun;if(!i.width)return;const k=r/18;x.save();x.translate(o.x,o.y);circle(x,4,7,r,'#0007');x.rotate(a+Math.sin(walk)*.09);x.scale(k,k);x.drawImage(i,-i.width*.4,-i.height/2);x.restore()}
+export function zombie(z: Zombie,col: string){const atk=Math.hypot(G.p.x-z.x,G.p.y-z.y)<z.r+34,l=atk?ATK:MOVE,i=l[(G.fx.hielo>0?z.ph|0:G.now*(atk?14:z.sp/7)+z.ph|0)%l.length];if(!i.complete||!i.width)return;const k=z.r/21;x.save();x.translate(z.x,z.y);
+ // Sombra de contacto elíptica y balanceo al caminar; el golpe lo aplasta un instante.
+ x.fillStyle='rgba(0,0,0,.5)';x.beginPath();x.ellipse(3,z.r*.62,z.r*1.02,z.r*.42,0,0,TAU);x.fill();
+ const bob=atk?0:Math.sin(G.now*(z.sp/6)+z.ph)*1.6,squash=z.hit>0?.92:1;
+ x.rotate(Math.atan2(G.p.y-z.y,G.p.x-z.x));x.scale(k*squash,k*(2-squash));x.translate(0,bob/k);
+ x.drawImage(tinted(i,col),atk?-46:-39,atk?-55:-62);x.restore();
+ if(z.hit>0){x.save();x.globalAlpha=Math.min(1,z.hit*7);x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(z.x,z.y,z.r+7,0,TAU);x.stroke();x.restore()}}
+export function body(o: Vec,a: number,r: number,walk: number){const i=G.fx.mini>0?IMG.mg:IMG.gun;if(!i.width)return;const k=r/18;x.save();x.translate(o.x,o.y);
+ x.fillStyle='rgba(0,0,0,.5)';x.beginPath();x.ellipse(3,r*.66,r*1.05,r*.44,0,0,TAU);x.fill();
+ const bob=walk?Math.abs(Math.sin(walk))*-2.2:Math.sin(G.now*2.2)*.7;
+ x.translate(0,bob);x.rotate(a+Math.sin(walk)*.09);x.scale(k,k);x.drawImage(i,-i.width*.4,-i.height/2);x.restore()}
 export function ground(){S.width=G.W;S.height=G.H;if(th()===0){nightRoad();return}if(!IMG.road.width){s.fillStyle='#4a4a4a';s.fillRect(0,0,G.W,G.H)}else{for(let X=0;X<G.W;X+=64)for(let Y=0;Y<G.H;Y+=64)s.drawImage(IMG.road,X,Y)}
 s.fillStyle='#0004';for(let i=0;i<G.W*G.H/120;i++)s.fillRect(R()*G.W,R()*G.H,1+R()*3,1+R()*3);
 if(th()){s.fillStyle=th()==1?'#2f7a3599':'#8a100c77';s.fillRect(0,0,G.W,G.H)}else{s.fillStyle='#d9c27a66';for(let j=0;j<G.H;j+=70)s.fillRect(G.W/2-4,j,8,36)}
