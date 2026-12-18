@@ -63,7 +63,8 @@ src/expedition.ts     Modo principal: kits, contratos, taller y oleadas
 src/sprites.ts        Sprites, menús y flujo de partida
 src/classic.ts        Variantes clásicas: mejoras, powerups y tienda
 src/boss.ts           Segunda fase del Capataz: furia, carga y rugido
-src/loop.ts           Bucle de juego con delta-time
+src/loop.ts           Bucle de juego con delta-time y anti-softlock
+src/diag.ts           Registro local de errores y eventos anómalos
 src/render.ts         Dibujo y legibilidad en pantalla
 src/style.css         Estilos (importados desde main.ts)
 public/assets/sprites/ Sprites PNG (se sirven tal cual)
@@ -82,6 +83,12 @@ Canvas 2D con luz dinámica y contraste de estilos: escenario, farola, caja, roc
 - **Legibilidad antes que espectáculo:** cada tipo de zombi anuncia lo que es por color e icono; la farola comunica su estado con el halo.
 - **Dificultad por presión y decisiones,** no por números injustos: entradas por flancos con aviso, economía apretada y la luz como recurso.
 - **Sin dependencias en runtime:** canvas 2D y Web Audio; Vite y TypeScript son solo herramientas de desarrollo. El build es un único JS que funciona en cualquier navegador.
+
+## Registro de errores y anti-softlock
+
+Si algo falla jugando, queda apuntado: captura global de errores y promesas rechazadas, enemigos rescatados y valores no válidos se guardan en un registro local (máximo 60 entradas, solo en tu dispositivo, sin enviar nada a ningún servidor) que puedes ver, copiar y borrar desde **Registro de errores** en el menú principal o en la pausa. Un frame que falle no congela el juego: el bucle sigue, y si el error se repite, pausa con aviso.
+
+Además hay una red anti-softlock: ningún enemigo puede quedar inalcanzable para siempre. El Apagador solo canaliza ya dentro de la arena visible (su alcance se adapta a pantallas estrechas), el disparo automático puede apuntar al último enemigo aunque esté en un lateral, y si un zombi lleva demasiado tiempo sin avanzar ni recibir daño (4 s fuera de pantalla, 6 s si es de los últimos de la oleada, 12 s en general), el juego lo trae a un borde visible, lo marca objetivo prioritario y lo apunta en el registro.
 
 ## Tests
 
