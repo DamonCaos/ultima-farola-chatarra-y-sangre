@@ -22,21 +22,33 @@ export function save(){storeSave('farolaS',SV)}
 export function shop(){const items: [string, () => void, boolean][] = SHOP.map(([id,l,base,max])=>{const n=SV.lv[id]||0,cost=Math.round(base*Math.pow(1.8,n));return[n>=max?`${l} (al máximo)`:`${l} · ${cost} pts (${n}/${max})`,()=>{if(n<max&&SV.pts>=cost){SV.pts-=cost;SV.lv[id]=n+1;save();const t=menu.scrollTop;shop();menu.scrollTop=t}},n<max&&SV.pts<cost]});
 screen('Tienda',`Tienes ${SV.pts} puntos. Prestigio ★${SV.n}.`,[['Volver al inicio',home],...items.map((i): MenuOption=>[i[0],i[1]])]);items.forEach((it,i)=>{if(it[2])menu.querySelectorAll('button')[i+1].style.opacity='.45'})}
 export function take(k: string){const[n,col,t]=PW[k];G.fx.msg={t:1.6,n,col};beep(900,.25,'triangle',.1);
-if(k=='bomba'){G.flash=.5;G.shake=16;G.Z.forEach(z=>hurt(z,z.boss?200:9999));beep(70,.6,'sawtooth',.2)}else if(k=='empuje'){G.flash=.25;G.Z.forEach(z=>{const a=Math.atan2(z.y-G.p.y,z.x-G.p.x);z.x+=Math.cos(a)*220;z.y+=Math.sin(a)*220;hurt(z,G.p.dmg*2)})}else if(k=='vida')G.p.hp=Math.min(G.p.max,G.p.hp+40);else{(G.fx as unknown as Record<string, number>)[k]=t*G.p.dur;if(k=='torreta')G.fx.pos={x:G.p.x,y:G.p.y};if(k=='agujero')G.fx.hole={x:G.W/2,y:G.H/2}}}
+if(k=='bomba'){G.flash=.5;G.shake=16;G.Z.forEach(z=>hurt(z,z.boss?200:9999));beep(70,.6,'sawtooth',.2)}else if(k=='empuje'){G.flash=.25;G.Z.forEach(z=>{const a=Math.atan2(z.y-G.p.y,z.x-G.p.x);z.x+=Math.cos(a)*220;z.y+=Math.sin(a)*220;hurt(z,G.p.dmg*2)})}else if(k=='vida')G.p.hp=Math.min(G.p.max,G.p.hp+30);else{(G.fx as unknown as Record<string, number>)[k]=t*G.p.dur;if(k=='torreta')G.fx.pos={x:G.p.x,y:G.p.y};if(k=='agujero')G.fx.hole={x:G.W/2,y:G.H/2}}}
 export function blood(X: number,Y: number,col: string,n: number){for(let i=0;i<n;i++)G.F.push({x:X,y:Y,vx:(R()-.5)*260,vy:(R()-.5)*260,t:.4,col})}
+/* Orbes de mejora escasos: cada uno es un momento, no rutina.
+   Bajas necesarias por orbe (antes 3-4): 8 en oleada 1, 11 en la 6
+   y 14 en la 12, con +0/+2 aleatorio al recalcular. */
+export function orbNeedFor(wave: number){return 8+Math.floor(wave/2)}
+export function expectedOrbsFor(wave: number,waveSize: number){
+ return waveSize/(orbNeedFor(wave)+1);
+}
 export function hurt(z: Zombie,d: number){if(z.hp<=0)return;z.hp-=d;z.hit=.07;blood(z.x,z.y,'#a3121c',3);
 if(z.hp<=0){if(z.boss){G.fx.stop=Math.max(G.fx.stop||0,.18);G.shake=Math.max(G.shake,12);G.flash=Math.max(G.flash,.25);beep(60,.5,'sawtooth',.18)}G.score+=Math.round(z.r);if(G.p.vamp)G.p.hp=Math.min(G.p.max,G.p.hp+G.p.vamp);for(let i=0;i<9;i++)circle(s,z.x+(R()-.5)*z.r*2.5,z.y+(R()-.5)*z.r*2.5,2+R()*z.r*.45,'#5c0b1288');blood(z.x,z.y,z.col,10);beep(110,.12,'sawtooth',.05);
 if(G.p.boom&&R()<.25*G.p.boom){blood(z.x,z.y,'#ff9a2e',25);G.Z.forEach(o=>{if(Math.hypot(o.x-z.x,o.y-z.y)<75)hurt(o,20+G.wave*5)})}
-if(G.runR)rogueKill(z);G.p.kc+=R()<G.p.luck*3?2:1;if(z.boss||G.p.kc>=G.p.need){G.p.kc=0;G.p.need=(R()<.5?3:4)+(G.wave/10|0)*2;const k=pool();G.D.push({x:Math.max(20,Math.min(G.W-20,z.x)),y:Math.max(20,Math.min(G.H-20,z.y)),k:!z.boss&&R()<.3?'vida':k[R()*k.length|0]});G.D=G.D.slice(-8)}}}
+if(G.runR)rogueKill(z);G.p.kc+=R()<G.p.luck*3?2:1;if(z.boss||G.p.kc>=G.p.need){G.p.kc=0;G.p.need=orbNeedFor(G.wave)+(R()<.5?0:2);const k=pool();G.D.push({x:Math.max(20,Math.min(G.W-20,z.x)),y:Math.max(20,Math.min(G.H-20,z.y)),k:!z.boss&&R()<.18?'vida':k[R()*k.length|0]});G.D=G.D.slice(-8)}}}
+/* Vida base clásica, en línea con la expedición: oleada 1 ~29,
+   oleada 6 ~61, oleada 12 ~130 con el escalado tardío. */
+export function classicZombieHpFor(wave: number){
+ return (23+wave*6.4)*Math.pow(1.14,Math.max(0,wave-10));
+}
 export function spawn(){const driver=siege()?siegeEntry((G.runR?G.runR.waveSize:SIEGE_COUNT)-G.left):null,k=R();
  // Aparecen por los bordes, a la vista: la presión se lee mejor que llegando desde lejos.
  const edge=R()*4|0,f=R();let sx,sy;
  if(edge===0){sx=f*G.W;sy=-26}else if(edge===1){sx=G.W+26;sy=f*G.H}else if(edge===2){sx=f*G.W;sy=G.H+26}else{sx=-26;sy=f*G.H}
- const z: Zombie = {max:0,x:sx,y:sy,r:13,kind:'normal',hp:(17+G.wave*4.6)*Math.pow(1.14,Math.max(0,G.wave-10)),sp:50+Math.min(G.wave*2.5,35)+Math.min(Math.max(0,G.wave-10)*4,70)+R()*22,col:'#7f9e66',shirt:['#4a5568','#6b4f3a','#3f5a55','#5a3f52'][R()*4|0],hit:0,ph:R()*9};
- if(G.wave>2&&k<.18)Object.assign(z,{r:10,kind:'fast',hp:z.hp*.6,sp:z.sp*1.7,col:'#b8b86a',shirt:'#7a2e2e'});
- else if(G.wave>4&&k>.88)Object.assign(z,{r:22,kind:'brute',hp:z.hp*4.2,sp:z.sp*.6,col:'#8d7a93'});
- if(!G.runR&&G.wave%5==0&&G.left==1)Object.assign(z,{r:40,kind:'boss',hp:(300+G.wave*90)*Math.pow(1.14,Math.max(0,G.wave-10)),sp:60,col:'#b8544c',shirt:'#2a1518',boss:1});
- if(driver){z.x=driver.x;z.y=driver.y;z.push=driver.push;if(driver.target)Object.assign(z,{sapper:true,kind:'sapper',hp:58+driver.push*15,sp:80+driver.push*7,r:15,col:'#b97563'});}
+ const z: Zombie = {max:0,x:sx,y:sy,r:13,kind:'normal',hp:classicZombieHpFor(G.wave),sp:50+Math.min(G.wave*2.5,35)+Math.min(Math.max(0,G.wave-10)*4,70)+R()*22,col:'#7f9e66',shirt:['#4a5568','#6b4f3a','#3f5a55','#5a3f52'][R()*4|0],hit:0,ph:R()*9};
+ if(G.wave>2&&k<.18)Object.assign(z,{r:10,kind:'fast',hp:z.hp*.55,sp:z.sp*1.7,col:'#b8b86a',shirt:'#7a2e2e'});
+ else if(G.wave>4&&k>.88)Object.assign(z,{r:22,kind:'brute',hp:z.hp*3.4,sp:z.sp*.6,col:'#8d7a93'});
+ if(!G.runR&&G.wave%5==0&&G.left==1)Object.assign(z,{r:40,kind:'boss',hp:(420+G.wave*125)*Math.pow(1.14,Math.max(0,G.wave-10)),sp:60,col:'#b8544c',shirt:'#2a1518',boss:1});
+ if(driver){z.x=driver.x;z.y=driver.y;z.push=driver.push;if(driver.target)Object.assign(z,{sapper:true,kind:'sapper',hp:78+driver.push*20,sp:80+driver.push*7,r:15,col:'#b97563'});}
  if(G.runR)rogueEnemy(z);
  if(G.wave>(G.runR?5:7)&&!z.boss&&!z.sapper&&R()<.15){z.spit=1;if(z.kind==='normal')z.kind='spit'}
  z.max=z.hp;
