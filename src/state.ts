@@ -105,6 +105,14 @@ export interface GameStateShape {
   stats: { kills: number; time: number };
   // Quién lleva el bucle: Phaser o el respaldo con canvas del DOM.
   engine: 'phaser' | 'dom';
+  // Ventana visible (px CSS), cámara que sigue al jugador y vista
+  // con sacudida: G.W × G.H es el mundo entero (camera.ts).
+  VW: number;
+  VH: number;
+  cam: { x: number; y: number };
+  view: { x: number; y: number };
+  // Cambia cada vez que se repinta el suelo, para subirlo a Phaser.
+  groundV: number;
 }
 
 export const G: GameStateShape = {
@@ -142,6 +150,11 @@ export const G: GameStateShape = {
   modal: null,
   stats: { kills: 0, time: 0 },
   engine: 'dom',
+  VW: 0,
+  VH: 0,
+  cam: { x: 0, y: 0 },
+  view: { x: 0, y: 0 },
+  groundV: 0,
 };
 
 /* Guardado versionado: se escribe {v:1,...}; se lee eso o el formato

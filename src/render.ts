@@ -1,5 +1,6 @@
 import { OPTS } from './settings';
 import { decayShake, depthScale, shakeOffset, spriteScale } from './anim';
+import { inView, updateCamera } from './camera';
 import { PW, obs, th } from './classic';
 import { circle, drawEncounter, drawWeather, hint } from './core';
 import { logEvent } from './diag';
@@ -269,16 +270,56 @@ export function drawPowerups() {
     x.globalAlpha = 1;
     x.font = '700 12px system-ui';
     const tw = x.measureText(n).width / 2 + 6;
-    outlinedText(n, Math.max(tw, Math.min(G.W - tw, d.x)), d.y - 24, '#fff', '700 12px system-ui');
+    outlinedText(
+      n,
+      Math.max(G.view.x + tw, Math.min(G.view.x + G.VW - tw, d.x)),
+      d.y - 24,
+      '#fff',
+      '700 12px system-ui',
+    );
   }
 }
 export function drawOverlays() {
-  // Amenaza a la farola fuera de pantalla: indicador en el borde.
+  // Capa de pantalla: lo que está en el mundo se pasa a la ventana.
+  const vx = G.view.x,
+    vy = G.view.y;
+  const edgeX = (wx: number) => Math.max(20, Math.min(G.VW - 20, wx - vx)),
+    edgeY = (wy: number) => Math.max(76, Math.min(G.VH - 20, wy - vy));
+  // La farola fuera de la vista: flecha ámbar en el borde que apunta
+  // hacia ella (el mapa ya es más grande que la pantalla).
+  if (G.lamp) {
+    const l = loc();
+    if (!inView(l.x, l.y - 30, -16)) {
+      const cx = edgeX(l.x),
+        cy = edgeY(l.y),
+        a = Math.atan2(l.y - (vy + cy), l.x - (vx + cx));
+      x.save();
+      x.globalAlpha = 0.82;
+      circle(x, cx, cy, 15, 'rgba(10,16,30,.85)');
+      x.strokeStyle = '#ffca76';
+      x.lineWidth = 2;
+      x.beginPath();
+      x.arc(cx, cy, 15, 0, TAU);
+      x.stroke();
+      x.translate(cx, cy);
+      x.rotate(a);
+      x.fillStyle = '#ffca76';
+      x.beginPath();
+      x.moveTo(9, 0);
+      x.lineTo(-5, -7);
+      x.lineTo(-2, 0);
+      x.lineTo(-5, 7);
+      x.closePath();
+      x.fill();
+      x.restore();
+    }
+  }
+  // Amenaza a la farola fuera de la vista: indicador en el borde.
   for (const z of G.Z) {
     const threat = z.sapper || z.kind === 'dimmer';
-    if (!threat || (z.x > -10 && z.x < G.W + 10 && z.y > -10 && z.y < G.H + 10)) continue;
-    const cx = Math.max(20, Math.min(G.W - 20, z.x)),
-      cy = Math.max(76, Math.min(G.H - 20, z.y));
+    if (!threat || inView(z.x, z.y, 10)) continue;
+    const cx = edgeX(z.x),
+      cy = edgeY(z.y);
     x.save();
     x.globalAlpha = 0.7 + 0.3 * Math.sin(G.now * 9);
     circle(x, cx, cy, 13, z.kind === 'dimmer' ? '#7f8fff' : '#ff5a3c');
@@ -292,13 +333,13 @@ export function drawOverlays() {
     x.save();
     x.globalAlpha = 0.55 + 0.45 * Math.sin(G.now * 12);
     x.fillStyle = '#ff5a3c';
-    const cx = G.W / 2,
-      cy = G.H / 2;
+    const cx = G.VW / 2,
+      cy = G.VH / 2;
     for (const [tx, ty, a] of [
       [cx, 26, Math.PI / 2],
-      [cx, G.H - 26, -Math.PI / 2],
+      [cx, G.VH - 26, -Math.PI / 2],
       [22, cy, 0],
-      [G.W - 22, cy, Math.PI],
+      [G.VW - 22, cy, Math.PI],
     ]) {
       x.save();
       x.translate(tx, ty);
@@ -319,7 +360,13 @@ export function drawOverlays() {
     x.strokeStyle = '#9fd0ffb8';
     x.lineWidth = 3;
     x.beginPath();
-    x.arc(G.p.x, G.p.y, 21, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0, 1 - G.fx.dcd / (G.fx.dmax || 3)));
+    x.arc(
+      G.p.x - vx,
+      G.p.y - vy,
+      21,
+      -Math.PI / 2,
+      -Math.PI / 2 + TAU * Math.max(0, 1 - G.fx.dcd / (G.fx.dmax || 3)),
+    );
     x.stroke();
     x.restore();
   }
@@ -328,17 +375,17 @@ export function drawOverlays() {
   if (ratio < 0.3) {
     const a = (0.3 - ratio) * 1.5 * (0.72 + 0.28 * Math.sin(G.now * 6));
     const g = x.createRadialGradient(
-      G.W / 2,
-      G.H / 2,
-      Math.min(G.W, G.H) * 0.34,
-      G.W / 2,
-      G.H / 2,
-      Math.max(G.W, G.H) * 0.72,
+      G.VW / 2,
+      G.VH / 2,
+      Math.min(G.VW, G.VH) * 0.34,
+      G.VW / 2,
+      G.VH / 2,
+      Math.max(G.VW, G.VH) * 0.72,
     );
     g.addColorStop(0, 'rgba(200,20,20,0)');
     g.addColorStop(1, 'rgba(200,20,20,' + a + ')');
     x.fillStyle = g;
-    x.fillRect(0, 0, G.W, G.H);
+    x.fillRect(0, 0, G.VW, G.VH);
   }
 }
 /* Fundido desde negro al empezar partida, por reloj real: así sigue
@@ -355,41 +402,55 @@ function drawFade() {
     return;
   }
   x.fillStyle = 'rgba(4,7,14,' + a * a + ')';
-  x.fillRect(0, 0, G.W, G.H);
+  x.fillRect(0, 0, G.VW, G.VH);
 }
 let vigCache: { w: number; h: number; g: CanvasGradient } | null = null;
 function vignette() {
-  if (vigCache && vigCache.w === G.W && vigCache.h === G.H) return vigCache.g;
+  if (vigCache && vigCache.w === G.VW && vigCache.h === G.VH) return vigCache.g;
   const g = x.createRadialGradient(
-    G.W / 2,
-    G.H / 2,
-    Math.min(G.W, G.H) * 0.42,
-    G.W / 2,
-    G.H / 2,
-    Math.max(G.W, G.H) * 0.78,
+    G.VW / 2,
+    G.VH / 2,
+    Math.min(G.VW, G.VH) * 0.42,
+    G.VW / 2,
+    G.VH / 2,
+    Math.max(G.VW, G.VH) * 0.78,
   );
   g.addColorStop(0, 'rgba(2,4,10,0)');
   g.addColorStop(0.72, 'rgba(2,4,10,.14)');
   g.addColorStop(1, 'rgba(1,2,7,.52)');
-  vigCache = { w: G.W, h: G.H, g };
+  vigCache = { w: G.VW, h: G.VH, g };
   return g;
 }
-export function draw(dt: number) {
+/* Dibuja en coordenadas de pantalla dentro de la pasada del mundo. */
+function inScreen(fn: () => void) {
   x.save();
+  x.translate(G.view.x, G.view.y);
+  fn();
+  x.restore();
+}
+export function draw(dt: number) {
+  // Cámara: sigue al jugador; la sacudida se suma solo a la vista.
+  updateCamera(dt);
+  G.view.x = G.cam.x;
+  G.view.y = G.cam.y;
   if (G.shake > 0 && OPTS.shake > 0) {
     const o = shakeOffset(G.now, G.shake * OPTS.shake);
-    x.translate(G.W / 2 + o.x, G.H / 2 + o.y);
-    x.rotate(o.r);
-    x.translate(-G.W / 2, -G.H / 2);
+    G.view.x += o.x;
+    G.view.y += o.y;
   }
   if (G.shake > 0) G.shake = decayShake(G.shake, dt);
-  x.drawImage(S, 0, 0);
+  // Con Phaser el suelo es una imagen del mundo bajo la cámara y esta
+  // capa de efectos va encima, transparente donde no hay nada.
+  if (G.engine === 'phaser') x.clearRect(0, 0, G.VW, G.VH);
+  x.save();
+  x.translate(-G.view.x, -G.view.y);
+  if (G.engine !== 'phaser') x.drawImage(S, 0, 0, G.W, G.H);
   drawLampFloor();
   const drawObs = (o: { x: number; y: number; r: number }) => {
     const m = [IMG.crate, IMG.bush, IMG.rock][th()];
     if (m.width) {
       const k = o.r / 24,
-        h = 66 * k * depthScale(o.y, G.H),
+        h = 66 * k * depthScale(o.y - G.cam.y, G.VH),
         w = (h * m.width) / m.height;
       x.save();
       x.fillStyle = 'rgba(0,0,0,.48)';
@@ -520,15 +581,24 @@ export function draw(dt: number) {
       x.globalAlpha = Math.max(0, tr.t * 1.6);
       circle(x, tr.x, tr.y, 5 + tr.t * 24, '#9fd0ff');
     }
-  const g = x.createRadialGradient(G.p.x, G.p.y, 40, G.p.x, G.p.y, Math.max(260, Math.min(G.W, G.H) * 0.68));
+  const g = x.createRadialGradient(
+    G.p.x,
+    G.p.y,
+    40,
+    G.p.x,
+    G.p.y,
+    Math.max(260, Math.min(G.VW, G.VH) * 0.68),
+  );
   g.addColorStop(0, '#ffd27a14');
   g.addColorStop(0.55, '#0a122600');
   g.addColorStop(0.82, G.lamp ? '#04081266' : '#04060eb8');
   g.addColorStop(1, G.lamp ? '#02050dcc' : '#02040af2');
   x.fillStyle = g;
-  x.fillRect(-20, -20, G.W + 40, G.H + 40);
-  x.fillStyle = vignette();
-  x.fillRect(-20, -20, G.W + 40, G.H + 40);
+  x.fillRect(G.view.x - 20, G.view.y - 20, G.VW + 40, G.VH + 40);
+  inScreen(() => {
+    x.fillStyle = vignette();
+    x.fillRect(-20, -20, G.VW + 40, G.VH + 40);
+  });
   x.globalCompositeOperation = 'lighter';
   drawLampGlow();
   const muz = playerMuzzle(G.fx.gigante > 0 ? 38 : 15); // Linterna con bordes difuminados: cuñas apiladas de anchura
@@ -628,11 +698,11 @@ export function draw(dt: number) {
   }
   x.globalAlpha = 1;
   G.F = G.F.filter((f) => f.t > 0);
-  x.restore();
-  if (G.fx.hielo > 0) {
-    x.fillStyle = '#6fd8ff22';
-    x.fillRect(0, 0, G.W, G.H);
-  }
+  if (G.fx.hielo > 0)
+    inScreen(() => {
+      x.fillStyle = '#6fd8ff22';
+      x.fillRect(0, 0, G.VW, G.VH);
+    });
   if (G.fx.agujero > 0) {
     const h = G.fx.hole;
     circle(x, h.x, h.y, 60, '#9b5cff44');
@@ -665,13 +735,15 @@ export function draw(dt: number) {
     x.stroke();
   }
   if (G.runR) paintRogue();
-  else drawWeather();
+  else inScreen(drawWeather);
   drawEncounter();
   drawPowerups();
+  x.restore();
+  // Desde aquí, capa de pantalla: barra del jefe, mensajes, joystick.
   const bz = G.Z.find((z) => z.boss);
   if (bz) {
-    const bw = G.W * 0.7,
-      bx = G.W * 0.15,
+    const bw = G.VW * 0.7,
+      bx = G.VW * 0.15,
       frac = Math.max(0, bz.hp) / (bz.max || (bz.max = bz.hp)),
       fury = !!bz.enraged;
     x.fillStyle = 'rgba(2,5,12,.78)';
@@ -693,12 +765,12 @@ export function draw(dt: number) {
     x.font = '900 11px system-ui';
     x.textAlign = 'center';
     x.fillStyle = fury ? '#ffc46b' : '#ffb0a0';
-    x.fillText(fury ? 'EL CAPATAZ · FURIA' : 'EL CAPATAZ', G.W / 2, 100);
+    x.fillText(fury ? 'EL CAPATAZ · FURIA' : 'EL CAPATAZ', G.VW / 2, 100);
   }
   db.style.opacity = String(G.fx.dcd > 0 ? 0.35 : 1);
   if (G.flash > 0) {
     x.fillStyle = `rgba(255,250,210,${OPTS.lite ? G.flash * 0.25 : G.flash})`;
-    x.fillRect(0, 0, G.W, G.H);
+    x.fillRect(0, 0, G.VW, G.VH);
     G.flash -= dt;
   }
   if (G.fx.msg && G.fx.msg.t > 0) {
@@ -709,7 +781,7 @@ export function draw(dt: number) {
     // Entra con un pequeño rebote y sale fundiéndose y subiendo, en vez de aparecer y cortarse en seco.
     let fs = 30;
     x.font = '800 ' + fs + 'px system-ui';
-    while (x.measureText(m.n).width > G.W - 24 && fs > 15) {
+    while (x.measureText(m.n).width > G.VW - 24 && fs > 15) {
       fs -= 2;
       x.font = '800 ' + fs + 'px system-ui';
     }
@@ -717,7 +789,7 @@ export function draw(dt: number) {
       k = popScale(age);
     x.save();
     x.globalAlpha = Math.min(1, age / 0.1) * out;
-    x.translate(G.W / 2, G.H * 0.25 - (1 - out) * 10);
+    x.translate(G.VW / 2, G.VH * 0.25 - (1 - out) * 10);
     x.scale(k, k);
     x.shadowColor = m.col;
     x.shadowBlur = 18;

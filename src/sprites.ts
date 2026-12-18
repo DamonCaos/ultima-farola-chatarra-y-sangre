@@ -1,4 +1,5 @@
 import { OPTS, audioOut } from './settings';
+import { snapCamera, worldSize } from './camera';
 import { confirmLeave, runSummary, settingsScreen } from './menus';
 import { GAIT, frameIndex, lungePose, poseFor, spriteScale } from './anim';
 import { SHOP, SV, blood, th } from './classic';
@@ -266,9 +267,18 @@ export function body(o: Vec, a: number, r: number) {
     x.restore();
   }
 }
+/* Resolución del suelo: la del dpr, sin pasar de 4096 px de lado
+   (límite de textura de muchas GPU móviles) ahora que es el mundo
+   entero y no solo la pantalla. */
+export function groundRes() {
+  return Math.min(Math.min(2, devicePixelRatio || 1), 4096 / Math.max(G.W, G.H, 1));
+}
 export function ground() {
-  S.width = G.W;
-  S.height = G.H;
+  const res = groundRes();
+  S.width = Math.round(G.W * res);
+  S.height = Math.round(G.H * res);
+  s.setTransform(res, 0, 0, res, 0, 0);
+  G.groundV++;
   if (th() === 0) {
     nightRoad();
     return;
@@ -317,8 +327,11 @@ export function size() {
   const d = Math.min(2, devicePixelRatio || 1),
     oldW = G.W,
     oldH = G.H;
-  G.W = innerWidth;
-  G.H = innerHeight;
+  G.VW = innerWidth;
+  G.VH = innerHeight;
+  const world = worldSize(G.VW, G.VH);
+  G.W = world.w;
+  G.H = world.h;
   if (oldW && oldH && G.p) {
     const seen = new Set();
     for (const o of [
@@ -340,12 +353,13 @@ export function size() {
       o.y *= G.H / oldH;
     }
   }
-  c.width = G.W * d;
-  c.height = G.H * d;
-  c.style.width = G.W + 'px';
-  c.style.height = G.H + 'px';
+  c.width = G.VW * d;
+  c.height = G.VH * d;
+  c.style.width = G.VW + 'px';
+  c.style.height = G.VH + 'px';
   x.setTransform(d, 0, 0, d, 0, 0);
   ground();
+  snapCamera();
 }
 // El resize lo escuchan engine.ts (Phaser) o el respaldo de main.ts.
 export function beep(f: number, t: number, type: OscillatorType, v: number) {
@@ -595,6 +609,7 @@ export function start(
   }
   ground();
   fadeFromBlack();
+  snapCamera();
   next();
 }
 export function next() {

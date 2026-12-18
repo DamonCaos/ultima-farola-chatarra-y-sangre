@@ -342,6 +342,7 @@ test('anti-softlock: el Apagador no canaliza fuera de pantalla en móvil estrech
   const { sandbox } = loadGame();
   const F = sandbox.window.Farola;
   F.G.W = 390; F.G.H = 700; // móvil en vertical: farola a 195 px del borde
+  F.G.VW = 390; F.G.VH = 700; // el alcance se mide con la ventana visible
   assert.ok(F.dimmerRange() < 195, `alcance adaptado: ${F.dimmerRange()}`);
   const dimmer = { x: -26, y: 343, r: 15, kind: 'dimmer', hp: 90, max: 90, sp: 60, col: '#5f6fb8', hit: 0, ph: 0 };
   assert.equal(F.dimmerChanneling(dimmer), false, 'recién aparecido fuera: sigue andando, no drena');
@@ -445,9 +446,11 @@ test('anti-softlock: un zombi congelado no se rescata como atascado', () => {
   assert.equal(F.tickRescue(.2), 1);
 });
 
-test('resize: la chatarra y la lluvia ácida se reescalan con la pantalla', () => {
+test('resize: la chatarra y la lluvia ácida se reescalan con el mundo', () => {
   const { sandbox } = loadGame();
   const F = sandbox.window.Farola;
+  const before = F.worldSize(1280, 800), after = F.worldSize(400, 800);
+  assert.equal(F.G.W, before.w);
   F.G.p = { x: 640, y: 400, hp: 100, max: 100 };
   F.G.fx = { dcd: 0, dmax: 3, inv: 0, stop: 0, trail: [], flank: null, acid: [] };
   const drop = { x: 1200, y: 700, val: 2, t0: 0 };
@@ -455,9 +458,11 @@ test('resize: la chatarra y la lluvia ácida se reescalan con la pantalla', () =
   F.G.runR = { drops: [drop], debt: [acid], caravan: null };
   sandbox.innerWidth = 400; sandbox.innerHeight = 800;
   F.size();
-  assert.ok(drop.x <= 400 && drop.y <= 800, `chatarra dentro: (${drop.x},${drop.y})`);
-  assert.equal(drop.x, 1200 * 400 / 1280);
-  assert.equal(acid.x, 1000 * 400 / 1280);
+  assert.equal(F.G.VW, 400);
+  assert.equal(F.G.W, after.w);
+  assert.ok(drop.x <= F.G.W && drop.y <= F.G.H, `chatarra dentro: (${drop.x},${drop.y})`);
+  assert.ok(Math.abs(drop.x - 1200 * after.w / before.w) < 1e-9);
+  assert.ok(Math.abs(acid.x - 1000 * after.w / before.w) < 1e-9);
 });
 
 test('joystick: solo el dedo que lo creó lo suelta; un segundo dedo no lo roba', () => {
@@ -627,4 +632,32 @@ test('menús: abandonar pide confirmación y avisa de las fichas en juego', () =
   assert.ok(back && !left, 'seguir no abandona');
   elements.menu.children.findLast((b) => b.textContent === 'Abandonar').onclick();
   assert.ok(left);
+});
+
+test('cámara: mundo mayor que la pantalla, sigue al jugador sin salirse', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  // Mundo más grande que la ventana en escritorio y en móvil.
+  for (const [vw, vh] of [[1280, 800], [390, 664]]) {
+    const w = F.worldSize(vw, vh);
+    assert.ok(w.w > vw && w.h > vh, `${vw}x${vh} -> ${w.w}x${w.h}`);
+  }
+  F.G.p = { x: F.G.W / 2, y: F.G.H / 2, mvx: 0, mvy: 0 };
+  F.snapCamera();
+  assert.ok(Math.abs(F.G.cam.x + F.G.VW / 2 - F.G.p.x) < 1, 'centrada en el jugador');
+  // En una esquina, la cámara se queda dentro del mundo.
+  F.G.p.x = 5; F.G.p.y = F.G.H - 5;
+  F.snapCamera();
+  assert.equal(F.G.cam.x, 0);
+  assert.equal(F.G.cam.y, F.G.H - F.G.VH);
+  // Seguimiento suave: un paso corto acerca sin llegar de golpe.
+  F.G.p.x = F.G.W - 5;
+  const start = F.G.cam.x, goal = F.cameraTarget().x;
+  F.updateCamera(1 / 60);
+  assert.ok(F.G.cam.x > start && F.G.cam.x < goal, 'se acerca poco a poco');
+  for (let i = 0; i < 240; i++) F.updateCamera(1 / 60);
+  assert.ok(Math.abs(F.G.cam.x - goal) < 0.5, 'llega al objetivo');
+  F.G.view.x = F.G.cam.x; F.G.view.y = F.G.cam.y;
+  assert.ok(F.inView(F.G.p.x, F.G.p.y), 'el jugador se ve');
+  assert.ok(!F.inView(0, 0), 'la esquina opuesta queda fuera');
 });

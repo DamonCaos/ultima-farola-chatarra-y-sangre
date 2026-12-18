@@ -6,6 +6,7 @@ import { G, c, loadSave, storeSave } from './state';
 import { confirmHint, hint } from './core';
 import { keyDown, keyUp, pointerDown, pointerMove, pointerUp, releaseAll } from './input';
 import { bootPhaser } from './engine';
+import { cameraTarget, inView, snapCamera, updateCamera, worldSize } from './camera';
 import { clearLog, installErrorCapture, logEvent, logText, readLog } from './diag';
 import {
   EVO_SWAP_SCRAP,
@@ -107,6 +108,11 @@ import { pips } from './expedition';
   formatTime,
   pips,
   confirmLeave,
+  worldSize,
+  cameraTarget,
+  updateCamera,
+  snapCamera,
+  inView,
 };
 
 /* Phaser lleva el bucle, la entrada y el escalado (engine.ts). Si no

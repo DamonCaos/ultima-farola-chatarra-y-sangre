@@ -133,13 +133,14 @@ export function depthScale(y: number, h: number) {
    cajas se comían la arena. Por debajo de ~620 px de lado corto se
    reducen, con suelo del 78 % para que sigan leyéndose. Solo cambia
    el dibujo: las colisiones no se tocan. */
-export function artScale(w = G.W, h = G.H) {
+export function artScale(w = G.VW, h = G.VH) {
   const side = Math.min(w, h);
   return side > 0 ? clamp(side / 620, 0.78, 1) : 1;
 }
-/* Escala final de un sprite: profundidad 2.5D por pantalla. */
+/* Escala final de un sprite: profundidad 2.5D según dónde cae en
+   la ventana visible (la cámara sigue al jugador por un mundo mayor). */
 export function spriteScale(y: number) {
-  return depthScale(y, G.H) * artScale();
+  return depthScale(y - G.cam.y, G.VH) * artScale();
 }
 
 /* Frame de la hoja según la fase del ciclo de paso: un ciclo

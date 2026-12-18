@@ -125,7 +125,7 @@ export function relayLoc() {
 export function vision() {
   const q = G.lamp.relay;
   return (
-    Math.max(105, Math.min(190, Math.min(G.W, G.H) * 0.34)) + q.done * 58 + 30 * Math.exp(-q.clock * 0.24)
+    Math.max(105, Math.min(190, Math.min(G.VW, G.VH) * 0.34)) + q.done * 58 + 30 * Math.exp(-q.clock * 0.24)
   );
 }
 export function siegeEntry(i: number) {
@@ -318,8 +318,8 @@ export function drawWeather() {
   x.strokeStyle = blackout() ? '#9cc8ff16' : '#bfdcff2b';
   x.beginPath();
   for (const [a, b, v] of RAIN) {
-    const xx = (a * G.W + ((G.now * 23 * v) % (G.W + 25))) % (G.W + 25),
-      yy = (b * G.H + G.now * 182 * v) % (G.H + 20);
+    const xx = (a * G.VW + ((G.now * 23 * v) % (G.VW + 25))) % (G.VW + 25),
+      yy = (b * G.VH + G.now * 182 * v) % (G.VH + 20);
     x.moveTo(xx, yy);
     x.lineTo(xx + 3 * v, yy + 11 * v);
   }

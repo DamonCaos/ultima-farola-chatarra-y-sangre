@@ -689,7 +689,7 @@ export function discharge() {
   q.meter = 0;
   G.lamp.energy = Math.min(100, G.lamp.energy + 25);
   const c = loc(),
-    rad = Math.min(270, Math.max(145, Math.min(G.W, G.H) * 0.39)) + rank('field') * 18;
+    rad = Math.min(270, Math.max(145, Math.min(G.VW, G.VH) * 0.39)) + rank('field') * 18;
   const damage = 42 + G.wave * 3 + rank('field') * 10;
   let targets = G.Z.filter((z) => z.hp > 0 && Math.hypot(z.x - c.x, z.y - c.y) < rad);
   if (q.ev.fork)
@@ -811,7 +811,7 @@ export function acidRain(dt: number) {
     q.debt.push({
       x: G.p.x,
       y: G.p.y,
-      r: Math.min(66, Math.min(G.W, G.H) * 0.15),
+      r: Math.min(66, Math.min(G.VW, G.VH) * 0.15),
       t: 1.04,
       max: 1.04,
       hit: false,
@@ -849,7 +849,7 @@ export const DIMMER_RANGE = 230;
    ya dentro de la arena visible; si aún está fuera, sigue andando
    hacia la farola hasta entrar. */
 export function dimmerRange() {
-  return Math.min(DIMMER_RANGE, Math.max(110, Math.min(G.W, G.H) * 0.44));
+  return Math.min(DIMMER_RANGE, Math.max(110, Math.min(G.VW, G.VH) * 0.44));
 }
 export function dimmerChanneling(z: Zombie) {
   const l = loc();
@@ -1300,7 +1300,7 @@ export function fuseLoc() {
 export function lampRadius() {
   const keeper = G.runR?.kit === 'keeper' ? 1.25 + rank('wick') * 0.07 + (G.runR.ev.halo ? 0.15 : 0) : 1;
   return (
-    Math.min(163, Math.max(58, Math.min(G.W, G.H) * 0.24)) *
+    Math.min(163, Math.max(58, Math.min(G.VW, G.VH) * 0.24)) *
     (0.49 + (0.51 * (G.lamp?.energy || 0)) / 100) *
     keeper
   );

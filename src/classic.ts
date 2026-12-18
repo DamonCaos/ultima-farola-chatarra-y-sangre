@@ -75,7 +75,7 @@ export function th() {
    el tamaño de pantalla, el modo (con o sin farola) y el tema. */
 let obsCache: { key: string; list: { x: number; y: number; r: number }[] } | null = null;
 export function obs() {
-  const key = G.W + 'x' + G.H + (G.lamp ? 'L' : 'C') + th();
+  const key = G.W + 'x' + G.H + '/' + G.VW + 'x' + G.VH + (G.lamp ? 'L' : 'C') + th();
   if (!obsCache || obsCache.key !== key) obsCache = { key, list: computeObs() };
   return obsCache.list;
 }
@@ -87,7 +87,7 @@ function computeObs() {
       [0.5, 0.7],
       [0.23, 0.76],
       [0.79, 0.72],
-    ].map(([a, b]) => ({ x: a * G.W, y: b * G.H, r: Math.min(24, G.W * 0.046, G.H * 0.065) }));
+    ].map(([a, b]) => ({ x: a * G.W, y: b * G.H, r: Math.min(24, G.VW * 0.046, G.VH * 0.065) }));
   return [
     [
       [0.2, 0.25],

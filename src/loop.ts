@@ -1,3 +1,4 @@
+import { inView } from './camera';
 import { sfxBoom, sfxShot } from './settings';
 import { tickAnim } from './anim';
 import { tickBoss } from './boss';
@@ -268,7 +269,12 @@ export function update(dt: number) {
       t = z;
     }
     const score = targetScore(z, d);
-    if (onScreen(z) && (!blackout() || d < vision() * 0.88) && score < tvd && los(G.p.x, G.p.y, z.x, z.y)) {
+    if (
+      inView(z.x, z.y, 40) &&
+      (!blackout() || d < vision() * 0.88) &&
+      score < tvd &&
+      los(G.p.x, G.p.y, z.x, z.y)
+    ) {
       tvd = score;
       tv = z;
     }
