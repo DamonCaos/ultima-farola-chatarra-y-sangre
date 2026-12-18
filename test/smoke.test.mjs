@@ -255,3 +255,84 @@ test('arena 2.5D: profundidad ±8% y frames del ciclo de paso', () => {
   assert.equal(seen.size, 4, 'un ciclo recorre los 4 frames');
   assert.equal(F.frameIndex(Math.PI * 2, 4, 1), 0, 'el ciclo se repite');
 });
+
+function bossScene(F) {
+  F.G.state = 'play';
+  F.G.wave = 12;
+  F.G.runR = { diff: 'normal', earned: 0, rings: [], motes: [] };
+  F.G.lamp = { energy: 80, installed: 3, carry: false, fuse: null, serial: 0, out: false };
+  F.G.fx = { dcd: 0, dmax: 3, inv: 0, stop: 0, trail: [], flank: null, acid: [] };
+  F.G.p = { x: 700, y: 400, hp: 100, max: 100, arm: 1 };
+  const boss = { x: 300, y: 400, r: 35, kind: 'boss', boss: 1, hp: 1080, max: 1080, sp: 72, col: '#e45b52', hit: 0, ph: 0 };
+  F.G.Z = [boss];
+  F.G.F = [];
+  return boss;
+}
+
+test('el Capataz entra en furia al cruzar el 50 %, una sola vez y con aviso', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  const boss = bossScene(F);
+  boss.hp = 541;
+  F.tickBoss(.016);
+  assert.ok(!boss.enraged, 'por encima de media vida sigue en fase 1');
+  assert.equal(F.G.modal, null);
+  boss.hp = 540;
+  F.tickBoss(.016);
+  assert.equal(boss.phase, 2);
+  assert.ok(boss.enraged);
+  assert.ok(boss.sp > 94 && boss.sp < 96, `corre más: ${boss.sp}`);
+  assert.equal(F.G.modal.title, 'El Capataz se enfurece');
+  F.confirmHint();
+  // No se re-dispara: ni modal nuevo ni más velocidad.
+  const sp = boss.sp;
+  for (let i = 0; i < 30; i++) F.tickBoss(.1);
+  assert.equal(F.G.modal, null);
+  assert.equal(boss.sp, sp);
+});
+
+test('la carga se telegrafía, se esquiva y deja al Capataz expuesto', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  const boss = bossScene(F);
+  boss.hp = 500;
+  F.tickBoss(.016);
+  F.confirmHint();
+  // Espera a que decida cargar (enrage + cooldown), a 400 px.
+  for (let i = 0; i < 60 && boss.bossState !== 'windup'; i++) F.tickBoss(.1);
+  assert.equal(boss.bossState, 'windup', 'primero el aviso, no la carga directa');
+  assert.ok(Math.abs(boss.chargeA) < .01, 'apunta al jugador, hacia la derecha');
+  // Con la dirección ya bloqueada, el jugador se aparta de la
+  // línea: la carga pasa de largo y falla.
+  for (let i = 0; i < 6; i++) F.tickBoss(.1);
+  F.G.p.y = 650;
+  for (let i = 0; i < 40 && boss.bossState !== 'exposed'; i++) F.tickBoss(.1);
+  assert.equal(boss.bossState, 'exposed');
+  assert.equal(F.G.p.hp, 100, 'esquivada: sin daño');
+  assert.ok(boss.bossT > 1.5, `ventana de castigo: ${boss.bossT}s`);
+});
+
+test('si la carga pilla, daño fuerte y empuje; el rugido llama a la horda y estrecha la luz', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  const boss = bossScene(F);
+  boss.hp = 500;
+  F.tickBoss(.016);
+  F.confirmHint();
+  boss.bossState = 'idle'; boss.chargeCd = 0; boss.roarCd = 99;
+  for (let i = 0; i < 40 && boss.bossState !== 'recover'; i++) F.tickBoss(.1);
+  assert.equal(F.G.p.hp, 100 - 24, 'carga de la oleada 12 en Normal: 24 de daño');
+  assert.ok(F.G.p.x > 820, `empuje en la dirección de la carga: ${F.G.p.x}`);
+  // Rugido: mini-horda desde los bordes y -8 de energía de farola.
+  boss.bossState = 'idle'; boss.roarCd = 0; boss.chargeCd = 99;
+  F.tickBoss(.016);
+  assert.equal(boss.bossState, 'roar', 'primero ruge con aviso');
+  for (let i = 0; i < 20 && F.G.Z.length === 1; i++) F.tickBoss(.1);
+  assert.equal(F.G.Z.length, 1 + 5, 'cinco cuerpos en Normal');
+  assert.equal(F.G.lamp.energy, 72);
+  // Escalado: oleada 13 en Pesadilla pega y llama más.
+  F.G.wave = 13;
+  F.G.runR.diff = 'pesadilla';
+  assert.equal(F.bossChargeDamage(), 35);
+  assert.equal(F.bossMiniHordeSize(), 8);
+});
