@@ -5,7 +5,7 @@
 // estado mutable vive en un único objeto tipado, G, y cada módulo lo
 // importa: sin orden de carga y sin globales sueltos.
 import type {
-  Bullet, Difficulty, Fx, GameMode, GameState, Joy, Lamp, Particle,
+  Bullet, Difficulty, Fx, GameMode, GameState, Hint, Joy, Lamp, Particle,
   Player, PowerupDrop, Run, Zombie,
 } from './types';
 
@@ -27,6 +27,29 @@ db.textContent = '⚡';
 db.setAttribute('aria-label', 'Esquivar');
 db.style.cssText = 'position:fixed;font-size:22px;right:16px;bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 18px);width:62px;height:62px;border-radius:50%;background:#141a2ecc';
 document.body.insertBefore(db, menu);
+
+// Ventana emergente de avisos de primera vez: oscurece la escena,
+// pausa el juego y espera el OK del jugador (ver hint en core.ts).
+export const hintModal = document.createElement('div');
+hintModal.id = 'hint-modal';
+hintModal.hidden = true;
+hintModal.setAttribute('role', 'dialog');
+hintModal.setAttribute('aria-modal', 'true');
+hintModal.setAttribute('aria-labelledby', 'hint-title');
+hintModal.setAttribute('aria-describedby', 'hint-text');
+const hintCard = document.createElement('div');
+hintCard.className = 'hint-card';
+export const hintTitle = document.createElement('h2');
+hintTitle.id = 'hint-title';
+export const hintText = document.createElement('p');
+hintText.id = 'hint-text';
+export const hintOk = document.createElement('button');
+hintOk.id = 'hint-ok';
+hintOk.type = 'button';
+hintOk.textContent = 'OK';
+hintCard.append(hintTitle, hintText, hintOk);
+hintModal.append(hintCard);
+document.body.append(hintModal);
 
 export const R = Math.random;
 export const TAU = Math.PI * 2;
@@ -63,6 +86,8 @@ export interface GameStateShape {
   lastHUD: string;
   trial: boolean;
   taught: Set<string>;
+  modalQ: Hint[];
+  modal: Hint | null;
 }
 
 export const G: GameStateShape = {
@@ -95,6 +120,8 @@ export const G: GameStateShape = {
   lastHUD: '',
   trial: false,
   taught: new Set<string>(),
+  modalQ: [],
+  modal: null,
 };
 
 /* Guardado versionado: se escribe {v:1,...}; se lee eso o el formato
