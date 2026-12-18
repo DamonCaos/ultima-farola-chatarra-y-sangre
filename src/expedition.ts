@@ -135,7 +135,7 @@ export function rogueBegin(){
   q.caravan={x:-56,y:G.H*.72,hp:300,max:300,speed:Math.max(18,G.W/48),dropT:3,hit:0};
   q.caravanRewarded=false;
   G.fx.msg={t:2.6,n:'¡Caravana de chatarra!',col:'#ffe08a'};
-  hint('caravan','Protege la caravana: si cruza o sobrevive, premio de chatarra y fichas');
+  hint('caravan','Caravana de chatarra','Un carrito cruza la arena soltando chatarra y los zombis lo atacan. Si cruza o sobrevive la oleada, premio de chatarra y fichas.');
  }
  if(G.wave===12||G.wave===13)G.fx.msg={t:2,n:G.wave===12?'El capataz':'DOBLE O NADA',col:'#ff9c76'};
 }
@@ -304,11 +304,11 @@ export function tickRogue(dt: number){
  if(!blackout()&&!siege()){
   const l=loc(),nearLamp=Math.hypot(l.x-G.p.x,l.y-G.p.y)<58;
   G.lamp.energy=Math.max(30,G.lamp.energy-(0.9+G.wave*.11)*(q.diff==='pesadilla'?1.3:1)*(nearLamp?.35:1)*dt);
-  if(G.lamp.energy<=34)hint('lampdim','La luz se estrecha: la chatarra que recoges la alimenta');
+  if(G.lamp.energy<=34)hint('lampdim','La luz se estrecha','La farola se está apagando y tu círculo seguro encoge. Recoge chatarra para alimentarla.');
   const l2=loc(),channeling=G.Z.filter(z=>z.kind==='dimmer'&&z.hp>0&&Math.hypot(z.x-l2.x,z.y-l2.y)<=DIMMER_RANGE).length;
   if(channeling>0){
    G.lamp.energy=Math.max(18,G.lamp.energy-dimmerDrain(channeling)*dt);
-   hint('t-dimmer','Índigo con luna: el Apagador estrecha tu luz, mátalo primero');
+   hint('t-dimmer','El Apagador','Índigo con una luna: se planta a distancia y drena la luz de la farola. Mátalo primero o jugarás a oscuras.');
   }
  }
  if(q.kit==='keeper'&&q.ev.burn&&!blackout()){
