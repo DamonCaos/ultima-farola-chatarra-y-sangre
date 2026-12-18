@@ -42,15 +42,7 @@ const MS: Record<string, number> = {
 export const IMG: Record<string, HTMLImageElement> = {};
 // Solo lo que se dibuja: los sets anteriores (sin sufijo y -px)
 // siguen en public/ por si se revierte, pero ya no se descargan.
-for (const k of [
-  'lamp',
-  'cart',
-  'road',
-  'crate',
-  'bush',
-  'rock',
-  'junk',
-]) {
+for (const k of ['lamp', 'cart', 'road', 'crate', 'bush', 'rock', 'junk']) {
   IMG[k] = new Image();
   IMG[k].src = 'assets/sprites/' + k + '.png';
 }
@@ -355,7 +347,7 @@ export function size() {
   x.setTransform(d, 0, 0, d, 0, 0);
   ground();
 }
-addEventListener('resize', size); /* la llamada inicial va en render.js, cuando ya existen th() y home() */
+// El resize lo escuchan engine.ts (Phaser) o el respaldo de main.ts.
 export function beep(f: number, t: number, type: OscillatorType, v: number) {
   const out = audioOut();
   if (!G.ac || !out || OPTS.vol <= 0) return;

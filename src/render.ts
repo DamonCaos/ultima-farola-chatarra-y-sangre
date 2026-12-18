@@ -752,10 +752,17 @@ export function frameSteps(frame: number) {
   const n = Math.max(1, Math.ceil(total / STEP_MAX - 1e-9));
   return { n, dt: total / n, total };
 }
+/* Bucle de respaldo sin Phaser (tests o si Phaser no carga). */
 export function loop(t: number) {
   requestAnimationFrame(loop);
-  const fs = frameSteps((t - G.last) / 1000);
+  const dt = (t - G.last) / 1000;
   G.last = t;
+  tick(dt);
+}
+/* Un fotograma: simula en subpasos y dibuja. Lo llama la escena de
+   Phaser en cada update (engine.ts) o, sin Phaser, loop(). */
+export function tick(frame: number) {
+  const fs = frameSteps(frame);
   try {
     let frozen = false;
     for (let i = 0; i < fs.n && G.state == 'play' && !G.modal; i++) {

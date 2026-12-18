@@ -103,6 +103,8 @@ export interface GameStateShape {
   modalQ: Hint[];
   modal: Hint | null;
   stats: { kills: number; time: number };
+  // Quién lleva el bucle: Phaser o el respaldo con canvas del DOM.
+  engine: 'phaser' | 'dom';
 }
 
 export const G: GameStateShape = {
@@ -139,6 +141,7 @@ export const G: GameStateShape = {
   modalQ: [],
   modal: null,
   stats: { kills: 0, time: 0 },
+  engine: 'dom',
 };
 
 /* Guardado versionado: se escribe {v:1,...}; se lee eso o el formato
