@@ -1,5 +1,9 @@
 # Última farola · Chatarra y sangre
 
+![Captura del juego: la farola encendida en el centro, zombis acercándose y el HUD de la oleada 1](docs/captura.jpg)
+
+**▶ [Jugar ahora](https://damoncaos.github.io/ultima-farola-chatarra-y-sangre/)** · sin instalación, en móvil o en PC
+
 Juego de supervivencia contra zombis visto desde arriba, en HTML, CSS y JavaScript sin dependencias. Defiendes la última farola de la calle: te mueves, disparas automáticamente, recoges chatarra y eliges mejoras entre oleadas.
 
 ## Cómo se juega
