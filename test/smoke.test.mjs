@@ -185,3 +185,28 @@ test('balance: la luz drena si te alejas y la chatarra la devuelve', () => {
   assert.equal(F.scrapLightGain(2), 8);
   assert.ok(F.scrapLightGain(3) > F.scrapLightGain(2));
 });
+
+test('balance: los zombis aguantan de verdad', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  // Vida base de expedición: matar sin mejoras cuesta varios disparos.
+  assert.ok(F.zombieHpFor(1) >= 40, `oleada 1: ${F.zombieHpFor(1)}`);
+  assert.ok(F.zombieHpFor(6) >= 75, `oleada 6: ${F.zombieHpFor(6)}`);
+  assert.ok(F.zombieHpFor(12) >= 118, `oleada 12: ${F.zombieHpFor(12)}`);
+  assert.ok(F.zombieHpFor(12) / F.zombieHpFor(1) > 2.8, 'el escalado por oleada se nota');
+  assert.ok(F.zombieHpFor(6, 'pesadilla') > F.zombieHpFor(6, 'normal'));
+  assert.ok(F.classicZombieHpFor(12) > F.classicZombieHpFor(6));
+  assert.ok(F.classicZombieHpFor(6) >= 60);
+});
+
+test('balance: orbes de mejora escasos por oleada', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  assert.equal(F.orbNeedFor(1), 8);
+  assert.equal(F.orbNeedFor(6), 11);
+  assert.equal(F.orbNeedFor(12), 14);
+  // Esperados por oleada de expedición: un momento, no rutina.
+  assert.ok(F.expectedOrbsFor(1, F.waveSizeFor(1, null, 'normal')) <= 3);
+  assert.ok(F.expectedOrbsFor(6, F.waveSizeFor(6, null, 'normal')) <= 4);
+  assert.ok(F.expectedOrbsFor(12, F.waveSizeFor(12, null, 'normal')) <= 5);
+});
