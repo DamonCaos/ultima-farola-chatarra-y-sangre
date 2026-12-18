@@ -2,6 +2,8 @@
 
 ![Captura del juego: la farola encendida en el centro, zombis acercándose y el HUD de la oleada 1](docs/captura.jpg)
 
+[![Tests](https://github.com/DamonCaos/ultima-farola-chatarra-y-sangre/actions/workflows/tests.yml/badge.svg)](https://github.com/DamonCaos/ultima-farola-chatarra-y-sangre/actions/workflows/tests.yml)
+
 **▶ [Jugar ahora](https://damoncaos.github.io/ultima-farola-chatarra-y-sangre/)** · sin instalación, en móvil o en PC
 
 Juego de supervivencia contra zombis visto desde arriba, en HTML, CSS y JavaScript sin dependencias. Defiendes la última farola de la calle: te mueves, disparas automáticamente, recoges chatarra y eliges mejoras entre oleadas.
@@ -48,6 +50,14 @@ El progreso (fichas, tienda y récords) se guarda en `localStorage` con guardado
 - **Legibilidad antes que espectáculo:** cada tipo de zombi anuncia lo que es por color e icono; la farola comunica su estado con el halo.
 - **Dificultad por presión y decisiones,** no por números injustos: entradas por flancos con aviso, economía apretada y la luz como recurso.
 - **Sin dependencias:** canvas 2D y Web Audio, para que el juego funcione en cualquier navegador y sin conexión.
+
+## Tests
+
+Tests de humo sin dependencias, con el runner nativo de Node: cargan los seis módulos en orden con un DOM simulado, comprueban que el menú se construye y que el guardado versionado migra y resiste datos corruptos. GitHub Actions los ejecuta en cada push.
+
+```bash
+node --test test/smoke.test.mjs
+```
 
 ## Autor
 
