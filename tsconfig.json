@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "isolatedModules": true,
+    "noEmit": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+
+    // Strict parcial, documentado: todo strict salvo strictNullChecks.
+    // El código heredado usa globales anulables (jugador, farola, run)
+    // que solo existen durante la partida y se comprueban en runtime;
+    // activar strictNullChecks exigiría reescribir esas guardas en
+    // decenas de sitios sin cambiar comportamiento. Las entidades
+    // (jugador, zombi, farola, run, efectos) sí están tipadas de verdad
+    // en src/types.ts y no hay any de atajo.
+    "strict": true,
+    "strictNullChecks": false,
+    "noUncheckedIndexedAccess": false
+  },
+  "include": ["src", "vite.config.ts"]
+}
