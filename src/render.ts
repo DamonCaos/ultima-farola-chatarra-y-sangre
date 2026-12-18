@@ -164,7 +164,12 @@ for(const b of G.B){x.lineCap='round';x.strokeStyle=b.boom?'#ff6a2a55':'#ffe7a04
 x.globalCompositeOperation='source-over';drawLampSigns();
 if(G.fx.sierra>0)for(let i=0;i<3;i++){const a=G.now*5+i*TAU/3,X=G.p.x+Math.cos(a)*55,Y=G.p.y+Math.sin(a)*55;x.fillStyle='#dfe6ff';x.beginPath();for(let j=0;j<16;j++){const q=j*TAU/16+G.now*20,r=j%2?8:14;x.lineTo(X+Math.cos(q)*r,Y+Math.sin(q)*r)}x.fill();circle(x,X,Y,3,'#555')}
 if(G.fx.trail)G.fx.trail=G.fx.trail.filter(tr=>(tr.t-=dt)>0);
-for(const f of G.F){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=.92;f.vy=f.vy*.92+140*dt;f.t-=dt;x.globalAlpha=Math.max(0,Math.min(1,f.t*2.6));circle(x,f.x,f.y,1.4+2.2*Math.max(0,f.t),f.col)}x.globalAlpha=1;G.F=G.F.filter(f=>f.t>0);
+// Partículas como estelas a lo largo de su velocidad (con caída por
+// gravedad y rozamiento independientes del framerate); las lentas,
+// gota redonda. Antes eran puntos redondos iguales.
+x.lineCap='round';const drag=Math.pow(.92,dt*60);
+for(const f of G.F){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=drag;f.vy=f.vy*drag+140*dt;f.t-=dt;const life=Math.max(0,f.t),sz=1.1+2.3*life;x.globalAlpha=Math.max(0,Math.min(1,f.t*2.6));const sp=Math.hypot(f.vx,f.vy);
+ if(sp>45){x.strokeStyle=f.col;x.lineWidth=sz;x.beginPath();x.moveTo(f.x,f.y);x.lineTo(f.x-f.vx*.022,f.y-f.vy*.022);x.stroke()}else circle(x,f.x,f.y,sz*.6,f.col)}x.globalAlpha=1;G.F=G.F.filter(f=>f.t>0);
 x.restore();
 if(G.fx.hielo>0){x.fillStyle='#6fd8ff22';x.fillRect(0,0,G.W,G.H)}
 if(G.fx.agujero>0){const h=G.fx.hole;circle(x,h.x,h.y,60,'#9b5cff44');circle(x,h.x,h.y,24+Math.sin(G.now*12)*4,'#05020c')}

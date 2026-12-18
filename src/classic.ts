@@ -1,7 +1,7 @@
-import { circle, hint, siege, siegeEntry } from './core';
+import { hint, siege, siegeEntry } from './core';
 import { home, rogueEnemy, rogueKill } from './expedition';
 import { beep, screen } from './sprites';
-import { G, R, SIEGE_COUNT, loadSave, menu, s, storeSave } from './state';
+import { G, R, SIEGE_COUNT, TAU, loadSave, menu, s, storeSave } from './state';
 import type { MenuOption, ShopItem, ClassicSave, Vec, Zombie } from './types';
 
 /* ===== Variantes clásicas: mejoras entre oleadas, powerups, tienda ===== */
@@ -23,7 +23,23 @@ export function shop(){const items: [string, () => void, boolean][] = SHOP.map((
 screen('Tienda',`Tienes ${SV.pts} puntos. Prestigio ★${SV.n}.`,[['Volver al inicio',home],...items.map((i): MenuOption=>[i[0],i[1]])]);items.forEach((it,i)=>{if(it[2])menu.querySelectorAll('button')[i+1].style.opacity='.45'})}
 export function take(k: string){const[n,col,t]=PW[k];G.fx.msg={t:1.6,n,col};beep(900,.25,'triangle',.1);
 if(k=='bomba'){G.flash=.5;G.shake=16;G.Z.forEach(z=>hurt(z,z.boss?200:9999));beep(70,.6,'sawtooth',.2)}else if(k=='empuje'){G.flash=.25;G.Z.forEach(z=>{const a=Math.atan2(z.y-G.p.y,z.x-G.p.x);z.x+=Math.cos(a)*220;z.y+=Math.sin(a)*220;hurt(z,G.p.dmg*2)})}else if(k=='vida')G.p.hp=Math.min(G.p.max,G.p.hp+30);else{(G.fx as unknown as Record<string, number>)[k]=t*G.p.dur;if(k=='torreta')G.fx.pos={x:G.p.x,y:G.p.y};if(k=='agujero')G.fx.hole={x:G.W/2,y:G.H/2}}}
-export function blood(X: number,Y: number,col: string,n: number){const room=Math.max(0,420-G.F.length);for(let i=0;i<Math.min(n,room);i++)G.F.push({x:X,y:Y,vx:(R()-.5)*260,vy:(R()-.5)*260,t:.4,col})}
+/* Partículas: sin dirección salen en todas direcciones; con dir
+   (ángulo del impacto) salen en abanico hacia donde iba la bala,
+   que es como se lee un balazo. Vida y velocidad con variación. */
+export function blood(X: number,Y: number,col: string,n: number,dir?: number){const room=Math.max(0,420-G.F.length);for(let i=0;i<Math.min(n,room);i++){if(dir===undefined){G.F.push({x:X,y:Y,vx:(R()-.5)*260,vy:(R()-.5)*260,t:.3+R()*.18,col})}else{const a=dir+(R()-.5)*1.3,v=90+R()*230;G.F.push({x:X,y:Y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-40,t:.28+R()*.2,col})}}}
+/* Mancha en el suelo (canvas del escenario): núcleo irregular de
+   elipses solapadas, gotas alargadas en la dirección del impacto y
+   alguna salpicadura suelta. Antes eran 9 círculos planos iguales. */
+export function splat(X: number,Y: number,size: number,dir: number){
+ const g=s;g.save();g.translate(X,Y);
+ g.fillStyle='rgba(58,6,12,.42)';
+ for(let i=0;i<5;i++){const a=R()*TAU,d=R()*size*.35;g.beginPath();g.ellipse(Math.cos(a)*d,Math.sin(a)*d*.6,size*(.35+R()*.3),size*(.2+R()*.2),R()*Math.PI,0,TAU);g.fill()}
+ g.fillStyle='rgba(74,8,14,.5)';
+ for(let i=0;i<7;i++){const a=dir+(R()-.5)*1.1,d=size*(.6+R()*1.5),r=1+R()*size*.12;g.save();g.translate(Math.cos(a)*d,Math.sin(a)*d*.7);g.rotate(a);g.beginPath();g.ellipse(0,0,r*(1.6+R()*1.6),r,0,0,TAU);g.fill();g.restore()}
+ g.fillStyle='rgba(40,4,8,.35)';
+ for(let i=0;i<3;i++){const a=R()*TAU,d=size*(1+R()*1.2);g.beginPath();g.arc(Math.cos(a)*d,Math.sin(a)*d*.7,.8+R()*1.4,0,TAU);g.fill()}
+ g.restore();
+}
 /* Orbes de mejora escasos: cada uno es un momento, no rutina.
    Bajas necesarias por orbe (antes 3-4): 8 en oleada 1, 11 en la 6
    y 14 en la 12, con +0/+2 aleatorio al recalcular. */
@@ -32,8 +48,8 @@ export function expectedOrbsFor(wave: number,waveSize: number){
  return waveSize/(orbNeedFor(wave)+1);
 }
 export function hurt(z: Zombie,d: number){if(z.hp<=0)return;if(z.boss&&z.bossState==='exposed')d*=1.5; // expuesto tras fallar la carga (boss.ts)
-z.hp-=d;z.hit=.13;blood(z.x,z.y,'#a3121c',3);
-if(z.hp<=0){G.dead.push({z,t:0});if(G.dead.length>40)G.dead.shift();if(z.boss){G.fx.stop=Math.max(G.fx.stop||0,.18);G.shake=Math.max(G.shake,12);G.flash=Math.max(G.flash,.25);beep(60,.5,'sawtooth',.18)}G.score+=Math.round(z.r);if(G.p.vamp)G.p.hp=Math.min(G.p.max,G.p.hp+G.p.vamp);for(let i=0;i<9;i++)circle(s,z.x+(R()-.5)*z.r*2.5,z.y+(R()-.5)*z.r*2.5,2+R()*z.r*.45,'#5c0b1288');blood(z.x,z.y,z.col,10);beep(110,.12,'sawtooth',.05);
+z.hp-=d;z.hit=.13;blood(z.x,z.y-z.r*1.1,'#a3121c',3,z.hitA);
+if(z.hp<=0){G.dead.push({z,t:0});if(G.dead.length>40)G.dead.shift();if(z.boss){G.fx.stop=Math.max(G.fx.stop||0,.18);G.shake=Math.max(G.shake,12);G.flash=Math.max(G.flash,.25);beep(60,.5,'sawtooth',.18)}G.score+=Math.round(z.r);if(G.p.vamp)G.p.hp=Math.min(G.p.max,G.p.hp+G.p.vamp);splat(z.x,z.y+z.r*.6,z.r*1.1,z.hitA??R()*TAU);blood(z.x,z.y-z.r*1.1,'#8e0f19',8,z.hitA);blood(z.x,z.y-z.r*1.1,z.col,3);beep(110,.12,'sawtooth',.05);
 if(G.p.boom&&R()<.25*G.p.boom){blood(z.x,z.y,'#ff9a2e',25);G.Z.forEach(o=>{if(Math.hypot(o.x-z.x,o.y-z.y)<75)hurt(o,20+G.wave*5)})}
 if(G.runR)rogueKill(z);G.p.kc+=R()<G.p.luck*3?2:1;if(z.boss||G.p.kc>=G.p.need){G.p.kc=0;G.p.need=orbNeedFor(G.wave)+(R()<.5?0:2);const k=pool();G.D.push({x:Math.max(20,Math.min(G.W-20,z.x)),y:Math.max(20,Math.min(G.H-20,z.y)),k:!z.boss&&R()<.18?'vida':k[R()*k.length|0]});G.D=G.D.slice(-8)}}}
 /* Vida base clásica, en línea con la expedición: oleada 1 ~29,
