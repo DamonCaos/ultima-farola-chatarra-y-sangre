@@ -189,7 +189,7 @@ export function pickKit(practice: boolean) {
       ];
     });
   screen(
-    practice ? 'Laboratorio' : 'Elige build',
+    practice ? 'Laboratorio' : 'Elige tu kit',
     practice
       ? 'Los cuatro kits están disponibles con una evolución y 22 de chatarra. No se ganan fichas.'
       : 'Fichas: ' +
@@ -301,7 +301,7 @@ export function evolutionShop(free: boolean = false) {
   screen(
     'Evolución',
     free
-      ? 'Contrato completado. Elige lo que hará tu build a partir de ahora.'
+      ? 'Contrato completado. Elige cómo evoluciona tu kit a partir de ahora.'
       : 'Chatarra: ' + G.runR.scrap + ' · Esta evolución cuesta ' + cost + '.',
     [
       ...entries.map(([key, name, detail]): MenuOption => [
@@ -340,7 +340,7 @@ export function workbench() {
   const labels: [string, () => void, number][] = offers.map(([key, name, detail, base, max, apply]) => {
     const cost = base + rank(key) * 6;
     return [
-      name + ' · ' + cost + ' ⛭ · ' + detail,
+      name + ' · ' + cost + ' ⚙ · ' + detail,
       () => {
         if (G.runR.scrap < cost || rank(key) >= max) return;
         G.runR.scrap -= cost;
@@ -370,12 +370,12 @@ export function workbench() {
       G.p.max +
       '. Puedes comprar varias mejoras o ahorrar para evolucionar.' +
       (G.wave === 1
-        ? ' La evolución cuesta ' + evolveCost() + ' ⛭: aún no llegas, tú decides si guardas.'
+        ? ' La evolución cuesta ' + evolveCost() + ' ⚙: aún no llegas, tú decides si guardas.'
         : ''),
     [
       [nextTitle, () => (G.wave === 12 ? bonusMenu() : advanceRogue())] as MenuOption,
       ...(canEvolve
-        ? [['Ver evoluciones · ' + evolveCost() + ' ⛭', () => evolutionShop(false)] as MenuOption]
+        ? [['Ver evoluciones · ' + evolveCost() + ' ⚙', () => evolutionShop(false)] as MenuOption]
         : []),
       ...labels.map(([l, f]): MenuOption => [l, f]),
     ],
@@ -392,7 +392,7 @@ export function advanceRogue() {
   G.state = 'contract';
   screen(
     'Firma si te atreves',
-    'Oleada ' + (G.wave + 1) + '. Elige qué complicación te conviene según tu build.',
+    'Oleada ' + (G.wave + 1) + '. Elige qué complicación le conviene a tu kit.',
     [
       ...offers.map(([id, label, detail]): MenuOption => [
         label + ' · ' + detail,
@@ -523,7 +523,7 @@ export function payCaravan(crossed: boolean) {
   q.earned += reward.fichas;
   G.fx.msg = {
     t: 2.4,
-    n: (crossed ? '¡La caravana ha cruzado!' : 'Caravana a salvo') + ' +' + reward.scrap + ' ⛭ · +1 ficha',
+    n: (crossed ? '¡La caravana ha cruzado!' : 'Caravana a salvo') + ' +' + reward.scrap + ' ⚙ · +1 ficha',
     col: '#ffe08a',
   };
   beep(660, 0.3, 'triangle', 0.12);
@@ -787,7 +787,7 @@ export function takeScrap(d: ScrapDrop) {
   blood(d.x, d.y, '#ffde8d', 6);
   beep(840 + R() * 240, 0.07, 'triangle', 0.03);
   if (q.motes.length < 25)
-    q.motes.push({ x: d.x, y: d.y - 7, t: 0.53, label: '+' + d.val + ' ⛭', scrap: true });
+    q.motes.push({ x: d.x, y: d.y - 7, t: 0.53, label: '+' + d.val + ' ⚙', scrap: true });
   if (q.kit === 'drone') {
     q.meter += d.val;
     if (q.ev.recycle) droneShot(dronePoints()[0], 9 + rank('motor') * 3);
@@ -1133,7 +1133,7 @@ export function renderRogueHUD() {
     : G.Z.some((z) => z.boss && z.enraged)
       ? 'CAPATAZ EN FURIA · Esquiva la carga roja y castiga la exposición'
       : q.caravan
-        ? 'CARAVANA · ' + Math.ceil(q.caravan.hp) + ' vida · premio +12 ⛭ y +1 ficha si cruza'
+        ? 'CARAVANA · ' + Math.ceil(q.caravan.hp) + ' vida · premio +12 ⚙ y +1 ficha si cruza'
         : G.Z.some((z) => z.kind === 'dimmer' && z.channel)
           ? 'APAGADOR · Está estrechando la luz'
           : blackout()
@@ -1185,7 +1185,7 @@ export function renderRogueHUD() {
     (q.diff === 'pesadilla' ? ' · PESADILLA' : '') +
     '</b><br><small>' +
     q.scrap +
-    ' ⛭ · Luz ' +
+    ' ⚙ · Luz ' +
     Math.ceil(G.lamp.energy) +
     '%</small></div>' +
     '<div class="meter" style="color:' +
@@ -1278,10 +1278,10 @@ export function home() {
   x.drawImage(S, 0, 0);
   screen(
     'Chatarra<br>y sangre',
-    'Doce oleadas para montar una build imposible. La horda entra por los flancos y la luz se estrecha si descuidas la farola. Recoge chatarra, invierte en mejoras y decide si te juegas el botín al final. Pesadilla paga +50% de fichas. Disparo automático · dedo o WASD · esquiva con ⚡ o Espacio.',
+    'Defiende la última farola de la calle durante doce oleadas. La luz se apaga si no la alimentas con chatarra.\n\nDisparas solo · muévete con el dedo o WASD · esquiva con ⚡ o Espacio',
     [
       ['Nueva expedición · 12 oleadas', () => pickKit(false)],
-      ['Laboratorio · probar las cuatro builds', () => pickKit(true), 'aux'],
+      ['Laboratorio · prueba los cuatro kits sin arriesgar nada', () => pickKit(true), 'aux'],
       ['Variantes clásicas', classicMenu, 'aux'],
       ['Ajustes · volumen, sacudida y efectos', () => settingsScreen(home), 'aux'],
       ['Registro de errores', () => logScreen(home), 'aux'],

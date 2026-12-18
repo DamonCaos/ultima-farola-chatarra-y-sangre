@@ -523,7 +523,7 @@ export function dash() {
     if (G.runR) {
       const gain = Math.min(3, near);
       G.runR.scrap += gain;
-      G.fx.msg.n = '¡Esquiva perfecta! +' + gain + ' ⛭';
+      G.fx.msg.n = '¡Esquiva perfecta! +' + gain + ' ⚙';
     } else G.score += 25;
   }
   if (G.runR) rogueDash(near);
