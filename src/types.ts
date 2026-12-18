@@ -85,6 +85,17 @@ export interface Zombie extends Vec, AnimState {
   n?: number;
   rush?: number;
   channel?: boolean;
+  // Segunda fase del Capataz (ver boss.ts).
+  phase?: 1 | 2;
+  enraged?: boolean;
+  bossBaseSp?: number;
+  bossState?: 'idle' | 'enrage' | 'windup' | 'charge' | 'exposed' | 'roar' | 'recover';
+  bossT?: number;
+  chargeCd?: number;
+  roarCd?: number;
+  chargeA?: number;
+  chargeHit?: boolean;
+  steamT?: number;
 }
 
 export interface Bullet extends Vec {
