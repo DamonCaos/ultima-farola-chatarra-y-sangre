@@ -31,7 +31,7 @@ export function orbNeedFor(wave: number){return 8+Math.floor(wave/2)}
 export function expectedOrbsFor(wave: number,waveSize: number){
  return waveSize/(orbNeedFor(wave)+1);
 }
-export function hurt(z: Zombie,d: number){if(z.hp<=0)return;z.hp-=d;z.hit=.07;blood(z.x,z.y,'#a3121c',3);
+export function hurt(z: Zombie,d: number){if(z.hp<=0)return;z.hp-=d;z.hit=.13;blood(z.x,z.y,'#a3121c',3);
 if(z.hp<=0){if(z.boss){G.fx.stop=Math.max(G.fx.stop||0,.18);G.shake=Math.max(G.shake,12);G.flash=Math.max(G.flash,.25);beep(60,.5,'sawtooth',.18)}G.score+=Math.round(z.r);if(G.p.vamp)G.p.hp=Math.min(G.p.max,G.p.hp+G.p.vamp);for(let i=0;i<9;i++)circle(s,z.x+(R()-.5)*z.r*2.5,z.y+(R()-.5)*z.r*2.5,2+R()*z.r*.45,'#5c0b1288');blood(z.x,z.y,z.col,10);beep(110,.12,'sawtooth',.05);
 if(G.p.boom&&R()<.25*G.p.boom){blood(z.x,z.y,'#ff9a2e',25);G.Z.forEach(o=>{if(Math.hypot(o.x-z.x,o.y-z.y)<75)hurt(o,20+G.wave*5)})}
 if(G.runR)rogueKill(z);G.p.kc+=R()<G.p.luck*3?2:1;if(z.boss||G.p.kc>=G.p.need){G.p.kc=0;G.p.need=orbNeedFor(G.wave)+(R()<.5?0:2);const k=pool();G.D.push({x:Math.max(20,Math.min(G.W-20,z.x)),y:Math.max(20,Math.min(G.H-20,z.y)),k:!z.boss&&R()<.18?'vida':k[R()*k.length|0]});G.D=G.D.slice(-8)}}}
