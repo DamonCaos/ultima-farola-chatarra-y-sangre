@@ -2,6 +2,8 @@
 
 ![Captura del juego: la farola encendida en el centro, zombis acercándose y el HUD de la oleada 1](docs/captura.jpg)
 
+*La captura es anterior al set de sprites ilustrados oscuros; pendiente de renovar.*
+
 [![Tests](https://github.com/DamonCaos/ultima-farola-chatarra-y-sangre/actions/workflows/tests.yml/badge.svg)](https://github.com/DamonCaos/ultima-farola-chatarra-y-sangre/actions/workflows/tests.yml)
 
 **▶ [Jugar ahora](https://damoncaos.github.io/ultima-farola-chatarra-y-sangre/)** · sin instalación, en móvil o en PC
@@ -69,7 +71,7 @@ El progreso (fichas, tienda y récords) se guarda en `localStorage` con guardado
 
 ## Aspecto
 
-Canvas 2D con luz dinámica: halo cálido de la farola con núcleo y polvo en el haz, noche con viñeta y borde suave, calle con aceras, farolas apagadas y asfalto con manchas, sombras de contacto y marcas de color por tipo de zombi para leer la amenaza de un vistazo.
+Canvas 2D con luz dinámica y sprites ilustrados oscuros tipo cómic: superviviente y un zombi por tipo (normal, rápido, blindado/Capataz, escupidor y Apagador con su luna), farola, caja, roca, arbusto, montón de chatarra y carrito de la caravana, con animación procedural de balanceo y embestida. Halo cálido de la farola con núcleo y polvo en el haz, noche con viñeta y borde suave, calle con aceras, farolas apagadas y asfalto con manchas, sombras de contacto y marcas de color por tipo de zombi para leer la amenaza de un vistazo.
 
 ## Decisiones de diseño
 
