@@ -40,6 +40,22 @@ export const GAIT: Record<ZombieKind | 'player', Gait> = {
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
+/* Profundidad de arena 2.5D: quien baja hacia la cámara crece y
+   quien sube mengua, ±8 % entre el borde superior y el inferior.
+   Combinado con dibujar ordenado por y (painter's algorithm) da
+   la sensación beat'em up sin rotar sprites laterales. */
+export function depthScale(y: number, h: number) {
+  return .92 + .16 * clamp(h > 0 ? y / h : .5, 0, 1);
+}
+
+/* Frame de la hoja según la fase del ciclo de paso: un ciclo
+   completo (dos pasos) recorre todos los frames una vez. En
+   reposo (amt bajo) se queda el frame 0, la pose de guardia. */
+export function frameIndex(gait: number, frames: number, amt: number) {
+  if (frames <= 1 || amt < .12) return 0;
+  return Math.floor(((gait % TAU) + TAU) % TAU / TAU * frames) % frames;
+}
+
 /* Giro con inercia: proporcional al ángulo que falta, con techo de
    velocidad angular. Nada de saltos instantáneos ni de mareo. */
 export function turnToward(cur: number, target: number, maxRate: number, dt: number) {
