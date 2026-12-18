@@ -12,9 +12,9 @@ export const KITS: Record<KitId, Kit> = {
  keeper:{name:'Farolero',line:'Su luz llega más lejos; esquivar junto a la horda alimenta la farola.',color:'#fff0a6',fee:10}
 };
 export const CONTRACTS: Record<number, [string, string, string][]> = {
- 3:[['blackout','Apagón','Menos alcance y dos relés. Premio: una evolución.'],['swarm','Doble horda','Muchos más cuerpos, menos vida por cabeza. +9 chatarra al ganar.']],
- 6:[['siege','Asedio','Protege el poste de los zombis rojos. Premio: una evolución.'],['quick','Carrera de muertos','Muchos enemigos rápidos y frágiles. +12 chatarra al ganar.']],
- 9:[['acid','Lluvia ácida','Las zonas verdes estallan tras un aviso. Premio: una evolución.'],['swarm','La avalancha','Una masa de rápidos y blindados. +15 chatarra al ganar.']]
+ 3:[['blackout','Apagón','Menos alcance y dos relés. Premio: una evolución.'],['swarm','Doble horda','Muchos más cuerpos, menos vida por cabeza. +14 chatarra al ganar.']],
+ 6:[['siege','Asedio','Protege el poste de los zombis rojos. Premio: una evolución.'],['quick','Carrera de muertos','Muchos enemigos rápidos y frágiles. +18 chatarra al ganar.']],
+ 9:[['acid','Lluvia ácida','Las zonas verdes estallan tras un aviso. Premio: una evolución.'],['swarm','La avalancha','Una masa de rápidos y blindados. +22 chatarra al ganar.']]
 };
 export function rootMeta(): Meta {
  const base: Meta = {bank:0,best:0,opened:{marks:true,coil:false,drone:false,keeper:false},wins:0};
@@ -70,20 +70,20 @@ export function evolutionList(): [string, string, string][] {
  ['swarmDrone','Doble dron','Dos drones barren lados opuestos y la sobrecarga dura más.']];
 }
 export const COMMON: Upgrade[] = [
- ['dmg','Munición pesada','+4 daño',7,3,()=>G.p.dmg+=4],
- ['cad','Alimentación rápida','Disparas más rápido',8,3,()=>G.p.rate*=.87],
- ['dash','Botas de impulso','Esquivas con más frecuencia',7,2,()=>{}],
- ['hp','Blindaje de calle','+16 vida máxima, recuperas 25',8,2,()=>{G.p.max+=16;G.p.hp=Math.min(G.p.max,G.p.hp+25)}],
- ['pierce','Munición perforante','Atraviesas un enemigo más',9,2,()=>G.p.pierce++],
- ['barrel','Segundo cañón','Un proyectil extra por ataque',18,2,()=>G.p.shots++]
+ ['dmg','Munición pesada','+4 daño',11,3,()=>G.p.dmg+=4],
+ ['cad','Alimentación rápida','Disparas más rápido',13,3,()=>G.p.rate*=.87],
+ ['dash','Botas de impulso','Esquivas con más frecuencia',11,2,()=>{}],
+ ['hp','Blindaje de calle','+16 vida máxima, recuperas 25',13,2,()=>{G.p.max+=16;G.p.hp=Math.min(G.p.max,G.p.hp+25)}],
+ ['pierce','Munición perforante','Atraviesas un enemigo más',14,2,()=>G.p.pierce++],
+ ['barrel','Segundo cañón','Un proyectil extra por ataque',28,2,()=>G.p.shots++]
 ];
 export const SPECIAL: Record<KitId, Upgrade[]> = {
- marks:[['crit','Punto débil','+9% crítico',6,3,()=>G.p.crit+=.09],['blast','Mecha larga','Mayor radio y daño de explosión',9,3,()=>{}]],
- coil:[['wire','Condensador','+10 carga por esquiva',6,3,()=>{}],['field','Bobinado ancho','+18 al radio de descarga y más daño',9,3,()=>{}]],
- drone:[['range','Antena de rapiña','Mayor alcance de recogida',6,3,()=>{}],['motor','Rotor rápido','Dron más rápido y preciso',9,3,()=>{}]],
- keeper:[['wick','Mecha larga','+7% al radio de luz por rango',6,3,()=>{}],['oil','Aceite bendito','Esquivas perfectas y luz que quema más potentes',9,3,()=>{}]]
+ marks:[['crit','Punto débil','+9% crítico',9,3,()=>G.p.crit+=.09],['blast','Mecha larga','Mayor radio y daño de explosión',14,3,()=>{}]],
+ coil:[['wire','Condensador','+10 carga por esquiva',9,3,()=>{}],['field','Bobinado ancho','+18 al radio de descarga y más daño',14,3,()=>{}]],
+ drone:[['range','Antena de rapiña','Mayor alcance de recogida',9,3,()=>{}],['motor','Rotor rápido','Dron más rápido y preciso',14,3,()=>{}]],
+ keeper:[['wick','Mecha larga','+7% al radio de luz por rango',9,3,()=>{}],['oil','Aceite bendito','Esquivas perfectas y luz que quema más potentes',14,3,()=>{}]]
 };
-export function evolveCost(){return 24+Object.keys(G.runR.ev).length*8}
+export function evolveCost(){return 38+Object.keys(G.runR.ev).length*12}
 export function evolutionShop(free: boolean=false){
  G.state='evoMenu';const entries=evolutionList().filter(([key])=>!G.runR.ev[key]),cost=evolveCost();
  if(!entries.length){if(free)G.runR.scrap+=16;workbench();return}
@@ -92,7 +92,7 @@ export function evolutionShop(free: boolean=false){
   if(!free&&G.runR.scrap<cost)return;
   if(!free){G.runR.scrap-=cost;G.runR.invest+=cost}
   G.runR.ev[key]=true;workbench()
- }]),[free?'Cambiar premio por 16 de chatarra':'Volver al taller',()=>{if(free)G.runR.scrap+=16;workbench()},'aux']]);
+ }]),[free?'Cambiar premio por 24 de chatarra':'Volver al taller',()=>{if(free)G.runR.scrap+=16;workbench()},'aux']]);
  if(!free)entries.forEach((_,i)=>addLock(i,G.runR.scrap<cost));
 }
 export function workbench(){
@@ -104,7 +104,7 @@ export function workbench(){
  const offers=[...kit,...common.slice(turn).concat(common.slice(0,turn)).slice(0,2)];
  const canEvolve=evolutionList().some(([k])=>!G.runR.ev[k]);
  const labels: [string, () => void, number][] = offers.map(([key,name,detail,base,max,apply])=>{
-  const cost=base+rank(key)*4;
+  const cost=base+rank(key)*6;
   return [name+' · '+cost+' ⛭ · '+detail,()=>{
    if(G.runR.scrap<cost||rank(key)>=max)return;
    G.runR.scrap-=cost;G.runR.invest+=cost;G.runR.lvl[key]=rank(key)+1;apply();workbench()
@@ -124,10 +124,22 @@ export function advanceRogue(){
  [...offers.map(([id,label,detail]): MenuOption=>[label+' · '+detail,()=>{G.runR.active=id;next()}]),['Volver al taller',workbench]]);
 }
 export function rogueCount(){return G.runR.waveSize}
+/* Balance de duración: oleadas que dan tiempo a recoger chatarra,
+   mantener la luz y decidir. Duración estimada (spawn + cola de
+   bajas): oleada 1 ~45 s, oleada 6 ~70 s, oleada 12 ~85 s. */
+export function waveSizeFor(wave: number,active: string | null,diff: string){
+ if(active==='siege')return 36;
+ if(wave===13)return 84;
+ return 20+wave*4+(active==='swarm'?16:active==='quick'?8:0)+(diff==='pesadilla'?6:0);
+}
+export function spawnInterval(wave: number,active: string | null,diff: string){
+ const base=Math.max(.95,1.75-wave*.055)-(active==='swarm'?.25:active==='quick'?.15:0);
+ return base*(diff==='pesadilla'?.9:1);
+}
 export function rogueBegin(){
  const q=G.runR;
- q.waveSize=q.active==='siege'?27:G.wave===13?36:8+Math.floor(G.wave*1.7)+(q.active==='swarm'?10:q.active==='quick'?4:0)+(q.diff==='pesadilla'?2:0);
- q.bursts=[Math.ceil(q.waveSize*.66),Math.ceil(q.waveSize*.33)];q.bossDone=false;G.lamp.energy=Math.max(G.lamp.energy,72);
+ q.waveSize=waveSizeFor(G.wave,q.active,q.diff);
+ q.bursts=[Math.ceil(q.waveSize*.75),Math.ceil(q.waveSize*.5),Math.ceil(q.waveSize*.25)];q.bossDone=false;G.lamp.energy=Math.max(G.lamp.energy,80);
  q.debt=[];q.acid=1.1;q.drops=[];q.rings=[];q.arcs=[];q.motes=[];
  const label=CONTRACTS[G.wave]?.find(c=>c[0]===q.active)?.[1];
  if(label)G.fx.msg={t:2.2,n:label,col:'#ffb980'};
@@ -142,8 +154,8 @@ export function rogueBegin(){
 export function rogueEnemy(z: Zombie){
  const q=G.runR,r=R();
  if(z.sapper){z.hp=(80+(z.push||0)*18)*diffF();z.sp=82+(z.push||0)*7;z.max=z.hp;return}
- z.hp=(23+G.wave*4.1)*(q.active==='swarm'?.73:1)*diffF();
- z.sp=(54+Math.min(56,G.wave*4.6)+r*14)*(q.diff==='pesadilla'?1.08:1);
+ z.hp=(26+G.wave*4.6)*(q.active==='swarm'?.73:1)*diffF();
+ z.sp=(56+Math.min(60,G.wave*5)+r*14)*(q.diff==='pesadilla'?1.08:1);
  if(q.active==='quick'&&!(G.wave>=6&&r>=.72&&r<.82)){z.r=11;z.hp*=.72;z.sp*=1.38;z.kind='fast';z.shirt='#96814a'}
  else if(G.wave>=6&&q.active!=='siege'&&r>=.72&&r<.82){z.r=15;z.hp*=1.25;z.sp*=.82;z.kind='dimmer';z.col='#5f6fb8';z.shirt='#232946'}
  else if(G.wave>=3&&r<.28){z.r=11;z.hp*=.72;z.sp*=1.38;z.kind='fast';z.shirt='#96814a'}
@@ -173,9 +185,9 @@ export function rogueClear(){
  if(G.wave===13){roguePayout(true);return}
  q.earned+=G.wave%3===0?2:1;
  if(G.wave===12)q.earned+=4;
- G.p.hp=Math.min(G.p.max,G.p.hp+7);
+ G.p.hp=Math.min(G.p.max,G.p.hp+10);
  if(active==='blackout'||active==='siege'||active==='acid'){evolutionShop(true);return}
- if(active==='swarm'||active==='quick')q.scrap+=G.wave===3?9:G.wave===6?12:15;
+ if(active==='swarm'||active==='quick')q.scrap+=G.wave===3?14:G.wave===6?18:22;
  workbench();
 }
 export function bonusMenu(){
@@ -244,7 +256,7 @@ export function discharge(){
 }
 export function rogueKill(z: Zombie){
  const q=G.runR;
- if(++q.serial%3===0||z.boss||z.sapper||z.kind==='dimmer'){
+ if(++q.serial%4===0||z.boss||z.sapper||z.kind==='dimmer'){
   q.drops.push({x:Math.max(12,Math.min(G.W-12,z.x)),y:Math.max(13,Math.min(G.H-13,z.y)),val:z.boss?12:z.sapper||z.kind==='dimmer'?3:2,t0:G.now});
  }
  if(q.kit==='coil'){q.meter=Math.min(99,q.meter+3);return}
@@ -273,7 +285,7 @@ export function droneShot(o: Vec,amount: number){
 }
 export function takeScrap(d: ScrapDrop){
  const q=G.runR;
- q.scrap+=d.val;G.lamp.energy=Math.min(100,G.lamp.energy+5);blood(d.x,d.y,'#ffde8d',6);beep(840+R()*240,.07,'triangle',.03);
+ q.scrap+=d.val;G.lamp.energy=Math.min(100,G.lamp.energy+scrapLightGain(d.val));blood(d.x,d.y,'#ffde8d',6);beep(840+R()*240,.07,'triangle',.03);
  if(q.motes.length<25)q.motes.push({x:d.x,y:d.y-7,t:.53,label:'+'+d.val+' ⛭',scrap:true});
  if(q.kit==='drone'){
   q.meter+=d.val;
@@ -298,12 +310,19 @@ export function acidRain(dt: number){
  });
 }
 export const DIMMER_RANGE=230;
+/* La luz como recurso: drena ~1,7 %/s en oleada 1 y ~3,2 %/s en la
+   12 si te alejas; junto a la farola drena menos de la mitad. Cada
+   chatarra recogida devuelve 8-10 %, que se nota en el círculo. */
+export function lampDrain(wave: number,diff: string,nearLamp: boolean){
+ return (1.55+wave*.14)*(diff==='pesadilla'?1.35:1)*(nearLamp?.45:1);
+}
+export function scrapLightGain(val: number){return Math.min(18,4+val*2)}
 export function dimmerDrain(channeling: number){return Math.min(10,channeling*5)}
 export function tickRogue(dt: number){
  const q=G.runR,isDrone=q.kit==='drone';q.chainTime-=dt;q.over-=dt;
  if(!blackout()&&!siege()){
   const l=loc(),nearLamp=Math.hypot(l.x-G.p.x,l.y-G.p.y)<58;
-  G.lamp.energy=Math.max(30,G.lamp.energy-(0.9+G.wave*.11)*(q.diff==='pesadilla'?1.3:1)*(nearLamp?.35:1)*dt);
+  G.lamp.energy=Math.max(16,G.lamp.energy-lampDrain(G.wave,q.diff,nearLamp)*dt);
   if(G.lamp.energy<=34)hint('lampdim','La luz se estrecha','La farola se está apagando y tu círculo seguro encoge. Recoge chatarra para alimentarla.');
   const l2=loc(),channeling=G.Z.filter(z=>z.kind==='dimmer'&&z.hp>0&&Math.hypot(z.x-l2.x,z.y-l2.y)<=DIMMER_RANGE).length;
   if(channeling>0){
