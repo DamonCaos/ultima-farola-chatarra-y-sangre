@@ -4,6 +4,8 @@
 // de canvas 2D (suelo y luz). La lógica sigue en los módulos de
 // siempre, sobre el estado compartido G; la escena llama a tick().
 import Phaser from 'phaser';
+import { onFx } from './fxbus';
+import { Effects } from './phaserfx';
 import { keyDown, keyUp, pointerDown, pointerMove, pointerUp, releaseAll } from './input';
 import { tick } from './render';
 import { groundRes, size, texKey } from './sprites';
@@ -69,6 +71,7 @@ export function bootPhaser(): boolean {
     private underView!: Phaser.GameObjects.Image;
     private pool: Slot[] = [];
     private ground!: Phaser.GameObjects.Image;
+    private effects!: Effects;
     private groundKey = '';
     private groundV = -1;
 
@@ -91,6 +94,9 @@ export function bootPhaser(): boolean {
       // Origen de la cámara en la esquina: scroll = esquina superior
       // izquierda de la vista en px CSS del mundo, también con zoom.
       this.cameras.main.setOrigin(0, 0);
+      // Efectos (partículas, restos, tweens) que escuchan a la lógica.
+      this.effects = new Effects(this);
+      onFx((e) => this.effects.handle(e));
 
       const kb = this.input.keyboard!;
       kb.on('keydown', (e: KeyboardEvent) => keyDown(e));
@@ -119,6 +125,10 @@ export function bootPhaser(): boolean {
     }
     update(_time: number, delta: number) {
       tick(delta / 1000);
+      // En pausa, aviso abierto o parón de impacto los efectos se
+      // congelan con el juego.
+      const running = !!G.p && G.state === 'play' && !G.modal && !(G.fx && G.fx.stop > 0);
+      this.effects.update(Math.min(0.1, delta / 1000), running);
       this.syncGround();
       this.syncActors(G.p && G.state !== 'menu' ? G.actors : []);
       // Misma posición con la que se ha dibujado la capa de efectos,
