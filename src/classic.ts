@@ -68,7 +68,16 @@ export function pool() {
 export function th() {
   return (((G.wave - 1) / 10) | 0) % 3;
 }
+/* Obstáculos en caché: se llamaba a obs() por cada bala y cada zombi
+   en cada fotograma y creaba arrays nuevos cada vez. Solo cambian con
+   el tamaño de pantalla, el modo (con o sin farola) y el tema. */
+let obsCache: { key: string; list: { x: number; y: number; r: number }[] } | null = null;
 export function obs() {
+  const key = G.W + 'x' + G.H + (G.lamp ? 'L' : 'C') + th();
+  if (!obsCache || obsCache.key !== key) obsCache = { key, list: computeObs() };
+  return obsCache.list;
+}
+function computeObs() {
   if (G.lamp)
     return [
       [0.2, 0.32],
