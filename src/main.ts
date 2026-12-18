@@ -3,16 +3,24 @@
 // sprites, classic, loop, render) sobre el estado compartido de state.ts.
 import './style.css';
 import { G, c, loadSave, storeSave } from './state';
+import { confirmHint, hint } from './core';
 import { KITS, caravanReward, dimmerDrain, home, keeperBurnDps } from './expedition';
+import { teachWave } from './render';
 import { dash, pause, play, size } from './sprites';
 import { loop } from './render';
 
 // Guardado versionado expuesto en window.Farola para los tests de
 // humo, que verifican el build real.
-(window as unknown as { Farola: object }).Farola = { loadSave, storeSave, KITS, keeperBurnDps, dimmerDrain, caravanReward };
+(window as unknown as { Farola: object }).Farola = { loadSave, storeSave, KITS, keeperBurnDps, dimmerDrain, caravanReward, G, hint, confirmHint, teachWave };
 
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
+  // Con un aviso emergente abierto, Enter/Espacio confirman el OK y
+  // nada más: el Espacio que confirma no debe disparar la esquiva.
+  if (G.modal) {
+    if (k == 'enter' || k == ' ') { e.preventDefault(); if (!e.repeat) confirmHint(); }
+    return;
+  }
   if (k == 'p' || k == 'escape') { if (G.state == 'pause') play(); else pause(); }
   else if (k == ' ') { e.preventDefault(); dash(); }
   else G.keys[k] = 1;
