@@ -39,7 +39,15 @@ import {
 import { BOSS_FURY, bossChargeDamage, bossMiniHordeSize, tickBoss } from './boss';
 import { frameSteps, loop } from './render';
 import { OPTS, readOpts, saveOpts } from './settings';
-import { confirmLeave, formatTime, runSummary, settingsScreen, statsLine, volumeLabel } from './menus';
+import {
+  confirmLeave,
+  formatTime,
+  moveMenuFocus,
+  runSummary,
+  settingsScreen,
+  statsLine,
+  volumeLabel,
+} from './menus';
 import { pips } from './expedition';
 
 // Guardado versionado expuesto en window.Farola para los tests de
@@ -118,10 +126,17 @@ addEventListener('keydown', (e) => {
     }
     return;
   }
+  // Menús: flechas arriba/abajo recorren los botones; Enter o Espacio
+  // pulsan el que tiene el foco (comportamiento nativo del botón).
+  if (G.state != 'play' && (k == 'arrowdown' || k == 'arrowup')) {
+    e.preventDefault();
+    moveMenuFocus(k == 'arrowdown' ? 1 : -1);
+    return;
+  }
   if (k == 'p' || k == 'escape') {
     if (G.state == 'pause') play();
     else pause();
-  } else if (k == ' ') {
+  } else if (k == ' ' && G.state == 'play') {
     e.preventDefault();
     dash();
   } else G.keys[k] = 1;

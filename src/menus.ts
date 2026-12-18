@@ -2,7 +2,7 @@
 import { OPTS, saveOpts } from './settings';
 import { beep, screen } from './sprites';
 import { COMMON, KITS, SPECIAL, evolutionList, fichaMult, pips, rank } from './expedition';
-import { G } from './state';
+import { G, menu } from './state';
 
 const VOL_STEPS = [0, 0.25, 0.5, 0.75, 1];
 const SHAKE_STEPS: [number, string][] = [
@@ -105,4 +105,15 @@ export function confirmLeave(action: () => void, back: () => void) {
       ['Abandonar', action, 'aux'],
     ],
   );
+}
+
+/* Navegación con teclado: mueve el foco al botón activo siguiente o
+   anterior del menú (dando la vuelta); sin foco, empieza por el
+   primero o el último. */
+export function moveMenuFocus(dir: 1 | -1) {
+  const buttons = Array.from(menu.querySelectorAll<HTMLButtonElement>('button')).filter((b) => !b.disabled);
+  if (!buttons.length) return;
+  const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
+  const next = i < 0 ? (dir > 0 ? 0 : buttons.length - 1) : (i + dir + buttons.length) % buttons.length;
+  buttons[next].focus();
 }
