@@ -1,12 +1,18 @@
-// Tests de humo: cargan los seis módulos en orden, como hace index.html,
-// con un DOM mínimo simulado, y comprueban que el juego arranca y que
-// el guardado versionado se comporta. Sin dependencias: node --test.
+// Tests de humo contra el build real de Vite: cargan el bundle de
+// dist/ con un DOM mínimo simulado y comprueban que el juego arranca
+// y que el guardado versionado se comporta. Sin dependencias extra:
+// node --test (npm test compila antes con vite build).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import vm from 'node:vm';
 
-const MODULES = ['core', 'expedition', 'sprites', 'classic', 'loop', 'render'];
+function bundleCode() {
+  const assets = new URL('../dist/assets/', import.meta.url);
+  const file = readdirSync(assets).find((f) => f.endsWith('.js'));
+  assert.ok(file, 'dist/assets debe contener el bundle JS; ejecuta npm run build');
+  return readFileSync(new URL(file, assets), 'utf8');
+}
 
 function loadGame(storage = {}) {
   const elements = {};
@@ -57,6 +63,7 @@ function loadGame(storage = {}) {
     document: {
       hidden: false,
       body: makeElement(),
+      head: makeElement(),
       getElementById: (id) => (elements[id] ??= makeElement()),
       createElement: () => makeElement(),
       createTextNode: (text) => ({ textContent: text }),
@@ -64,15 +71,13 @@ function loadGame(storage = {}) {
     },
   };
   sandbox.window = sandbox;
+  sandbox.self = sandbox;
   vm.createContext(sandbox);
-  for (const name of MODULES) {
-    const code = readFileSync(new URL(`../js/${name}.js`, import.meta.url), 'utf8');
-    vm.runInContext(code, sandbox, { filename: `js/${name}.js` });
-  }
+  vm.runInContext(bundleCode(), sandbox, { filename: 'dist bundle' });
   return { sandbox, elements, storage };
 }
 
-test('los seis módulos cargan en orden y el menú se construye', () => {
+test('el bundle arranca y el menú se construye', () => {
   const { elements } = loadGame();
   assert.ok(elements.menu.innerHTML.length > 0, 'el menú no debería estar vacío');
   assert.match(elements.menu.innerHTML, /farola/i);
@@ -80,12 +85,9 @@ test('los seis módulos cargan en orden y el menú se construye', () => {
 
 test('el guardado versionado escribe v1 y lo relee', () => {
   const { sandbox, storage } = loadGame();
-  vm.runInContext("storeSave('farolaTest', { pts: 42 })", sandbox);
+  sandbox.Farola.storeSave('farolaTest', { pts: 42 });
   assert.equal(JSON.parse(storage.farolaTest).v, 1);
-  const read = vm.runInContext(
-    "loadSave('farolaTest', { pts: 0 }, (d) => typeof d.pts === 'number')",
-    sandbox,
-  );
+  const read = sandbox.Farola.loadSave('farolaTest', { pts: 0 }, (d) => typeof d.pts === 'number');
   assert.equal(read.pts, 42);
 });
 
@@ -94,16 +96,13 @@ test('datos corruptos o de otra versión caen al valor por defecto', () => {
     corrupto: '{esto no es json',
     futura: JSON.stringify({ v: 99, pts: 7 }),
   });
-  const check = "(d) => typeof d.pts === 'number'";
-  assert.equal(vm.runInContext(`loadSave('corrupto', { pts: 0 }, ${check})`, sandbox).pts, 0);
-  assert.equal(vm.runInContext(`loadSave('futura', { pts: 0 }, ${check})`, sandbox).pts, 0);
+  const check = (d) => typeof d.pts === 'number';
+  assert.equal(sandbox.Farola.loadSave('corrupto', { pts: 0 }, check).pts, 0);
+  assert.equal(sandbox.Farola.loadSave('futura', { pts: 0 }, check).pts, 0);
 });
 
 test('el formato original sin envolver sigue cargando (migración)', () => {
   const { sandbox } = loadGame({ viejo: JSON.stringify({ pts: 13 }) });
-  const read = vm.runInContext(
-    "loadSave('viejo', { pts: 0 }, (d) => typeof d.pts === 'number')",
-    sandbox,
-  );
+  const read = sandbox.Farola.loadSave('viejo', { pts: 0 }, (d) => typeof d.pts === 'number');
   assert.equal(read.pts, 13);
 });
