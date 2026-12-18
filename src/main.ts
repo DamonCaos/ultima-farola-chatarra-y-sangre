@@ -4,8 +4,10 @@
 import './style.css';
 import { G, c, loadSave, storeSave } from './state';
 import { confirmHint, hint } from './core';
-import { KITS, caravanReward, dimmerDrain, home, keeperBurnDps, lampDrain, scrapLightGain, spawnInterval, waveSizeFor, zombieHpFor } from './expedition';
-import { teachWave } from './render';
+import { clearLog, installErrorCapture, logEvent, logText, readLog } from './diag';
+import { KITS, caravanReward, dimmerChanneling, dimmerDrain, dimmerRange, home, keeperBurnDps, lampDrain, scrapLightGain, spawnInterval, waveSizeFor, zombieHpFor } from './expedition';
+import { tickRescue } from './loop';
+import { spitMarkerRadius, teachWave } from './render';
 import { classicZombieHpFor, expectedOrbsFor, orbNeedFor } from './classic';
 import { dash, pause, play, size } from './sprites';
 import { GAIT, advanceGait, depthScale, frameIndex, lungePose, turnToward } from './anim';
@@ -14,7 +16,7 @@ import { loop } from './render';
 
 // Guardado versionado expuesto en window.Farola para los tests de
 // humo, que verifican el build real.
-(window as unknown as { Farola: object }).Farola = { loadSave, storeSave, KITS, keeperBurnDps, dimmerDrain, caravanReward, waveSizeFor, spawnInterval, lampDrain, scrapLightGain, zombieHpFor, classicZombieHpFor, orbNeedFor, expectedOrbsFor, G, hint, confirmHint, teachWave, GAIT, advanceGait, depthScale, frameIndex, lungePose, turnToward, BOSS_FURY, bossChargeDamage, bossMiniHordeSize, tickBoss };
+(window as unknown as { Farola: object }).Farola = { loadSave, storeSave, KITS, keeperBurnDps, dimmerDrain, dimmerRange, dimmerChanneling, caravanReward, waveSizeFor, spawnInterval, lampDrain, scrapLightGain, zombieHpFor, classicZombieHpFor, orbNeedFor, expectedOrbsFor, G, hint, confirmHint, teachWave, GAIT, advanceGait, depthScale, frameIndex, lungePose, turnToward, BOSS_FURY, bossChargeDamage, bossMiniHordeSize, tickBoss, tickRescue, spitMarkerRadius, logEvent, readLog, clearLog, logText };
 
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
@@ -43,6 +45,7 @@ c.onpointermove = (e) => {
 };
 c.onpointerup = c.onpointercancel = () => { G.joy = null; };
 
+installErrorCapture();
 size();
 home();
 requestAnimationFrame(loop);
