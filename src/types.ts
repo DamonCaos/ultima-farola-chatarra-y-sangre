@@ -14,7 +14,26 @@ export type GameState =
   | 'menu' | 'brief' | 'play' | 'pause' | 'over' | 'win' | 'up'
   | 'evoMenu' | 'work' | 'contract' | 'bank' | 'royal';
 
-export interface Player extends Vec {
+/* Estado de animación procedural (ver anim.ts): ángulo visual con
+   inercia, fase y amplitud del ciclo de paso, posición anterior
+   para medir el desplazamiento real y velocidad suavizada. */
+export interface AnimState {
+  va?: number;
+  gait?: number;
+  gaitAmt?: number;
+  px?: number;
+  py?: number;
+  spd?: number;
+  mvx?: number;
+  mvy?: number;
+  face?: number;
+  atk?: boolean;
+  atkT?: number;
+  atkAmt?: number;
+  hitA?: number;
+}
+
+export interface Player extends Vec, AnimState {
   hp: number;
   max: number;
   sp: number;
@@ -45,7 +64,7 @@ export interface Player extends Vec {
 
 export type ZombieKind = 'normal' | 'fast' | 'brute' | 'spit' | 'sapper' | 'boss' | 'dimmer';
 
-export interface Zombie extends Vec {
+export interface Zombie extends Vec, AnimState {
   r: number;
   kind: ZombieKind;
   hp: number;
