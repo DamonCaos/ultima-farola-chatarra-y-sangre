@@ -106,3 +106,26 @@ test('el formato original sin envolver sigue cargando (migración)', () => {
   const read = sandbox.Farola.loadSave('viejo', { pts: 0 }, (d) => typeof d.pts === 'number');
   assert.equal(read.pts, 13);
 });
+
+test('el Farolero existe como cuarto kit desbloqueable', () => {
+  const { sandbox } = loadGame();
+  const kits = sandbox.window.Farola.KITS;
+  assert.deepEqual(Object.keys(kits), ['marks', 'coil', 'drone', 'keeper']);
+  assert.equal(kits.keeper.name, 'Farolero');
+  assert.equal(kits.keeper.fee, 10);
+});
+
+test('el Apagador drena luz con tope', () => {
+  const { sandbox } = loadGame();
+  const drain = sandbox.window.Farola.dimmerDrain;
+  assert.equal(drain(0), 0);
+  assert.equal(drain(1), 5);
+  assert.equal(drain(5), 10);
+});
+
+test('la caravana paga premio si cruza o sobrevive', () => {
+  const { sandbox } = loadGame();
+  const reward = sandbox.window.Farola.caravanReward;
+  assert.deepEqual({ ...reward(true) }, { scrap: 12, fichas: 1 });
+  assert.deepEqual({ ...reward(false) }, { scrap: 8, fichas: 1 });
+});
