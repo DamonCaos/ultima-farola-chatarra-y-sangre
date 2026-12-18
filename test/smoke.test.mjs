@@ -661,3 +661,24 @@ test('cámara: mundo mayor que la pantalla, sigue al jugador sin salirse', () =>
   assert.ok(F.inView(F.G.p.x, F.G.p.y), 'el jugador se ve');
   assert.ok(!F.inView(0, 0), 'la esquina opuesta queda fuera');
 });
+
+test('animaciones Phaser: solo frames existentes y estado según movimiento', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  const sprites = new Set(readdirSync(new URL('../public/assets/sprites/', import.meta.url)));
+  for (const [key, a] of Object.entries(F.ANIMS)) {
+    assert.ok(a.frames.length > 0 && a.frameRate > 0, key);
+    for (const f of a.frames) assert.ok(sprites.has(f + '.png'), `${key}: falta ${f}.png`);
+  }
+  // Quieto: guardia de tiro / zombi en reposo; andando: ciclo de paso.
+  assert.equal(F.animFor('player', { gaitAmt: 0, spd: 0 }).key, 'player-guard');
+  assert.equal(F.animFor('player', { gaitAmt: 0.8, spd: 150 }).key, 'player-walk');
+  assert.equal(F.animFor('normal', { gaitAmt: 0, spd: 0 }).key, 'zom-idle');
+  const walk = F.animFor('normal', { gaitAmt: 1, spd: 70, gait: Math.PI });
+  assert.equal(walk.key, 'zom-walk');
+  assert.ok(Math.abs(walk.speed - 1) < 1e-9, 'a velocidad de referencia, ritmo 1');
+  assert.equal(walk.start, 2, 'arranca en el frame de su fase');
+  // Ritmo acotado: ni congelado andando ni desbocado tras una esquiva.
+  assert.equal(F.animFor('player', { gaitAmt: 1, spd: 10 }).speed, 0.25);
+  assert.equal(F.animFor('player', { gaitAmt: 1, spd: 9999 }).speed, 2);
+});
