@@ -127,9 +127,8 @@ export interface AcidDrop extends Vec {
 }
 
 export interface Hint {
+  title: string;
   text: string;
-  t: number;
-  dur: number;
 }
 
 export interface TrailPoint extends Vec {
@@ -150,7 +149,6 @@ export interface Fx {
   dmax: number;
   inv: number;
   stop: number;
-  hintQ: Hint[];
   trail: TrailPoint[];
   flank: { t: number; n: number } | null;
   msg?: FxMessage;
