@@ -13,14 +13,16 @@ export function kindMarker(z: Zombie){
  const k=KIND[z.kind];if(!k&&!z.spit)return;
  x.save();
  if(k){
-  const rr=z.r+4+(z.kind==='sapper'?Math.sin(G.now*9)*1.5:0);
-  x.strokeStyle='rgba(2,5,12,.72)';x.lineWidth=k.w+3;x.beginPath();x.arc(z.x,z.y,rr,0,TAU);x.stroke();
+  // Anillo a los pies: los sprites pixel van de pie, el círculo
+  // marca dónde pisa cada amenaza sin cruzarle el cuerpo.
+  const rr=z.r+4+(z.kind==='sapper'?Math.sin(G.now*9)*1.5:0),fy=z.y+z.r*.95;
+  x.strokeStyle='rgba(2,5,12,.72)';x.lineWidth=k.w+3;x.beginPath();x.ellipse(z.x,fy,rr,rr*.42,0,0,TAU);x.stroke();
   x.globalAlpha=z.kind==='sapper'?.65+.35*Math.sin(G.now*9):.95;
   x.strokeStyle=k.c;x.lineWidth=k.w;x.shadowColor=k.c;x.shadowBlur=z.kind==='boss'||z.kind==='dimmer'?10:5;x.beginPath();
-  x.arc(z.x,z.y,rr,0,TAU);x.stroke();x.shadowBlur=0;
+  x.ellipse(z.x,fy,rr,rr*.42,0,0,TAU);x.stroke();x.shadowBlur=0;
   x.globalAlpha=1;
  }
- const iy=z.y-z.r-15;
+ const iy=z.y-z.r*3.55-12; // sobre la cabeza del sprite de pie
  if(z.kind==='fast'){ // galones hacia ti: viene rápido
   const a=Math.atan2(G.p.y-z.y,G.p.x-z.x);
   x.translate(z.x,iy);x.rotate(a);x.strokeStyle='#ffd23b';x.lineWidth=2.5;x.lineCap='round';
@@ -41,7 +43,7 @@ export function kindMarker(z: Zombie){
   x.fillStyle='#aebaff';x.beginPath();x.arc(z.x,iy+1,7,0,TAU);x.fill();
   x.fillStyle='#141a2e';x.beginPath();x.arc(z.x+3.5,iy-1,6,0,TAU);x.fill();
  }else if(z.kind==='boss'){ // corona de púas girando
-  x.translate(z.x,z.y);x.rotate(G.now*1.2);x.fillStyle='#ff3b30';x.globalAlpha=.85;
+  x.translate(z.x,z.y+z.r*.95);x.scale(1,.42);x.rotate(G.now*1.2);x.fillStyle='#ff3b30';x.globalAlpha=.85;
   for(let i=0;i<8;i++){x.rotate(TAU/8);x.beginPath();x.moveTo(z.r+7,-5);x.lineTo(z.r+16,0);x.lineTo(z.r+7,5);x.closePath();x.fill()}
   x.globalAlpha=1;
  }
