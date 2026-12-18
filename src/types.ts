@@ -1,0 +1,281 @@
+// Tipos de las entidades y del estado del juego.
+// El código heredado era JavaScript con globales; aquí cada entidad
+// tiene su forma explícita para que TypeScript cace errores al escribir.
+
+export interface Vec {
+  x: number;
+  y: number;
+}
+
+export type KitId = 'marks' | 'coil' | 'drone';
+export type Difficulty = 'normal' | 'pesadilla';
+export type GameMode = 'mission' | 'rogue' | 'endless';
+export type GameState =
+  | 'menu' | 'brief' | 'play' | 'pause' | 'over' | 'win' | 'up'
+  | 'evoMenu' | 'work' | 'contract' | 'bank' | 'royal';
+
+export interface Player extends Vec {
+  hp: number;
+  max: number;
+  sp: number;
+  rate: number;
+  dmg: number;
+  shots: number;
+  pierce: number;
+  cd: number;
+  a: number;
+  vamp: number;
+  arm: number;
+  regen: number;
+  crit: number;
+  luck: number;
+  dur: number;
+  gren: number;
+  kb: number;
+  n: number;
+  boom: number;
+  twin: number;
+  saw: number;
+  storm: number;
+  kc: number;
+  need: number;
+  mx: number;
+  my: number;
+}
+
+export type ZombieKind = 'normal' | 'fast' | 'brute' | 'spit' | 'sapper' | 'boss';
+
+export interface Zombie extends Vec {
+  r: number;
+  kind: ZombieKind;
+  hp: number;
+  max: number;
+  sp: number;
+  col: string;
+  shirt?: string;
+  hit: number;
+  ph: number;
+  boss?: number;
+  sapper?: boolean;
+  spit?: number;
+  mark?: boolean;
+  push?: number;
+  base?: number;
+  sc?: number;
+  at?: number;
+  n?: number;
+  rush?: number;
+}
+
+export interface Bullet extends Vec {
+  vx: number;
+  vy: number;
+  n: number;
+  seen: Set<Zombie>;
+  boom?: boolean;
+  dead?: number;
+}
+
+export interface Particle extends Vec {
+  vx: number;
+  vy: number;
+  t: number;
+  col: string;
+}
+
+export interface PowerupDrop extends Vec {
+  k: string;
+}
+
+export interface ScrapDrop extends Vec {
+  val: number;
+  t0: number;
+}
+
+export interface Arc {
+  a: Vec;
+  b: Vec;
+  t: number;
+  violet?: number;
+}
+
+export interface Ring extends Vec {
+  r: number;
+  col: string;
+  t: number;
+  max: number;
+}
+
+export interface Mote extends Vec {
+  t: number;
+  label: string | number;
+  scrap?: boolean;
+}
+
+export interface AcidZone extends Vec {
+  r: number;
+  t: number;
+  max: number;
+  hit: boolean;
+}
+
+export interface AcidDrop extends Vec {
+  vx: number;
+  vy: number;
+  t: number;
+}
+
+export interface Hint {
+  text: string;
+  t: number;
+  dur: number;
+}
+
+export interface TrailPoint extends Vec {
+  t: number;
+}
+
+export interface FxMessage {
+  t: number;
+  n: string;
+  col: string;
+}
+
+// Temporizadores de powerups y efectos. Los ids de powerup (PW en
+// classic.ts) comparten nombre con estos campos numéricos; el acceso
+// dinámico por id se hace con un cast localizado en classic/loop.
+export interface Fx {
+  dcd: number;
+  dmax: number;
+  inv: number;
+  stop: number;
+  hintQ: Hint[];
+  trail: TrailPoint[];
+  flank: { t: number; n: number } | null;
+  msg?: FxMessage;
+  acid?: AcidDrop[];
+  arc?: Vec[];
+  al?: number;
+  pos?: Vec;
+  hole?: Vec;
+  // Temporizadores de powerup (segundos restantes).
+  mini?: number;
+  fuego?: number;
+  sierra?: number;
+  hielo?: number;
+  nova?: number;
+  escudo?: number;
+  rayo?: number;
+  furia?: number;
+  turbo?: number;
+  torreta?: number;
+  iman?: number;
+  agujero?: number;
+  meteoro?: number;
+  dios?: number;
+  laser?: number;
+  gigante?: number;
+  clon?: number;
+  // Contadores internos de cadencia de cada efecto.
+  tw?: number;
+  st?: number;
+  nt?: number;
+  rt?: number;
+  tt?: number;
+  mt?: number;
+  dt?: number;
+  ct?: number;
+}
+
+export interface Relay {
+  done: number;
+  progress: number;
+  clock: number;
+  points: number[][];
+}
+
+export interface Guard {
+  hp: number;
+  spare: number;
+  repair: number;
+  hit: number;
+}
+
+export interface Lamp {
+  energy: number;
+  installed: number;
+  carry: boolean;
+  fuse: number[] | null;
+  serial: number;
+  out: boolean;
+  relay?: Relay | null;
+  guard?: Guard | null;
+}
+
+export interface Run {
+  kit: KitId;
+  practice: boolean;
+  diff: Difficulty;
+  bursts: number[];
+  bossDone: boolean;
+  scrap: number;
+  earned: number;
+  cleared: number;
+  paid: boolean;
+  active: string | null;
+  waveSize: number;
+  lvl: Record<string, number>;
+  ev: Record<string, boolean>;
+  drops: ScrapDrop[];
+  arcs: Arc[];
+  rings: Ring[];
+  debt: AcidZone[];
+  motes: Mote[];
+  meter: number;
+  bonus: boolean;
+  cool: number;
+  acid: number;
+  over: number;
+  drone: Vec | null;
+  serial: number;
+  invest: number;
+  chain: number;
+  chainTime: number;
+  peak: number;
+  contracts: number;
+}
+
+export interface Meta {
+  bank: number;
+  best: number;
+  wins: number;
+  opened: Record<KitId, boolean>;
+}
+
+export interface ClassicSave {
+  pts: number;
+  n: number;
+  lv: Record<string, number>;
+}
+
+export interface Joy {
+  id: number;
+  ox: number;
+  oy: number;
+  x: number;
+  y: number;
+}
+
+export interface Kit {
+  name: string;
+  line: string;
+  color: string;
+  fee: number;
+}
+
+// [id, nombre, detalle, coste base, rango máximo, aplicar]
+export type Upgrade = [string, string, string, number, number, () => void];
+// [id, etiqueta, coste base, rango máximo, aplicar]
+export type ShopItem = [string, string, number, number, () => void];
+// [etiqueta, acción, clase?]
+export type MenuOption = [string, () => void, string?];
