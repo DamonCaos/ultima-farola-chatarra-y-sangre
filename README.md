@@ -8,6 +8,21 @@
 
 Juego de supervivencia contra zombis visto desde arriba, en TypeScript con Vite y canvas 2D, sin dependencias en runtime. Defiendes la última farola de la calle: te mueves, disparas automáticamente, recoges chatarra y eliges mejoras entre oleadas.
 
+## Kits
+
+- **Piromante** — los críticos marcan; los marcados explotan al morir.
+- **Bobina** — esquivar carga la farola y descarga rayos.
+- **Chatarrero** — un dron recoge chatarra y entra en sobrecarga.
+- **Farolero** (10 fichas) — su luz llega un 25 % más lejos y las esquivas perfectas alimentan la farola; una de sus evoluciones hace que la luz queme a los zombis dentro del círculo.
+
+## Enemigos con nombre propio
+
+Desde la oleada 6 aparece el **Apagador** (anillo índigo y luna): se planta a distancia de la farola y canaliza un pulso que estrecha la luz mientras vive. No es el más duro, pero si lo ignoras juegas casi a oscuras: hay que priorizarlo.
+
+## Evento: caravana de chatarra
+
+En la oleada 8 una caravana cruza la arena soltando chatarra. Los zombis cercanos la atacan: si llega al otro lado ganas 12 de chatarra y 1 ficha; si sobrevive hasta limpiar la oleada, 8 de chatarra y 1 ficha. Si cae, no hay premio.
+
 ## Cómo se juega
 
 - **Móvil:** joystick táctil para moverte y botón ⚡ para esquivar.
