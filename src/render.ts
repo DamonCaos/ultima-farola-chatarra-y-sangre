@@ -1,14 +1,22 @@
 import { depthScale } from './anim';
 import { PW, obs, th } from './classic';
 import { circle, drawEncounter, drawWeather, hint } from './core';
-import { drawLampFloor, drawLampGlow, drawLampSigns, loc, paintRogue, renderHUD } from './expedition';
+import { logEvent } from './diag';
+import { drawLampFloor, drawLampGlow, drawLampSigns, home, loc, logScreen, paintRogue, renderHUD } from './expedition';
 import { update } from './loop';
-import { IMG, body, playerMuzzle, zombie } from './sprites';
+import { IMG, body, play, playerMuzzle, screen, zombie } from './sprites';
 import { G, R, REDUCED, S, TAU, db, x } from './state';
 import type { Zombie } from './types';
 
 /* ===== Legibilidad: qué es cada zombi, qué amenaza y qué toca aprender ===== */
 export const KIND: Record<string, { c: string; w: number }> = {fast:{c:'#ffd23b',w:2.5},brute:{c:'#b388ff',w:4},spit:{c:'#69f06e',w:2.5},sapper:{c:'#ff5a3c',w:3},boss:{c:'#ff3b30',w:5},dimmer:{c:'#7f8fff',w:3}};
+/* Radio de la gota del escupidor: 4 en reposo, 8 justo antes de
+   escupir. Con tope duro: si sc llegara negativo (el bug de la
+   mancha verde creciente), el radio no pasa de 8. */
+export function spitMarkerRadius(sc: number | undefined){
+ const s=sc??1;
+ return 4+Math.min(4,Math.max(0,(.45-s)*9));
+}
 export function kindMarker(z: Zombie){
  const k=KIND[z.kind];if(!k&&!z.spit)return;
  x.save();
@@ -49,8 +57,8 @@ export function kindMarker(z: Zombie){
   for(let i=0;i<8;i++){x.rotate(TAU/8);x.beginPath();x.moveTo(z.r+7,-5);x.lineTo(z.r+16,0);x.lineTo(z.r+7,5);x.closePath();x.fill()}
   x.globalAlpha=1;
  }
- if(z.spit){ // gota verde; crece justo antes de escupir
-  const sc=z.sc??1,r=4+(sc<.45?(.45-sc)*9:0),dx=z.kind==='spit'?0:13;
+ if(z.spit){ // gota verde; crece justo antes de escupir, con tope
+  const r=spitMarkerRadius(z.sc),dx=z.kind==='spit'?0:13;
   x.fillStyle='#69f06e';x.beginPath();x.arc(z.x+dx,iy+2,r,0,TAU);x.fill();
   x.beginPath();x.moveTo(z.x+dx-r*.7,iy+1);x.lineTo(z.x+dx,iy-r-4);x.lineTo(z.x+dx+r*.7,iy+1);x.closePath();x.fill();
  }
@@ -129,7 +137,7 @@ for(const z of G.Z)if(z.boss&&z.bossState==='windup'){
  x.fillStyle='#ff6a4d';x.beginPath();x.moveTo(len+16,0);x.lineTo(len-8,-13);x.lineTo(len-8,13);x.closePath();x.fill();
  x.restore();
 }else if(z.boss&&z.bossState==='roar'){
- const k=1-Math.max(0,(z.bossT||0)/.95);
+ const k=Math.min(1,Math.max(0,1-Math.max(0,(z.bossT||0)/.95)));
  x.save();x.globalAlpha=.75*(1-k)+.2;x.strokeStyle='#ff8a5c';x.lineWidth=4;
  x.beginPath();x.ellipse(z.x,z.y+z.r*.6,40+k*190,(40+k*190)*.45,0,0,TAU);x.stroke();x.restore();
 }
@@ -168,4 +176,35 @@ if(G.flash>0){x.fillStyle=`rgba(255,250,210,${G.flash})`;x.fillRect(0,0,G.W,G.H)
 if(G.fx.msg&&G.fx.msg.t>0){G.fx.msg.t-=dt;let fs=30;x.font='800 '+fs+'px system-ui';while(x.measureText(G.fx.msg.n).width>G.W-24&&fs>15){fs-=2;x.font='800 '+fs+'px system-ui'}x.textAlign='center';x.lineWidth=5;x.strokeStyle='#000a';x.strokeText(G.fx.msg.n,G.W/2,G.H*.25);x.fillStyle=G.fx.msg.col;x.fillText(G.fx.msg.n,G.W/2,G.H*.25)}
 if(G.joy){circle(x,G.joy.ox,G.joy.oy,40,'#ffffff22');circle(x,G.joy.x,G.joy.y,18,'#ffffff55')}
 drawOverlays();renderHUD()}
-export function loop(t: number){const dt=Math.min(.033,(t-G.last)/1000||0);G.last=t;let frozen=false;if(G.state=='play'&&!G.modal){if(G.fx&&G.fx.stop>0){G.fx.stop-=dt;frozen=true}else{G.now+=dt;update(dt)}}if(G.p)draw(G.state=='pause'||G.modal||frozen?0:dt);requestAnimationFrame(loop)}
+/* Bucle a prueba de un frame malo: el siguiente frame se pide
+   SIEMPRE primero y update/draw van en try/catch. Antes, si algo
+   lanzaba, requestAnimationFrame nunca se llamaba y el juego se
+   quedaba en standby sin mensaje. Ahora el error queda en el
+   registro y el juego sigue; si se repite 3 veces seguidas, pausa
+   con aviso y salida al registro o al inicio. */
+let frameErrors=0,goodFrames=0,lastFrameError='';
+export function loop(t: number){
+ requestAnimationFrame(loop);
+ const dt=Math.min(.033,(t-G.last)/1000||0);G.last=t;
+ try{
+  let frozen=false;
+  if(G.state=='play'&&!G.modal){
+   if(G.fx&&G.fx.stop>0){G.fx.stop-=dt;frozen=true}
+   else{G.now+=dt;update(dt)}
+  }
+  if(G.p)draw(G.state=='pause'||G.modal||frozen?0:dt);
+  if(++goodFrames>120){goodFrames=0;frameErrors=0}
+ }catch(e){
+  goodFrames=0;frameErrors++;
+  const msg=e instanceof Error?e.message:String(e);
+  if(msg!==lastFrameError){lastFrameError=msg;logEvent('error','Frame fallido en oleada '+G.wave+': '+msg)}
+  try{const d=Math.min(2,devicePixelRatio||1);x.setTransform(d,0,0,d,0,0);x.globalAlpha=1;x.globalCompositeOperation='source-over'}catch{/* canvas tocado */}
+  if(frameErrors>=3&&G.state=='play'){
+   frameErrors=0;G.state='pause';
+   screen('Algo ha fallado','Un error se ha repetido y el juego se ha pausado para no quedarse colgado. Ha quedado apuntado en el registro.',
+    [['Seguir jugando',()=>{lastFrameError='';play()}],
+     ['Ver registro de errores',()=>logScreen(()=>{lastFrameError='';play()}) ,'aux'],
+     ['Volver al inicio',home,'aux']]);
+  }
+ }
+}
