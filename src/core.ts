@@ -103,6 +103,15 @@ export function streetDetails(gutter: CanvasRenderingContext2D,edge: number){
  g.strokeStyle='#5e708438';g.lineWidth=1;
  for(let a=0;a<G.H;a+=28){g.beginPath();g.moveTo(0,a);g.lineTo(edge,a);g.moveTo(G.W-edge,a+14);g.lineTo(G.W,a+14);g.stroke()}
  for(const xx of [edge+14,G.W-edge-14])for(const yy of [G.H*.31,G.H*.68]){g.fillStyle='#0d1423';g.fillRect(xx-6,yy-9,12,18);g.fillStyle='#798a9e49';for(let i=0;i<5;i++)g.fillRect(xx-5,yy-7+i*3,10,1)}
+ // Farolas apagadas en las aceras: la tuya es la última encendida.
+ for(const [fx,fy,dir] of [[edge*.52,G.H*.16,1],[G.W-edge*.52,G.H*.52,-1],[edge*.52,G.H*.86,1]] as [number,number,number][]){
+  g.save();g.translate(fx,fy);g.strokeStyle='#0b1220';g.lineWidth=7;g.beginPath();g.moveTo(3,26);g.lineTo(3,-30);g.stroke();
+  g.strokeStyle='#33445c';g.lineWidth=3.5;g.beginPath();g.moveTo(0,26);g.lineTo(0,-34);g.quadraticCurveTo(0,-44,dir*22,-44);g.stroke();
+  g.fillStyle='#1a2638';g.fillRect(dir*22-8,-49,16,7);g.fillStyle='#3d4f68';g.fillRect(dir*22-6,-43,12,2);
+  g.fillStyle='rgba(0,0,0,.4)';g.beginPath();g.ellipse(4,29,15,4.5,0,0,TAU);g.fill();g.restore();
+ }
+ // Escombros y papeles en los bordes, lejos del centro de acción.
+ for(let i=0;i<26;i++){const left=R()<.5,ex=left?R()*edge*.9:G.W-R()*edge*.9,ey=R()*G.H;g.fillStyle=i%4?'#26344a88':'#8b93a455';g.save();g.translate(ex,ey);g.rotate(R()*3.14);g.fillRect(-3,-2,3+R()*7,2+R()*4);g.restore()}
 }
 export const RAIN=Array.from({length:72},()=>[R(),R(),.7+R()*.6]);
 export function drawWeather(){
