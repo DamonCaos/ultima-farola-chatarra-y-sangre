@@ -17,7 +17,7 @@ import {
   rogueDash,
 } from './expedition';
 import { fadeFromBlack, teachWave } from './render';
-import { G, R, S, SAVE_V, SIEGE_COUNT, TAU, c, db, menu, pz, s, storeSave, x } from './state';
+import { CU, G, R, S, SAVE_V, SIEGE_COUNT, TAU, c, db, menu, pz, s, storeSave, x, xo, xu } from './state';
 import type { GameMode, KitId, Difficulty, MenuOption, Vec, Zombie } from './types';
 
 /* ===== Sprites (assets/sprites) =====
@@ -41,16 +41,19 @@ const MS: Record<string, number> = {
   'zom-dimmer': 4,
 };
 export const IMG: Record<string, HTMLImageElement> = {};
+const KEY = new WeakMap<object, string>();
 // Solo lo que se dibuja: los sets anteriores (sin sufijo y -px)
 // siguen en public/ por si se revierte, pero ya no se descargan.
 for (const k of ['lamp', 'cart', 'road', 'crate', 'bush', 'rock', 'junk']) {
   IMG[k] = new Image();
   IMG[k].src = 'assets/sprites/' + k + '.png';
+  KEY.set(IMG[k], k);
 }
 for (const [k, n] of Object.entries(MS))
   for (let i = 0; i < n; i++) {
     IMG[k + '-ms' + i] = new Image();
     IMG[k + '-ms' + i].src = 'assets/sprites/' + k + '-ms' + i + '.png';
+    KEY.set(IMG[k + '-ms' + i], k + '-ms' + i);
   }
 const TINT = new Map<HTMLImageElement, Record<string, HTMLCanvasElement>>();
 export function tinted(i: HTMLImageElement, col: string) {
@@ -67,6 +70,7 @@ export function tinted(i: HTMLImageElement, col: string) {
     g.fillStyle = col;
     g.fillRect(0, 0, t.width, t.height);
     m[col] = t;
+    KEY.set(t, texKey(i) + '|' + col);
   }
   return m[col];
 }
@@ -112,9 +116,94 @@ export function corpseAlpha(t: number) {
   const k = Math.max(0, Math.min(1, (t - 0.38) / (CORPSE_TIME - 0.38)));
   return 1 - k * k * (3 - 2 * k);
 }
-export function zombie(z: Zombie, col: string, dead = -1) {
+/* ===== Actores como datos =====
+   Cada personaje, zombi, cadáver u obstáculo se describe con un
+   ActorSpec: imagen, pies, tamaño, giro, escala, transparencia,
+   profundidad y formas sueltas (sombra, ojos, cañón). Con Phaser,
+   engine.ts lo convierte en sprites y gráficos ordenados por
+   profundidad; sin Phaser, drawSpec lo pinta en el canvas igual. */
+export type Prim =
+  | { t: 'ellipse'; x: number; y: number; rx: number; ry: number; c: number; a: number; rot?: number }
+  | { t: 'circle'; x: number; y: number; r: number; c: number; a: number }
+  | { t: 'ring'; x: number; y: number; r: number; c: number; a: number; w: number }
+  | { t: 'line'; x1: number; y1: number; x2: number; y2: number; c: number; a: number; w: number };
+export interface ActorSpec {
+  img: HTMLImageElement | HTMLCanvasElement;
+  pixel: boolean;
+  // Pies (ancla abajo-centro), tamaño en px del mundo, giro y escala extra.
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  rot: number;
+  sx: number;
+  sy: number;
+  alpha: number;
+  depth: number;
+  flash?: { img: HTMLCanvasElement; a: number };
+  pre: Prim[];
+  post: Prim[];
+}
+/* Clave estable de textura para Phaser (imagen original o teñida). */
+export function texKey(img: object) {
+  return KEY.get(img) || '';
+}
+const rgba = (c: number, a: number) =>
+  'rgba(' + (c >> 16) + ',' + ((c >> 8) & 255) + ',' + (c & 255) + ',' + a + ')';
+function drawPrim(g: CanvasRenderingContext2D, p: Prim, alpha: number) {
+  g.globalAlpha = alpha;
+  g.beginPath();
+  if (p.t === 'ellipse') {
+    g.fillStyle = rgba(p.c, p.a);
+    g.ellipse(p.x, p.y, Math.max(0, p.rx), Math.max(0, p.ry), p.rot || 0, 0, TAU);
+    g.fill();
+  } else if (p.t === 'circle') {
+    g.fillStyle = rgba(p.c, p.a);
+    g.arc(p.x, p.y, p.r, 0, TAU);
+    g.fill();
+  } else {
+    g.strokeStyle = rgba(p.c, p.a);
+    g.lineWidth = p.w;
+    g.lineCap = 'round';
+    if (p.t === 'ring') g.arc(p.x, p.y, p.r, 0, TAU);
+    else {
+      g.moveTo(p.x1, p.y1);
+      g.lineTo(p.x2, p.y2);
+    }
+    g.stroke();
+  }
+}
+export function drawSpec(g: CanvasRenderingContext2D, s: ActorSpec) {
+  g.save();
+  const base = g.globalAlpha * s.alpha;
+  for (const p of s.pre) drawPrim(g, p, base);
+  g.globalAlpha = base;
+  g.save();
+  g.translate(s.x, s.y);
+  g.rotate(s.rot);
+  g.scale(s.sx, s.sy);
+  g.imageSmoothingEnabled = !s.pixel;
+  g.drawImage(s.img, -s.w / 2, -s.h, s.w, s.h);
+  if (s.flash) {
+    g.globalAlpha = base * s.flash.a;
+    g.globalCompositeOperation = 'lighter';
+    g.drawImage(s.flash.img, -s.w / 2, -s.h, s.w, s.h);
+  }
+  g.restore();
+  for (const p of s.post) drawPrim(g, p, base);
+  g.restore();
+}
+/* Punto local del sprite (tras girar y escalar) en coordenadas del mundo. */
+function local(s: ActorSpec, lx: number, ly: number) {
+  const ax = lx * s.sx,
+    ay = ly * s.sy,
+    c = Math.cos(s.rot),
+    n = Math.sin(s.rot);
+  return { x: s.x + ax * c - ay * n, y: s.y + ax * n + ay * c };
+}
+export function zombieSpec(z: Zombie, col: string, dead = -1): ActorSpec | null {
   const i = zombieFrame(z);
-  if (!i.complete || !i.width) return;
+  if (!i || !i.complete || !i.width) return null;
   const g = GAIT[z.kind],
     frozen = G.fx.hielo > 0,
     pose = poseFor(z, g, frozen ? 0 : G.now, z.ph);
@@ -126,70 +215,69 @@ export function zombie(z: Zombie, col: string, dead = -1) {
     hitA = z.hitA ?? va;
   const flip = flipFor(z.mvx, va);
   const fall = dead >= 0 ? corpseFall(dead) : 0;
-  x.save();
-  if (dead >= 0) x.globalAlpha *= corpseAlpha(dead);
-  // Los que nacen a la vista (llamada del Capataz) entran fundiéndose.
-  else if ((z.born ?? 1) < 0.3) x.globalAlpha *= Math.max(0, (z.born || 0) / 0.3);
-  x.translate(z.x, z.y + z.r * 0.95);
-  x.fillStyle = 'rgba(0,0,0,' + pose.shadowA + ')';
-  x.beginPath();
-  x.ellipse(2, 0, z.r * 1.05 * pose.shadow * depth, z.r * 0.4 * pose.shadow, 0, 0, TAU);
-  x.fill();
+  // Abatido: se funde; los que nacen a la vista (llamada del Capataz) entran fundiéndose.
+  const alpha = dead >= 0 ? corpseAlpha(dead) : (z.born ?? 1) < 0.3 ? Math.max(0, (z.born || 0) / 0.3) : 1;
+  const fx = z.x,
+    fy = z.y + z.r * 0.95;
   const pulse = z.channel ? 1 + 0.02 * Math.sin(G.now * 10) : 1;
   const h = Math.round(z.r * 4.5 * pulse * depth),
     w = Math.round((h * i.width) / i.height);
   // Componente y: hacia la cámara se aplasta un pelo y baja;
   // alejándose se estira. Es la tercera vía de dirección.
   const vyK = Math.max(-1, Math.min(1, (z.mvy || 0) / g.ref));
-  x.translate(
-    Math.round(pose.sway * 0.5 * k + Math.cos(va) * lunge + Math.cos(hitA) * 3 * hitK),
-    Math.round(Math.sin(va) * lunge * 0.6 + Math.sin(hitA) * 2 * hitK + pose.bob * 0.6 * k + vyK * 2),
-  );
-  x.rotate(pose.roll * 0.4 + Math.max(-0.1, Math.min(0.1, ((z.mvx || 0) / g.ref) * 0.1)) * flip);
+  const ox = Math.round(pose.sway * 0.5 * k + Math.cos(va) * lunge + Math.cos(hitA) * 3 * hitK),
+    oy = Math.round(Math.sin(va) * lunge * 0.6 + Math.sin(hitA) * 2 * hitK + pose.bob * 0.6 * k + vyK * 2);
   // Abatido: se desploma hacia donde iba la bala, girando sobre los pies.
-  if (fall > 0) x.rotate((Math.cos(hitA) >= 0 ? 1 : -1) * fall * 1.42);
-  x.scale(
-    flip * pose.scaleW * (1 + 0.05 * hitK),
-    pose.scaleH *
+  const rot =
+    pose.roll * 0.4 +
+    Math.max(-0.1, Math.min(0.1, ((z.mvx || 0) / g.ref) * 0.1)) * flip +
+    (fall > 0 ? (Math.cos(hitA) >= 0 ? 1 : -1) * fall * 1.42 : 0);
+  const s: ActorSpec = {
+    img: tinted(i, dead >= 0 ? 'rgba(20,10,14,.22)' : col),
+    pixel: true,
+    x: fx + ox,
+    y: fy + oy,
+    w,
+    h,
+    rot,
+    sx: flip * pose.scaleW * (1 + 0.05 * hitK),
+    sy:
+      pose.scaleH *
       (1 - 0.07 * hitK) *
       (1 - vyK * 0.035) *
       (1 + 0.02 * (z.atkAmt || 0) * Math.max(0, lungePose(z.atkT || 0))),
-  );
-  x.imageSmoothingEnabled = false;
-  x.drawImage(tinted(i, dead >= 0 ? 'rgba(20,10,14,.22)' : col), -w / 2, -h, w, h);
+    alpha,
+    depth: dead >= 0 ? -1e6 + fy : fy,
+    pre: [
+      {
+        t: 'ellipse',
+        x: fx + 2,
+        y: fy,
+        rx: z.r * 1.05 * pose.shadow * depth,
+        ry: z.r * 0.4 * pose.shadow,
+        c: 0,
+        a: pose.shadowA,
+      },
+    ],
+    post: [],
+  };
   // Impacto: destello blanco que se funde sobre el sprite, no una
   // silueta blanca plana que borraba al zombi.
-  if (hitK > 0 && dead < 0) {
-    x.save();
-    x.globalAlpha *= hitK * 0.45;
-    x.globalCompositeOperation = 'lighter';
-    x.drawImage(tinted(i, '#ffffff'), -w / 2, -h, w, h);
-    x.restore();
-  }
+  if (hitK > 0 && dead < 0) s.flash = { img: tinted(i, '#ffffff') as HTMLCanvasElement, a: hitK * 0.45 };
   // Ojos brillantes en furia: dos brasas que se leen en la horda.
-  if (z.boss && z.enraged) {
-    x.shadowColor = '#ff5a2a';
-    x.shadowBlur = 9;
-    x.fillStyle = '#ffd23b';
-    const ey = -h * 0.8,
-      ex = w * 0.1;
-    x.beginPath();
-    x.arc(ex - 4, ey, 2.6, 0, TAU);
-    x.arc(ex + 5, ey, 2.6, 0, TAU);
-    x.fill();
-    x.shadowBlur = 0;
-  }
-  x.restore();
-  if (z.hit > 0 && dead < 0) {
-    x.save();
-    x.globalAlpha = hitK * 0.35;
-    x.strokeStyle = '#fff';
-    x.lineWidth = 2;
-    x.beginPath();
-    x.arc(z.x, z.y, z.r + 7, 0, TAU);
-    x.stroke();
-    x.restore();
-  }
+  if (z.boss && z.enraged)
+    for (const ex of [w * 0.1 - 4, w * 0.1 + 5]) {
+      const e = local(s, ex, -h * 0.8);
+      s.post.push({ t: 'circle', x: e.x, y: e.y, r: 5.5, c: 0xff5a2a, a: 0.35 });
+      s.post.push({ t: 'circle', x: e.x, y: e.y, r: 2.6, c: 0xffd23b, a: 1 });
+    }
+  if (z.hit > 0 && dead < 0)
+    s.post.push({ t: 'ring', x: z.x, y: z.y, r: z.r + 7, c: 0xffffff, a: hitK * 0.35, w: 2 });
+  return s;
+}
+export function zombie(z: Zombie, col: string, dead = -1) {
+  const s = zombieSpec(z, col, dead);
+  if (s) drawSpec(x, s);
 }
 /* Dónde está el cañón de verdad: sale del sprite volteado y se
    desplaza hacia la dirección real del disparo, para que el
@@ -210,7 +298,7 @@ export function playerMuzzle(r = 15) {
     va,
   };
 }
-export function body(o: Vec, a: number, r: number) {
+export function bodySpec(o: Vec, a: number, r: number, alpha = 1): ActorSpec | null {
   const pose = poseFor(G.p, GAIT.player, G.now, 0),
     k = r / 15,
     va = o === G.p ? (G.p.va ?? a) : a;
@@ -219,53 +307,58 @@ export function body(o: Vec, a: number, r: number) {
   // agachada de tiro de la hoja. Apunta él, no solo la linterna.
   const moving = (G.p.gaitAmt || 0) > 0.18;
   const i = IMG['player-ms' + (moving ? frameIndex(G.p.gait || 0, 2, G.p.gaitAmt || 0) : 2)];
-  if (!i.width) return;
+  if (!i || !i.width) return null;
   const flip = Math.cos(va) < 0 ? -1 : 1,
     aimY = Math.sin(va);
-  x.save();
-  x.translate(o.x, o.y + r * 0.95);
-  x.fillStyle = 'rgba(0,0,0,' + pose.shadowA + ')';
-  x.beginPath();
-  x.ellipse(2, 0, r * 1.05 * pose.shadow * depth, r * 0.42 * pose.shadow, 0, 0, TAU);
-  x.fill();
+  const fy = o.y + r * 0.95;
   const h = Math.round(r * 4.5 * (G.fx.mini > 0 ? 1.1 : 1) * depth),
     w = Math.round((h * i.width) / i.height);
-  x.translate(Math.round(pose.sway * 0.5 * k), Math.round(pose.bob * 0.6 * k + aimY * 2));
-  // El torso se inclina hacia donde apunta en vertical y el
-  // cuerpo se aplasta/estira: arriba se estira, abajo se agacha.
-  x.rotate(
-    pose.roll * 0.4 +
+  const s: ActorSpec = {
+    img: tinted(i, G.fx.mini > 0 ? 'rgba(255,177,59,.35)' : ''),
+    pixel: true,
+    x: o.x + Math.round(pose.sway * 0.5 * k),
+    y: fy + Math.round(pose.bob * 0.6 * k + aimY * 2),
+    w,
+    h,
+    // El torso se inclina hacia donde apunta en vertical y el
+    // cuerpo se aplasta/estira: arriba se estira, abajo se agacha.
+    rot:
+      pose.roll * 0.4 +
       flip * aimY * 0.07 +
       Math.max(-0.08, Math.min(0.08, ((G.p.mvx || 0) / 150) * 0.08)) * flip,
-  );
-  x.scale(flip * pose.scaleW, pose.scaleH * (1 - aimY * 0.045));
-  x.imageSmoothingEnabled = false;
-  x.drawImage(tinted(i, G.fx.mini > 0 ? 'rgba(255,177,59,.35)' : ''), -w / 2, -h, w, h);
-  x.restore();
+    sx: flip * pose.scaleW,
+    sy: pose.scaleH * (1 - aimY * 0.045),
+    alpha,
+    depth: fy,
+    pre: [
+      {
+        t: 'ellipse',
+        x: o.x + 2,
+        y: fy,
+        rx: r * 1.05 * pose.shadow * depth,
+        ry: r * 0.42 * pose.shadow,
+        c: 0,
+        a: pose.shadowA,
+      },
+    ],
+    post: [],
+  };
   // Cañón orientado: cuando el objetivo cae arriba/abajo, el
   // rifle del sprite (horizontal) no basta; se dibuja el cañón
   // girado hacia el disparo desde las manos.
   if (o === G.p && Math.abs(aimY) > 0.32) {
     const m = playerMuzzle(r),
       hx = o.x + flip * h * 0.18,
-      hy = o.y + r * 0.95 - h * 0.62;
-    x.save();
-    x.globalAlpha = Math.min(1, (Math.abs(aimY) - 0.32) * 2.2);
-    x.lineCap = 'round';
-    x.strokeStyle = '#14161c';
-    x.lineWidth = 6;
-    x.beginPath();
-    x.moveTo(hx, hy);
-    x.lineTo(m.x, m.y);
-    x.stroke();
-    x.strokeStyle = '#3a4152';
-    x.lineWidth = 2.4;
-    x.beginPath();
-    x.moveTo(hx, hy - 1);
-    x.lineTo(m.x, m.y - 1);
-    x.stroke();
-    x.restore();
+      hy = fy - h * 0.62,
+      ga = Math.min(1, (Math.abs(aimY) - 0.32) * 2.2);
+    s.post.push({ t: 'line', x1: hx, y1: hy, x2: m.x, y2: m.y, c: 0x14161c, a: ga, w: 6 });
+    s.post.push({ t: 'line', x1: hx, y1: hy - 1, x2: m.x, y2: m.y - 1, c: 0x3a4152, a: ga, w: 2.4 });
   }
+  return s;
+}
+export function body(o: Vec, a: number, r: number) {
+  const s = bodySpec(o, a, r);
+  if (s) drawSpec(x, s);
 }
 /* Resolución del suelo: la del dpr, sin pasar de 4096 px de lado
    (límite de textura de muchas GPU móviles) ahora que es el mundo
@@ -353,11 +446,12 @@ export function size() {
       o.y *= G.H / oldH;
     }
   }
-  c.width = G.VW * d;
-  c.height = G.VH * d;
+  c.width = CU.width = G.VW * d;
+  c.height = CU.height = G.VH * d;
   c.style.width = G.VW + 'px';
   c.style.height = G.VH + 'px';
-  x.setTransform(d, 0, 0, d, 0, 0);
+  xo.setTransform(d, 0, 0, d, 0, 0);
+  xu.setTransform(d, 0, 0, d, 0, 0);
   ground();
   snapCamera();
 }

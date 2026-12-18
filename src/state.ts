@@ -20,11 +20,23 @@ import type {
   Run,
   Zombie,
 } from './types';
+import type { ActorSpec } from './sprites';
 
 const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
 
 export const c = $('c') as HTMLCanvasElement;
-export const x = c.getContext('2d') as CanvasRenderingContext2D;
+// Capa de efectos y luz (encima de los actores) y capa de suelo
+// (marcas, charcos de ácido, avisos a ras de suelo: debajo de ellos).
+// Con Phaser son dos texturas con los sprites en medio; sin Phaser
+// las dos apuntan al mismo canvas y el orden de dibujo hace lo mismo.
+export const xo = c.getContext('2d') as CanvasRenderingContext2D;
+export const CU = document.createElement('canvas');
+export const xu = CU.getContext('2d') as CanvasRenderingContext2D;
+// Contexto activo: los módulos dibujan en x y draw() elige la capa.
+export let x = xo;
+export function useLayer(layer: 'under' | 'over') {
+  x = layer === 'under' && G.engine === 'phaser' ? xu : xo;
+}
 export const menu = $('menu');
 export const hud = $('hud');
 export const pz = $('pz');
@@ -113,6 +125,8 @@ export interface GameStateShape {
   view: { x: number; y: number };
   // Cambia cada vez que se repinta el suelo, para subirlo a Phaser.
   groundV: number;
+  // Actores del fotograma para los sprites de Phaser (engine.ts).
+  actors: ActorSpec[];
 }
 
 export const G: GameStateShape = {
@@ -155,6 +169,7 @@ export const G: GameStateShape = {
   cam: { x: 0, y: 0 },
   view: { x: 0, y: 0 },
   groundV: 0,
+  actors: [],
 };
 
 /* Guardado versionado: se escribe {v:1,...}; se lee eso o el formato

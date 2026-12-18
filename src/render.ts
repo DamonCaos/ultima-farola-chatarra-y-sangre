@@ -15,8 +15,9 @@ import {
   renderHUD,
 } from './expedition';
 import { update } from './loop';
-import { CORPSE_TIME, IMG, body, play, playerMuzzle, screen, zombie } from './sprites';
-import { G, R, S, TAU, db, x } from './state';
+import { CORPSE_TIME, IMG, bodySpec, drawSpec, play, playerMuzzle, screen, zombieSpec } from './sprites';
+import type { ActorSpec } from './sprites';
+import { G, R, S, TAU, db, useLayer, x, xo, xu } from './state';
 import type { Zombie } from './types';
 
 /* ===== Legibilidad: qué es cada zombi, qué amenaza y qué toca aprender ===== */
@@ -35,11 +36,11 @@ export function spitMarkerRadius(sc: number | undefined) {
   const s = sc ?? 1;
   return 4 + Math.min(4, Math.max(0, (0.45 - s) * 9));
 }
-export function kindMarker(z: Zombie) {
+export function kindMarker(z: Zombie, part: 'ring' | 'icon') {
   const k = KIND[z.kind];
   if (!k && !z.spit) return;
   x.save();
-  if (k) {
+  if (k && part === 'ring') {
     // Anillo a los pies: los sprites pixel van de pie, el círculo
     // marca dónde pisa cada amenaza sin cruzarle el cuerpo.
     const rr = z.r + 4 + (z.kind === 'sapper' ? Math.sin(G.now * 9) * 1.5 : 0),
@@ -59,6 +60,12 @@ export function kindMarker(z: Zombie) {
     x.stroke();
     x.shadowBlur = 0;
     x.globalAlpha = 1;
+  }
+  // Iconos sobre la cabeza: en la capa de efectos, encima de todo,
+  // para que ningún zombi de delante los tape.
+  if (part === 'ring') {
+    x.restore();
+    return;
   }
   const iy = z.y + z.r * 0.95 - z.r * 4.5 * spriteScale(z.y) - 12; // sobre la cabeza, con la escala de profundidad
   if (z.kind === 'fast') {
@@ -421,6 +428,50 @@ function vignette() {
   vigCache = { w: G.VW, h: G.VH, g };
   return g;
 }
+/* Caja, arbusto o roca del escenario como actor ordenado por y. */
+export function obsSpec(o: { x: number; y: number; r: number }): ActorSpec | null {
+  const m = [IMG.crate, IMG.bush, IMG.rock][th()];
+  if (!m.width) return null;
+  const k = o.r / 24,
+    h = 66 * k * depthScale(o.y - G.cam.y, G.VH),
+    w = (h * m.width) / m.height;
+  return {
+    img: m,
+    pixel: false,
+    x: o.x,
+    y: o.y + h / 2 - 4 * k,
+    w,
+    h,
+    rot: 0,
+    sx: 1,
+    sy: 1,
+    alpha: 1,
+    depth: o.y + o.r,
+    pre: [
+      {
+        t: 'ellipse',
+        x: o.x + 5 * k,
+        y: o.y + 24 * k,
+        rx: Math.max(24 * k, w * 0.42),
+        ry: 10 * k,
+        c: 0,
+        a: 0.48,
+      },
+    ],
+    post: [
+      {
+        t: 'ellipse',
+        x: o.x - 6 * k,
+        y: o.y - 16 * k,
+        rx: 17 * k,
+        ry: 8 * k,
+        c: 0xffd696,
+        a: 0.1,
+        rot: -0.5,
+      },
+    ],
+  };
+}
 /* Dibuja en coordenadas de pantalla dentro de la pasada del mundo. */
 function inScreen(fn: () => void) {
   x.save();
@@ -439,32 +490,15 @@ export function draw(dt: number) {
     G.view.y += o.y;
   }
   if (G.shake > 0) G.shake = decayShake(G.shake, dt);
-  // Con Phaser el suelo es una imagen del mundo bajo la cámara y esta
-  // capa de efectos va encima, transparente donde no hay nada.
-  if (G.engine === 'phaser') x.clearRect(0, 0, G.VW, G.VH);
+  const phaser = G.engine === 'phaser';
+  // Capa de suelo. Con Phaser es una textura transparente sobre la
+  // imagen del suelo del mundo; sin Phaser, el mismo canvas de todo.
+  useLayer('under');
+  if (phaser) x.clearRect(0, 0, G.VW, G.VH);
   x.save();
   x.translate(-G.view.x, -G.view.y);
-  if (G.engine !== 'phaser') x.drawImage(S, 0, 0, G.W, G.H);
+  if (!phaser) x.drawImage(S, 0, 0, G.W, G.H);
   drawLampFloor();
-  const drawObs = (o: { x: number; y: number; r: number }) => {
-    const m = [IMG.crate, IMG.bush, IMG.rock][th()];
-    if (m.width) {
-      const k = o.r / 24,
-        h = 66 * k * depthScale(o.y - G.cam.y, G.VH),
-        w = (h * m.width) / m.height;
-      x.save();
-      x.fillStyle = 'rgba(0,0,0,.48)';
-      x.beginPath();
-      x.ellipse(o.x + 5 * k, o.y + 24 * k, Math.max(24 * k, w * 0.42), 10 * k, 0, 0, TAU);
-      x.fill();
-      x.drawImage(m, o.x - w / 2, o.y - h / 2 - 4 * k, w, h);
-      x.fillStyle = 'rgba(255,214,150,.10)';
-      x.beginPath();
-      x.ellipse(o.x - 6 * k, o.y - 16 * k, 17 * k, 8 * k, -0.5, 0, TAU);
-      x.fill();
-      x.restore();
-    }
-  };
   for (const q of G.fx.acid || []) circle(x, q.x, q.y, 7, '#9dff3b');
   for (const z of G.Z)
     if (z.rush > 0.6) {
@@ -514,53 +548,45 @@ export function draw(dt: number) {
       x.stroke();
       x.restore();
     }
+  // Anillos de tipo a los pies: a ras de suelo, bajo los actores.
+  for (const z of G.Z) kindMarker(z, 'ring');
   // Los powerups se pintan más abajo, por encima de la noche y de la chatarra.
-  // Arena 2.5D: todo lo que pisa el suelo se dibuja ordenado por
-  // la y de los pies; quien está delante tapa a quien está detrás.
-  // Abatidos en la capa del suelo: por debajo de vivos y obstáculos.
-  for (const c of G.dead) zombie(c.z, '', c.t);
-  type Actor = { y: number; draw: () => void };
-  const actors: Actor[] = [];
-  for (const o of obs()) actors.push({ y: o.y + o.r, draw: () => drawObs(o) });
+  // Arena 2.5D: actores ordenados por la y de los pies; quien está
+  // delante tapa a quien está detrás. Los abatidos van por debajo de
+  // vivos y obstáculos (profundidad negativa en zombieSpec).
+  const actors: ActorSpec[] = [];
+  const add = (s: ActorSpec | null) => s && actors.push(s);
+  for (const c of G.dead) add(zombieSpec(c.z, '', c.t));
+  for (const o of obs()) add(obsSpec(o));
   for (const z of G.Z)
-    actors.push({
-      y: z.y + z.r * 0.95,
-      draw: () => {
-        kindMarker(z);
-        zombie(
-          z,
-          G.fx.hielo > 0
-            ? 'rgba(140,220,255,.35)'
-            : z.boss && z.bossState === 'exposed'
-              ? 'rgba(255,196,80,.38)'
-              : z.boss && z.enraged
-                ? 'rgba(255,45,30,.36)'
-                : z.kind === 'sapper'
-                  ? 'rgba(253,104,57,.45)'
-                  : '',
-        );
-      },
-    });
+    add(
+      zombieSpec(
+        z,
+        G.fx.hielo > 0
+          ? 'rgba(140,220,255,.35)'
+          : z.boss && z.bossState === 'exposed'
+            ? 'rgba(255,196,80,.38)'
+            : z.boss && z.enraged
+              ? 'rgba(255,45,30,.36)'
+              : z.kind === 'sapper'
+                ? 'rgba(253,104,57,.45)'
+                : '',
+      ),
+    );
   if (G.fx.clon > 0)
-    for (const k of [-60, 60])
-      actors.push({
-        y: G.p.y + 14,
-        draw: () => {
-          x.globalAlpha = 0.6;
-          body({ x: G.p.x + k, y: G.p.y }, G.p.va ?? G.p.a, 14);
-          x.globalAlpha = 1;
-        },
-      });
-  actors.push({
-    y: G.p.y + 15,
-    draw: () => {
-      x.globalAlpha = G.fx.inv > 0 && Math.sin(G.now * 30) > 0 ? 0.55 : 1;
-      body(G.p, G.p.a, G.fx.gigante > 0 ? 38 : 15);
-      x.globalAlpha = 1;
-    },
-  });
-  actors.sort((a, b) => a.y - b.y);
-  for (const a of actors) a.draw();
+    for (const k of [-60, 60]) add(bodySpec({ x: G.p.x + k, y: G.p.y }, G.p.va ?? G.p.a, 14, 0.6));
+  add(bodySpec(G.p, G.p.a, G.fx.gigante > 0 ? 38 : 15, G.fx.inv > 0 && Math.sin(G.now * 30) > 0 ? 0.55 : 1));
+  actors.sort((a, b) => a.depth - b.depth);
+  // Capa de efectos y luz: con Phaser, los actores son sprites entre
+  // las dos capas (engine.ts); sin Phaser se pintan aquí, en orden.
+  if (phaser) {
+    G.actors = actors;
+    x.restore();
+    useLayer('over');
+    x.clearRect(0, 0, G.VW, G.VH);
+    x.save();
+    x.translate(-G.view.x, -G.view.y);
+  } else for (const a of actors) drawSpec(x, a);
   for (const c of G.dead) c.t += dt;
   G.dead = G.dead.filter((c) => c.t < CORPSE_TIME);
   if (G.fx.laser > 0) {
@@ -734,6 +760,7 @@ export function draw(dt: number) {
     G.fx.arc.forEach((o, i) => (i ? x.lineTo(o.x + R() * 8 - 4, o.y + R() * 8 - 4) : x.moveTo(o.x, o.y)));
     x.stroke();
   }
+  for (const z of G.Z) kindMarker(z, 'icon');
   if (G.runR) paintRogue();
   else inScreen(drawWeather);
   drawEncounter();
@@ -861,9 +888,12 @@ export function tick(frame: number) {
     }
     try {
       const d = Math.min(2, devicePixelRatio || 1);
-      x.setTransform(d, 0, 0, d, 0, 0);
-      x.globalAlpha = 1;
-      x.globalCompositeOperation = 'source-over';
+      for (const g of [xo, xu]) {
+        g.setTransform(d, 0, 0, d, 0, 0);
+        g.globalAlpha = 1;
+        g.globalCompositeOperation = 'source-over';
+      }
+      useLayer('over');
     } catch {
       /* canvas tocado */
     }

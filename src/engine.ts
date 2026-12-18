@@ -5,10 +5,55 @@
 import Phaser from 'phaser';
 import { keyDown, keyUp, pointerDown, pointerMove, pointerUp, releaseAll } from './input';
 import { tick } from './render';
-import { groundRes, size } from './sprites';
-import { G, S, c, hud } from './state';
+import { groundRes, size, texKey } from './sprites';
+import type { ActorSpec, Prim } from './sprites';
+import { CU, G, S, c, hud } from './state';
 
 const dpr = () => Math.min(2, devicePixelRatio || 1);
+const DEPTH_GROUND = -3e6,
+  DEPTH_UNDER = -2e6,
+  DEPTH_OVER = 1e7;
+
+type Slot = {
+  sprite: Phaser.GameObjects.Image;
+  flash: Phaser.GameObjects.Image;
+  pre: Phaser.GameObjects.Graphics;
+  post: Phaser.GameObjects.Graphics;
+};
+/* Coloca un sprite como drawSpec en canvas: ancla en los pies,
+   tamaño w×h, giro y escala extra (con volteo si sx es negativa). */
+function place(img: Phaser.GameObjects.Image, s: ActorSpec, alpha: number, depth: number) {
+  img.setVisible(true).setPosition(s.x, s.y).setRotation(s.rot).setAlpha(alpha).setDepth(depth);
+  img.setScale((s.w / img.width) * s.sx, (s.h / img.height) * s.sy);
+}
+/* Sombras, ojos y cañón: formas sueltas en un Graphics por actor. */
+function shapes(g: Phaser.GameObjects.Graphics, prims: Prim[], alpha: number, depth: number) {
+  g.clear()
+    .setDepth(depth)
+    .setVisible(prims.length > 0);
+  for (const p of prims) {
+    const a = p.a * alpha;
+    if (p.t === 'ellipse') {
+      g.fillStyle(p.c, a);
+      if (p.rot) {
+        g.save();
+        g.translateCanvas(p.x, p.y);
+        g.rotateCanvas(p.rot);
+        g.fillEllipse(0, 0, p.rx * 2, p.ry * 2);
+        g.restore();
+      } else g.fillEllipse(p.x, p.y, p.rx * 2, p.ry * 2);
+    } else if (p.t === 'circle') {
+      g.fillStyle(p.c, a);
+      g.fillCircle(p.x, p.y, p.r);
+    } else if (p.t === 'ring') {
+      g.lineStyle(p.w, p.c, a);
+      g.strokeCircle(p.x, p.y, p.r);
+    } else {
+      g.lineStyle(p.w, p.c, a);
+      g.lineBetween(p.x1, p.y1, p.x2, p.y2);
+    }
+  }
+}
 
 /* Devuelve false si Phaser no está disponible (tests de humo en Node,
    o el fichero vendor no ha cargado): entonces main.ts usa el bucle
@@ -19,6 +64,9 @@ export function bootPhaser(): boolean {
   class FarolaScene extends Phaser.Scene {
     private fx!: Phaser.Textures.CanvasTexture;
     private view!: Phaser.GameObjects.Image;
+    private under!: Phaser.Textures.CanvasTexture;
+    private underView!: Phaser.GameObjects.Image;
+    private pool: Slot[] = [];
     private ground!: Phaser.GameObjects.Image;
     private groundKey = '';
     private groundV = -1;
@@ -31,9 +79,14 @@ export function bootPhaser(): boolean {
       c.remove();
       // Capas: el suelo del mundo entero, que mueve la cámara, y encima
       // la capa de efectos y luz del tamaño de la pantalla (fija).
-      this.ground = this.add.image(0, 0, '__DEFAULT').setOrigin(0);
+      // Orden: suelo del mundo, capa de suelo (marcas a ras de suelo),
+      // actores como sprites ordenados por la y de los pies, y encima
+      // la capa de noche, luz y efectos.
+      this.ground = this.add.image(0, 0, '__DEFAULT').setOrigin(0).setDepth(DEPTH_GROUND);
+      this.under = this.textures.addCanvas('under', CU)!;
+      this.underView = this.add.image(0, 0, 'under').setOrigin(0).setScrollFactor(0).setDepth(DEPTH_UNDER);
       this.fx = this.textures.addCanvas('fx', c)!;
-      this.view = this.add.image(0, 0, 'fx').setOrigin(0).setScrollFactor(0);
+      this.view = this.add.image(0, 0, 'fx').setOrigin(0).setScrollFactor(0).setDepth(DEPTH_OVER);
       // Origen de la cámara en la esquina: scroll = esquina superior
       // izquierda de la vista en px CSS del mundo, también con zoom.
       this.cameras.main.setOrigin(0, 0);
@@ -56,7 +109,9 @@ export function bootPhaser(): boolean {
         this.scale.setZoom(1 / dpr());
         this.cameras.main.setSize(c.width, c.height).setZoom(dpr());
         this.fx.setSize(c.width, c.height);
+        this.under.setSize(CU.width, CU.height);
         this.view.setScale(1 / dpr());
+        this.underView.setScale(1 / dpr());
       };
       addEventListener('resize', resize);
       resize();
@@ -64,11 +119,62 @@ export function bootPhaser(): boolean {
     update(_time: number, delta: number) {
       tick(delta / 1000);
       this.syncGround();
+      this.syncActors(G.p && G.state !== 'menu' ? G.actors : []);
       // Misma posición con la que se ha dibujado la capa de efectos,
       // redondeada al píxel físico para que el suelo no tiemble.
       const d = dpr();
       this.cameras.main.setScroll(Math.round(G.view.x * d) / d, Math.round(G.view.y * d) / d);
       this.fx.refresh();
+      this.under.refresh();
+    }
+    /* Textura de Phaser para una imagen del juego (original o teñida),
+       creada la primera vez; el pixel art sin suavizado. */
+    private texture(img: HTMLImageElement | HTMLCanvasElement, pixel: boolean) {
+      const key = texKey(img);
+      if (!key) return '';
+      if (!this.textures.exists(key)) {
+        const t =
+          img instanceof HTMLCanvasElement
+            ? this.textures.addCanvas(key, img)
+            : this.textures.addImage(key, img);
+        if (pixel) t?.setFilter(Phaser.Textures.FilterMode.NEAREST);
+      }
+      return key;
+    }
+    /* Un sprite (más destello y formas) por actor, reutilizados entre
+       fotogramas; los que sobran se ocultan. */
+    private syncActors(list: ActorSpec[]) {
+      for (let i = 0; i < list.length; i++) {
+        const s = list[i];
+        const slot = this.pool[i] || (this.pool[i] = this.slot());
+        const key = this.texture(s.img, s.pixel);
+        if (!key) {
+          this.hide(slot);
+          continue;
+        }
+        place(slot.sprite.setTexture(key), s, s.alpha, s.depth);
+        if (s.flash) {
+          const fk = this.texture(s.flash.img, s.pixel);
+          place(slot.flash.setTexture(fk), s, s.alpha * s.flash.a, s.depth + 0.0002);
+        } else slot.flash.setVisible(false);
+        shapes(slot.pre, s.pre, s.alpha, s.depth - 0.0001);
+        shapes(slot.post, s.post, s.alpha, s.depth + 0.0003);
+      }
+      for (let i = list.length; i < this.pool.length; i++) this.hide(this.pool[i]);
+    }
+    private slot(): Slot {
+      return {
+        sprite: this.add.image(0, 0, '__DEFAULT').setOrigin(0.5, 1),
+        flash: this.add.image(0, 0, '__DEFAULT').setOrigin(0.5, 1).setBlendMode(Phaser.BlendModes.ADD),
+        pre: this.add.graphics(),
+        post: this.add.graphics(),
+      };
+    }
+    private hide(s: Slot) {
+      s.sprite.setVisible(false);
+      s.flash.setVisible(false);
+      s.pre.clear().setVisible(false);
+      s.post.clear().setVisible(false);
     }
     /* El suelo solo se sube a la GPU cuando se repinta (cada oleada o
        al cambiar el tamaño); su canvas ya mide lo nuevo, así que se
