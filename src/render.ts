@@ -135,6 +135,15 @@ export function drawOverlays(){
  }
 
 }
+/* Fundido desde negro al empezar partida, por reloj real: así sigue
+   aunque el primer aviso emergente congele el tiempo de juego. */
+let fadeStart=-1;
+export function fadeFromBlack(){fadeStart=typeof performance!=='undefined'?performance.now():-1}
+function drawFade(){
+ if(fadeStart<0)return;const a=1-(performance.now()-fadeStart)/520;
+ if(a<=0){fadeStart=-1;return}
+ x.fillStyle='rgba(4,7,14,'+(a*a)+')';x.fillRect(0,0,G.W,G.H);
+}
 let vigCache: { w: number; h: number; g: CanvasGradient } | null = null;
 function vignette(){
  if(vigCache&&vigCache.w===G.W&&vigCache.h===G.H)return vigCache.g;
@@ -212,7 +221,7 @@ if(G.fx.msg&&G.fx.msg.t>0){const m=G.fx.msg;if(m.m===undefined||m.m<m.t)m.m=m.t;
  const out=Math.max(0,Math.min(1,m.t/.3)),k=popScale(age);x.save();x.globalAlpha=Math.min(1,age/.1)*out;x.translate(G.W/2,G.H*.25-(1-out)*10);x.scale(k,k);
  x.shadowColor=m.col;x.shadowBlur=18;outlinedText(m.n,0,0,m.col,'800 '+fs+'px system-ui',6);x.restore()}
 if(G.joy){circle(x,G.joy.ox,G.joy.oy,40,'#ffffff22');circle(x,G.joy.x,G.joy.y,18,'#ffffff55')}
-drawOverlays();renderHUD()}
+drawOverlays();drawFade();renderHUD()}
 /* Bucle a prueba de un frame malo: el siguiente frame se pide
    SIEMPRE primero y update/draw van en try/catch. Antes, si algo
    lanzaba, requestAnimationFrame nunca se llamaba y el juego se

@@ -16,7 +16,7 @@ canvas{touch-action:none;position:fixed;inset:0;display:block}
 /* Menú: resplandor de farola tras el título, misma identidad ámbar/noche */
 #menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;gap:10px;padding:clamp(16px,5vw,36px);padding-bottom:calc(clamp(16px,5vw,36px) + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));text-align:center;background:radial-gradient(ellipse 62% 46% at 50% 34%,#ffca7626,transparent 62%),radial-gradient(ellipse at 50% 40%,#172330e8,#060912f7 74%)}
 #menu .kicker{color:#8fcfdc;font:750 11px/1.5 system-ui;letter-spacing:.28em;text-transform:uppercase}
-h1{font:900 clamp(2.5rem,11vw,5.25rem)/.9 system-ui;letter-spacing:-.08em;text-shadow:0 0 34px #fc963955,0 6px 36px #fc963948;margin:5px 0 9px;color:var(--l)}
+h1{font:900 clamp(2.5rem,11vw,5.25rem)/.92 system-ui;letter-spacing:-.035em;text-shadow:0 0 34px #fc963955,0 6px 36px #fc963948;margin:5px 0 9px;color:var(--l)}
 #menu p{font-size:clamp(.85rem,3.8vw,1rem);line-height:1.55;max-width:43ch;color:#c9d6e4;margin-bottom:6px;white-space:pre-line;overflow-wrap:anywhere}
 button{flex-shrink:0;width:min(360px,100%);padding:13px;border:1px solid var(--line);border-radius:10px;background:linear-gradient(180deg,#1e3049cc,#16263acc);color:var(--t);font:700 1rem/1.35 system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px #0006;transition:transform .08s ease,background .12s ease,border-color .12s ease}
 button:active{transform:translateY(1px) scale(.995)}
@@ -37,4 +37,18 @@ button:active{transform:translateY(1px) scale(.995)}
 #hint-ok{width:100%;min-height:56px;padding:14px;border:0;border-radius:12px;background:linear-gradient(180deg,var(--l2),var(--l));color:#17100b;font:850 1.15rem system-ui,sans-serif;cursor:pointer;box-shadow:0 6px 22px #ffca7640}
 #hint-ok:hover,#hint-ok:focus-visible{background:linear-gradient(180deg,#fff0cd,var(--l2));outline:3px solid #8fcfdc;outline-offset:2px}
 #hint-ok:active{transform:translateY(1px)}
-@media(prefers-reduced-motion:reduce){button,#hud .track i{transition:none}}
+/* Botones en dos niveles: nombre y descripción */
+button .bt{display:block}
+button .bd{display:block;margin-top:3px;font-size:.84em;font-weight:550;line-height:1.35;opacity:.78}
+#menu button{transition:transform .12s ease,background .18s ease,border-color .18s ease,box-shadow .18s ease}
+#menu button:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 8px 24px #0008,0 0 18px #ffca7633}
+/* Entrada de pantalla: fundido y subida escalonados */
+@keyframes menu-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes menu-bg{from{opacity:0}to{opacity:1}}
+#menu.enter{animation:menu-bg .28s ease both}
+#menu.enter>*{animation:menu-in .42s cubic-bezier(.2,.8,.2,1) both}
+#menu button:disabled .bd{opacity:.9}
+/* Aviso emergente: entra con un pequeño zoom */
+@keyframes card-in{from{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:none}}
+#hint-modal:not([hidden]) .hint-card{animation:card-in .32s cubic-bezier(.2,.8,.2,1) both}
+@media(prefers-reduced-motion:reduce){button,#hud .track i{transition:none}#menu.enter,#menu.enter>*,#hint-modal .hint-card{animation:none}}

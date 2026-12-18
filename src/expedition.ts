@@ -48,7 +48,7 @@ export function pickKit(practice: boolean){
  G.state='menu';G.p=undefined;hud.innerHTML='';G.lastHUD='';G.lamp=null;G.runR=null;
  const keys=Object.keys(KITS) as KitId[],choices: MenuOption[] = keys.map(k=>{
   const o=KITS[k],locked=!practice&&!META.opened[k];
-  return [o.name+(locked?' · desbloquear '+o.fee+' fichas':'')+' · '+o.line,()=>{
+  return [o.name+' · '+o.line+(locked?' 🔒 Desbloquear por '+o.fee+' fichas':''),()=>{
    if(locked){if(META.bank<o.fee)return;META.bank-=o.fee;META.opened[k]=true;saveR();pickKit(false);return}
    start('rogue',0,k,practice)
   }]

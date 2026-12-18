@@ -2,7 +2,7 @@ import { GAIT, frameIndex, lungePose, poseFor, spriteScale } from './anim';
 import { SHOP, SV, blood, th } from './classic';
 import { beginEncounter, circle, clearHints, showEncounter, showNextHint, siege } from './core';
 import { configureKit, home, logScreen, newRun, nightRoad, placeFuse, rank, rogueBegin, rogueCount, rogueDash } from './expedition';
-import { teachWave } from './render';
+import { fadeFromBlack, teachWave } from './render';
 import { G, R, S, SAVE_V, SIEGE_COUNT, TAU, c, db, menu, pz, s, storeSave, x } from './state';
 import type { GameMode, KitId, Difficulty, MenuOption, Vec, Zombie } from './types';
 
@@ -149,14 +149,29 @@ export function best(v?: number){
   return d&&d.v===SAVE_V&&Number.isFinite(d.best)?Math.max(0,d.best):0;
  }catch(e){return 0}
 }
+/* Etiqueta de botón en dos niveles: lo que hay antes del primer
+   « · » es el nombre y el resto, la descripción en pequeño. */
+function buttonLabel(b: HTMLButtonElement,l: string){
+ const i=l.indexOf(' · ');
+ if(i<0){b.textContent=l;return}
+ const t=document.createElement('span');t.className='bt';t.textContent=l.slice(0,i);
+ const d=document.createElement('span');d.className='bd';d.textContent=l.slice(i+3);
+ b.append(t,d);
+}
+let lastScreen='';
 export function screen(title: string,text: string,opts: MenuOption[]){
+ // Pantalla nueva: entra con fundido escalonado. Si es la misma que
+ // se refresca (comprar en el taller o la tienda), sin animación.
+ const fresh=title!==lastScreen||menu.style.display!=='flex';lastScreen=title;
  pz.style.display='none';menu.style.display='flex';db.hidden=true;menu.textContent='';
+ menu.className=fresh?'enter':'';
  const k=document.createElement('div');k.className='kicker';k.textContent='Última farola // Chatarra y sangre';menu.append(k);
  const h=document.createElement('h1');
  title.split('<br>').forEach((part,i)=>{if(i)h.append(document.createElement('br'));h.append(document.createTextNode(part))});
  menu.append(h);
  const pe=document.createElement('p');pe.textContent=text;menu.append(pe);
- opts.forEach(([l,f,cls])=>{const b=document.createElement('button');b.textContent=l;if(cls)b.className=cls;b.onclick=f;menu.append(b)});
+ opts.forEach(([l,f,cls])=>{const b=document.createElement('button');buttonLabel(b,l);if(cls)b.className=cls;b.onclick=f;menu.append(b)});
+ if(fresh)Array.from(menu.children).forEach((el,i)=>{(el as HTMLElement).style.animationDelay=Math.min(i,9)*38+'ms'});
 }
 export function play(){menu.style.display='none';pz.style.display='block';db.hidden=false;G.joy=null;G.keys={};G.state='play';showNextHint()}
 export function pauseScreen(){G.state='pause';screen('Pausa','Respira. Ellos esperan.',[['Seguir',play],['Reiniciar',()=>G.runR?start('rogue',0,G.runR.kit,G.runR.practice,G.runR.diff):start(G.mode,G.trial?G.wave:0)],['Registro de errores',()=>logScreen(pauseScreen),'aux'],['Volver al inicio',home,'aux']])}
@@ -172,6 +187,6 @@ if(near>0){G.fx.inv=.7;G.fx.stop=Math.max(G.fx.stop||0,.05);G.fx.msg={t:1,n:'¡E
 if(G.runR)rogueDash(near);beep(600,.15,'triangle',.08)}
 db.onpointerdown=e=>{e.preventDefault();dash()};document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 export function start(kind: GameMode='mission',scene: number=0,kit: KitId='marks',practice: boolean=false,diff?: Difficulty){G.mode=kind;G.trial=!!scene;G.runR=kind==='rogue'?newRun(kit,practice,diff):null;if(G.runR)G.diffSel=G.runR.diff;G.lamp=(kind==='mission'||kind==='rogue')?{energy:100,installed:0,carry:false,fuse:null,serial:0,out:false}:null;G.shake=G.flash=G.now=0;G.lastHUD='';G.taught=new Set();clearHints();try{G.ac=G.ac||new AudioContext();void G.ac.resume()}catch{ /* sin audio */ }
-G.p={x:G.W/2,y:G.H/2,hp:100,max:100,sp:165,rate:.42,dmg:11,shots:1,pierce:0,cd:0,a:0,vamp:0,arm:1,regen:0,crit:0,luck:0,dur:1,gren:0,kb:0,n:0,boom:0,twin:0,saw:0,storm:0,kc:0,need:8,mx:0,my:0};G.Z=[];G.dead=[];G.F=[];G.D=[];G.fx={dcd:0,dmax:3,inv:0,trail:[],stop:0,flank:null};if(G.runR)configureKit();else SHOP.forEach(s=>{for(let i=0;i<(SV.lv[s[0]]||0);i++)s[4]()});G.wave=scene?scene-1:0;G.score=0;if(scene){G.lamp.installed=scene===3?1:3;G.p.dmg=scene===3?17:24;G.p.rate=.32;if(scene===6){G.p.shots=2;G.p.hp=G.p.max=125}}ground();next()}
+G.p={x:G.W/2,y:G.H/2,hp:100,max:100,sp:165,rate:.42,dmg:11,shots:1,pierce:0,cd:0,a:0,vamp:0,arm:1,regen:0,crit:0,luck:0,dur:1,gren:0,kb:0,n:0,boom:0,twin:0,saw:0,storm:0,kc:0,need:8,mx:0,my:0};G.Z=[];G.dead=[];G.F=[];G.D=[];G.fx={dcd:0,dmax:3,inv:0,trail:[],stop:0,flank:null};if(G.runR)configureKit();else SHOP.forEach(s=>{for(let i=0;i<(SV.lv[s[0]]||0);i++)s[4]()});G.wave=scene?scene-1:0;G.score=0;if(scene){G.lamp.installed=scene===3?1:3;G.p.dmg=scene===3?17:24;G.p.rate=.32;if(scene===6){G.p.shots=2;G.p.hp=G.p.max=125}}ground();fadeFromBlack();next()}
 export function next(){G.p.vamp=Math.min(G.p.vamp,2);G.p.regen=Math.min(G.p.regen,3);G.p.arm=Math.max(G.p.arm,.55);G.p.shots=Math.min(G.p.shots,5);G.p.rate=Math.max(G.p.rate,.15);G.p.dur=Math.min(G.p.dur,1.6);G.p.storm=Math.min(G.p.storm,2);G.p.twin=Math.min(G.p.twin,2);G.p.boom=Math.min(G.p.boom,2);G.p.crit=Math.min(G.p.crit,G.runR ? .62 : .36);G.p.pierce=Math.min(G.p.pierce,4);
 G.wave++;if(G.lamp){beginEncounter();if(G.runR)rogueBegin();else placeFuse()}if(G.wave%10==1){ground();if(G.wave>1)G.fx.msg={t:2.5,n:['La calle','El parque','El infierno'][th()],col:'#ffd27a'}}G.left=G.runR?rogueCount():siege()?SIEGE_COUNT:8+G.wave*3;G.spawnT=0;G.B=[];G.fx.acid=[];if(G.runR||!showEncounter())play();teachWave()}
