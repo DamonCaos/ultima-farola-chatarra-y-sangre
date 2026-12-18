@@ -48,6 +48,20 @@ export function depthScale(y: number, h: number) {
   return .92 + .16 * clamp(h > 0 ? y / h : .5, 0, 1);
 }
 
+/* Escala del arte según la pantalla: los sprites medían lo mismo
+   en un monitor que en un móvil, y en vertical el personaje y las
+   cajas se comían la arena. Por debajo de ~620 px de lado corto se
+   reducen, con suelo del 78 % para que sigan leyéndose. Solo cambia
+   el dibujo: las colisiones no se tocan. */
+export function artScale(w = G.W, h = G.H) {
+  const side = Math.min(w, h);
+  return side > 0 ? clamp(side / 620, .78, 1) : 1;
+}
+/* Escala final de un sprite: profundidad 2.5D por pantalla. */
+export function spriteScale(y: number) {
+  return depthScale(y, G.H) * artScale();
+}
+
 /* Frame de la hoja según la fase del ciclo de paso: un ciclo
    completo (dos pasos) recorre todos los frames una vez. En
    reposo (amt bajo) se queda el frame 0, la pose de guardia. */

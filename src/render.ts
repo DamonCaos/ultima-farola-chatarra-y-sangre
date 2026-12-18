@@ -1,4 +1,4 @@
-import { decayShake, depthScale, shakeOffset } from './anim';
+import { decayShake, depthScale, shakeOffset, spriteScale } from './anim';
 import { PW, obs, th } from './classic';
 import { circle, drawEncounter, drawWeather, hint } from './core';
 import { logEvent } from './diag';
@@ -30,7 +30,7 @@ export function kindMarker(z: Zombie){
   x.ellipse(z.x,fy,rr,rr*.42,0,0,TAU);x.stroke();x.shadowBlur=0;
   x.globalAlpha=1;
  }
- const iy=z.y+z.r*.95-z.r*4.5*depthScale(z.y,G.H)-12; // sobre la cabeza, con la escala de profundidad
+ const iy=z.y+z.r*.95-z.r*4.5*spriteScale(z.y)-12; // sobre la cabeza, con la escala de profundidad
  if(z.kind==='fast'){ // galones hacia ti: viene rápido
   const a=Math.atan2(G.p.y-z.y,G.p.x-z.x);
   x.translate(z.x,iy);x.rotate(a);x.strokeStyle='#ffd23b';x.lineWidth=2.5;x.lineCap='round';
@@ -124,7 +124,7 @@ function vignette(){
 export function draw(dt: number){
 x.save();if(G.shake>0){const o=shakeOffset(G.now,G.shake);x.translate(G.W/2+o.x,G.H/2+o.y);x.rotate(o.r);x.translate(-G.W/2,-G.H/2);G.shake=decayShake(G.shake,dt)}
 x.drawImage(S,0,0);drawLampFloor();
-const drawObs=(o:{x:number,y:number})=>{const m=[IMG.crate,IMG.bush,IMG.rock][th()];if(m.width){const h=66*depthScale(o.y,G.H),w=h*m.width/m.height;x.save();x.fillStyle='rgba(0,0,0,.48)';x.beginPath();x.ellipse(o.x+5,o.y+24,Math.max(24,w*.42),10,0,0,TAU);x.fill();x.drawImage(m,o.x-w/2,o.y-h/2-4,w,h);x.fillStyle='rgba(255,214,150,.10)';x.beginPath();x.ellipse(o.x-6,o.y-16,17,8,-.5,0,TAU);x.fill();x.restore()}};
+const drawObs=(o:{x:number,y:number,r:number})=>{const m=[IMG.crate,IMG.bush,IMG.rock][th()];if(m.width){const k=o.r/24,h=66*k*depthScale(o.y,G.H),w=h*m.width/m.height;x.save();x.fillStyle='rgba(0,0,0,.48)';x.beginPath();x.ellipse(o.x+5*k,o.y+24*k,Math.max(24*k,w*.42),10*k,0,0,TAU);x.fill();x.drawImage(m,o.x-w/2,o.y-h/2-4*k,w,h);x.fillStyle='rgba(255,214,150,.10)';x.beginPath();x.ellipse(o.x-6*k,o.y-16*k,17*k,8*k,-.5,0,TAU);x.fill();x.restore()}};
 for(const q of G.fx.acid||[])circle(x,q.x,q.y,7,'#9dff3b');
 for(const z of G.Z)if(z.rush>.6){x.strokeStyle='#ff3b30';x.lineWidth=4;x.setLineDash([10,8]);x.beginPath();x.moveTo(z.x,z.y);x.lineTo(G.p.x,G.p.y);x.stroke();x.setLineDash([])}
 // Furia del Capataz: carril rojo de la carga telegrafiada (la
@@ -146,7 +146,7 @@ for(const d of G.D){const[n,col]=PW[d.k];const pr=11+Math.sin(G.now*6)*2;const h
 // la y de los pies; quien está delante tapa a quien está detrás.
 type Actor={y:number,draw:()=>void};
 const actors:Actor[]=[];
-for(const o of obs())actors.push({y:o.y+24,draw:()=>drawObs(o)});
+for(const o of obs())actors.push({y:o.y+o.r,draw:()=>drawObs(o)});
 for(const z of G.Z)actors.push({y:z.y+z.r*.95,draw:()=>{kindMarker(z);zombie(z,z.hit>0?'#ffffffcc':G.fx.hielo>0?'rgba(140,220,255,.35)':z.boss&&z.bossState==='exposed'?'rgba(255,196,80,.38)':z.boss&&z.enraged?'rgba(255,45,30,.36)':z.kind==='sapper'?'rgba(253,104,57,.45)':'')}});
 if(G.fx.clon>0)for(const k of[-60,60])actors.push({y:G.p.y+14,draw:()=>{x.globalAlpha=.6;body({x:G.p.x+k,y:G.p.y},G.p.va??G.p.a,14);x.globalAlpha=1}});
 actors.push({y:G.p.y+15,draw:()=>{x.globalAlpha=G.fx.inv>0&&Math.sin(G.now*30)>0?.55:1;body(G.p,G.p.a,G.fx.gigante>0?38:15);x.globalAlpha=1}});

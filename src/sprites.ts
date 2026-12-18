@@ -1,4 +1,4 @@
-import { GAIT, depthScale, frameIndex, lungePose, poseFor } from './anim';
+import { GAIT, frameIndex, lungePose, poseFor, spriteScale } from './anim';
 import { SHOP, SV, blood, th } from './classic';
 import { beginEncounter, circle, clearHints, showEncounter, showNextHint, siege } from './core';
 import { configureKit, home, logScreen, newRun, nightRoad, placeFuse, rank, rogueBegin, rogueCount, rogueDash } from './expedition';
@@ -39,7 +39,7 @@ export function zombie(z: Zombie, col: string) {
   const i = zombieFrame(z); if (!i.complete || !i.width) return;
   const g = GAIT[z.kind], frozen = G.fx.hielo > 0, pose = poseFor(z, g, frozen ? 0 : G.now, z.ph);
   const k = Math.min(1.8, z.r / 13), va = z.va ?? Math.atan2(G.p.y - z.y, G.p.x - z.x);
-  const depth = depthScale(z.y, G.H);
+  const depth = spriteScale(z.y);
   const lunge = lungePose(z.atkT || 0) * g.lunge * (z.atkAmt || 0) * k;
   const hitK = Math.max(0, Math.min(1, z.hit / .13)), hitA = z.hitA ?? va;
   const flip = flipFor(z.mvx, va);
@@ -71,7 +71,7 @@ export function zombie(z: Zombie, col: string) {
    fogonazo y el cono de linterna nazcan del arma y no del
    centro del personaje. */
 export function playerMuzzle(r = 15) {
-  const va = G.p.va ?? G.p.a, flip = Math.cos(va) < 0 ? -1 : 1, depth = depthScale(G.p.y, G.H);
+  const va = G.p.va ?? G.p.a, flip = Math.cos(va) < 0 ? -1 : 1, depth = spriteScale(G.p.y);
   const h = r * 4.5 * depth, feet = G.p.y + r * .95;
   return {
     x: G.p.x + flip * h * .42 * Math.abs(Math.cos(va)) + Math.cos(va) * 10,
@@ -81,7 +81,7 @@ export function playerMuzzle(r = 15) {
 }
 export function body(o: Vec, a: number, r: number) {
   const pose = poseFor(G.p, GAIT.player, G.now, 0), k = r / 15, va = o === G.p ? (G.p.va ?? a) : a;
-  const depth = depthScale(o.y, G.H);
+  const depth = spriteScale(o.y);
   // En movimiento, frames de avance; quieto apuntando, la pose
   // agachada de tiro de la hoja. Apunta él, no solo la linterna.
   const moving = (G.p.gaitAmt || 0) > .18;

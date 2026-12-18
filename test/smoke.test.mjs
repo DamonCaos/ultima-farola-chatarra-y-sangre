@@ -499,3 +499,12 @@ test('gráficos: sacudida suave, acotada y que se apaga sola', () => {
   assert.equal(s, 0);
   assert.ok(t < 1, `apagada en ${t.toFixed(2)} s`);
 });
+
+test('gráficos: el arte se reduce en pantallas pequeñas, con suelo', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  assert.equal(F.artScale(1280, 800), 1, 'escritorio: tamaño completo');
+  assert.equal(F.artScale(390, 664), .78, 'móvil vertical: reducido con suelo');
+  const tablet = F.artScale(768, 560);
+  assert.ok(tablet > .78 && tablet < 1, 'intermedio en tableta');
+});
