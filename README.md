@@ -27,8 +27,12 @@ o abre `index.html` en el navegador (los sprites cargan como archivos, así que 
 ```
 index.html          Estructura de la página
 css/style.css       Estilos
-js/game.js          Lógica del juego por secciones: estado y guardado,
-                    expedición, variantes clásicas, bucle y dibujo
+js/core.js          Estado global, guardado versionado y utilidades
+js/expedition.js    Modo principal: kits, contratos, taller y oleadas
+js/sprites.js       Carga de sprites y tintes
+js/classic.js       Variantes clásicas: mejoras, powerups y tienda
+js/loop.js          Bucle de juego con delta-time
+js/render.js        Dibujo y legibilidad en pantalla
 assets/sprites/     Sprites PNG
 ```
 
