@@ -1,13 +1,13 @@
 import { PW, obs, th } from './classic';
 import { circle, drawEncounter, drawWeather, hint } from './core';
-import { drawLampFloor, drawLampGlow, drawLampSigns, paintRogue, renderHUD } from './expedition';
+import { drawLampFloor, drawLampGlow, drawLampSigns, loc, paintRogue, renderHUD } from './expedition';
 import { update } from './loop';
 import { IMG, body, zombie } from './sprites';
 import { G, R, REDUCED, S, TAU, db, x } from './state';
 import type { Zombie } from './types';
 
 /* ===== Legibilidad: qué es cada zombi, qué amenaza y qué toca aprender ===== */
-export const KIND: Record<string, { c: string; w: number }> = {fast:{c:'#ffd23b',w:2.5},brute:{c:'#b388ff',w:4},spit:{c:'#69f06e',w:2.5},sapper:{c:'#ff5a3c',w:3},boss:{c:'#ff3b30',w:5}};
+export const KIND: Record<string, { c: string; w: number }> = {fast:{c:'#ffd23b',w:2.5},brute:{c:'#b388ff',w:4},spit:{c:'#69f06e',w:2.5},sapper:{c:'#ff5a3c',w:3},boss:{c:'#ff3b30',w:5},dimmer:{c:'#7f8fff',w:3}};
 export function kindMarker(z: Zombie){
  const k=KIND[z.kind];if(!k&&!z.spit)return;
  x.save();
@@ -28,6 +28,13 @@ export function kindMarker(z: Zombie){
  }else if(z.kind==='sapper'){ // aviso: va a por el poste
   x.fillStyle='#ff5a3c';x.beginPath();x.moveTo(z.x,iy-9);x.lineTo(z.x+9,iy+6);x.lineTo(z.x-9,iy+6);x.closePath();x.fill();
   x.fillStyle='#fff';x.font='900 11px system-ui';x.textAlign='center';x.fillText('!',z.x,iy+4);
+ }else if(z.kind==='dimmer'){ // luna índigo; si canaliza, haz hacia la farola
+  if(z.channel){
+   const l=loc();x.save();x.globalAlpha=.35+.25*Math.sin(G.now*10);x.strokeStyle='#7f8fff';x.lineWidth=2;x.setLineDash([6,8]);
+   x.beginPath();x.moveTo(z.x,z.y);x.lineTo(l.x,l.y-24);x.stroke();x.setLineDash([]);x.restore();
+  }
+  x.fillStyle='#aebaff';x.beginPath();x.arc(z.x,iy+1,7,0,TAU);x.fill();
+  x.fillStyle='#141a2e';x.beginPath();x.arc(z.x+3.5,iy-1,6,0,TAU);x.fill();
  }else if(z.kind==='boss'){ // corona de púas girando
   x.translate(z.x,z.y);x.rotate(G.now*1.2);x.fillStyle='#ff3b30';x.globalAlpha=.85;
   for(let i=0;i<8;i++){x.rotate(TAU/8);x.beginPath();x.moveTo(z.r+7,-5);x.lineTo(z.r+16,0);x.lineTo(z.r+7,5);x.closePath();x.fill()}
@@ -53,16 +60,18 @@ export function teachWave(){
    hint('dash','Esquiva con ⚡ o Espacio para salir de un cerco');
    if(G.runR&&G.runR.kit==='marks')hint('kit','Tus críticos marcan: el marcado explota al morir');
    if(G.runR&&G.runR.kit==='drone')hint('kit','El dron recoge chatarra y entra en sobrecarga');
+   if(G.runR&&G.runR.kit==='keeper')hint('kit','Tu luz llega más lejos: esquiva junto a zombis para alimentarla');
   }
  }
 }
 export function drawOverlays(){
  // Amenaza a la farola fuera de pantalla: indicador en el borde.
  for(const z of G.Z){
-  if(!z.sapper||(z.x>-10&&z.x<G.W+10&&z.y>-10&&z.y<G.H+10))continue;
+  const threat=z.sapper||z.kind==='dimmer';
+  if(!threat||(z.x>-10&&z.x<G.W+10&&z.y>-10&&z.y<G.H+10))continue;
   const cx=Math.max(20,Math.min(G.W-20,z.x)),cy=Math.max(76,Math.min(G.H-20,z.y));
   x.save();x.globalAlpha=.7+.3*Math.sin(G.now*9);
-  circle(x,cx,cy,13,'#ff5a3c');x.fillStyle='#fff';x.font='900 14px system-ui';x.textAlign='center';x.fillText('!',cx,cy+5);
+  circle(x,cx,cy,13,z.kind==='dimmer'?'#7f8fff':'#ff5a3c');x.fillStyle='#fff';x.font='900 14px system-ui';x.textAlign='center';x.fillText(z.kind==='dimmer'?'☾':'!',cx,cy+5);
   x.restore();
  }
  if(G.fx.flank){
@@ -107,7 +116,7 @@ for(const o of obs()){const m=[IMG.crate,IMG.bush,IMG.rock][th()];if(m.width){ci
 for(const q of G.fx.acid||[])circle(x,q.x,q.y,7,'#9dff3b');
 for(const z of G.Z)if(z.rush>.6){x.strokeStyle='#ff3b30';x.lineWidth=4;x.setLineDash([10,8]);x.beginPath();x.moveTo(z.x,z.y);x.lineTo(G.p.x,G.p.y);x.stroke();x.setLineDash([])}
 for(const d of G.D){const[n,col]=PW[d.k];x.shadowBlur=18;x.shadowColor=col;circle(x,d.x,d.y,11+Math.sin(G.now*6)*2,col);x.shadowBlur=0;x.fillStyle='#fff';x.font='700 11px system-ui';x.textAlign='center';x.fillText(n,d.x,d.y-18)}
-for(const z of G.Z){kindMarker(z);zombie(z,z.hit>0?'#ffffffcc':z.kind==='boss'?'#c0201088':z.kind==='fast'?'#e0c02066':z.kind==='brute'?'#70309088':z.spit?'#20e02099':z.kind==='sapper'?'#fd68398a':'');}
+for(const z of G.Z){kindMarker(z);zombie(z,z.hit>0?'#ffffffcc':z.kind==='boss'?'#c0201088':z.kind==='fast'?'#e0c02066':z.kind==='brute'?'#70309088':z.spit?'#20e02099':z.kind==='sapper'?'#fd68398a':z.kind==='dimmer'?'#4656b899':'');}
 if(G.fx.clon>0){x.globalAlpha=.6;for(const k of[-60,60])body({x:G.p.x+k,y:G.p.y},G.p.a,14,0);x.globalAlpha=1}
 if(G.fx.laser>0){const a=G.now*3.5,L=G.W+G.H;x.lineWidth=14;x.strokeStyle='#ff202088';x.beginPath();x.moveTo(G.p.x-Math.cos(a)*L,G.p.y-Math.sin(a)*L);x.lineTo(G.p.x+Math.cos(a)*L,G.p.y+Math.sin(a)*L);x.stroke();x.lineWidth=4;x.strokeStyle='#fff';x.stroke()}
 if(G.fx.trail)for(const tr of G.fx.trail){x.globalAlpha=Math.max(0,tr.t*1.6);circle(x,tr.x,tr.y,13,'#9fd0ff')}
