@@ -271,8 +271,3 @@ export function tickBoss(dt: number) {
   }
   return true;
 }
-
-/* ¿Está expuesto tras fallar la carga? Lo usa el daño entrante. */
-export function bossExposed(z: Zombie) {
-  return !!z.boss && z.bossState === 'exposed';
-}

@@ -561,3 +561,13 @@ test('disparo: el Apagador canalizando y el del poste tienen prioridad', () => {
   assert.ok(F.targetScore(normal, 40) < F.targetScore(dimmer, 300), 'uno encima sigue ganando');
   assert.equal(F.targetScore({ kind: 'dimmer', channel: false }, 300), 300, 'sin canalizar, sin prioridad');
 });
+
+test('torreta y clones apuntan al zombi vivo más cercano', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  const lejos = { x: 900, y: 900, hp: 10 }, cerca = { x: 110, y: 100, hp: 10 }, muerto = { x: 101, y: 100, hp: 0 };
+  F.G.Z = [lejos, muerto, cerca];
+  assert.equal(F.nearestZombie({ x: 100, y: 100 }), cerca);
+  F.G.Z = [];
+  assert.equal(F.nearestZombie({ x: 0, y: 0 }), undefined);
+});

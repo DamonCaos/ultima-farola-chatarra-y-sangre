@@ -21,7 +21,7 @@ import {
   waveSizeFor,
   zombieHpFor,
 } from './expedition';
-import { targetScore, tickRescue } from './loop';
+import { nearestZombie, targetScore, tickRescue } from './loop';
 import { spitMarkerRadius, teachWave } from './render';
 import { classicZombieHpFor, expectedOrbsFor, hurt, orbNeedFor } from './classic';
 import { CORPSE_TIME, corpseAlpha, corpseFall, dash, dashAngle, pause, play, size } from './sprites';
@@ -91,6 +91,7 @@ import { frameSteps, loop } from './render';
   frameSteps,
   dashAngle,
   targetScore,
+  nearestZombie,
 };
 
 addEventListener('keydown', (e) => {

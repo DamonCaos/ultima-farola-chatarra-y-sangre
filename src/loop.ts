@@ -156,6 +156,22 @@ export function tickRescue(dt: number) {
   return rescued;
 }
 
+/* Zombi vivo más cercano a un punto (torreta y clones apuntaban
+   siempre a G.Z[0], el más antiguo, aunque estuviera lejos o fuera
+   de pantalla). */
+export function nearestZombie(o: { x: number; y: number }) {
+  let best: Zombie | undefined,
+    bd = 1e18;
+  for (const z of G.Z) {
+    if (z.hp <= 0) continue;
+    const d = (z.x - o.x) ** 2 + (z.y - o.y) ** 2;
+    if (d < bd) {
+      bd = d;
+      best = z;
+    }
+  }
+  return best;
+}
 /* Prioridad del disparo automático: el Apagador canalizando y el
    que va a por el poste cuentan como si estuvieran mucho más cerca
    (el juego te pide priorizarlos y no podías), y el Capataz expuesto
@@ -289,9 +305,11 @@ export function update(dt: number) {
   if (G.fx.torreta > 0 && (G.fx.tt = (G.fx.tt || 0) - dt) <= 0 && G.Z.length) {
     G.fx.tt = 0.2;
     const o = G.fx.pos,
-      z = G.Z[0],
-      a = Math.atan2(z.y - o.y, z.x - o.x);
-    G.B.push({ x: o.x, y: o.y, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, n: 0, seen: new Set() });
+      z = nearestZombie(o);
+    if (z) {
+      const a = Math.atan2(z.y - o.y, z.x - o.x);
+      G.B.push({ x: o.x, y: o.y, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, n: 0, seen: new Set() });
+    }
   }
   if (G.fx.iman > 0)
     G.D.forEach((d) => {
@@ -422,7 +440,9 @@ export function update(dt: number) {
     G.fx.ct = G.p.rate;
     for (const k of [-60, 60]) {
       const o = { x: G.p.x + k, y: G.p.y },
-        a = Math.atan2(G.Z[0].y - o.y, G.Z[0].x - o.x);
+        z = nearestZombie(o);
+      if (!z) continue;
+      const a = Math.atan2(z.y - o.y, z.x - o.x);
       G.B.push({
         x: o.x,
         y: o.y,

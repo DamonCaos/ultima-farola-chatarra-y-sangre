@@ -1,3 +1,4 @@
+import { BOSS_FURY } from './boss';
 import { hint, siege, siegeEntry } from './core';
 import { home, rogueEnemy, rogueKill } from './expedition';
 import { beep, screen } from './sprites';
@@ -291,7 +292,7 @@ export function expectedOrbsFor(wave: number, waveSize: number) {
 }
 export function hurt(z: Zombie, d: number) {
   if (z.hp <= 0) return;
-  if (z.boss && z.bossState === 'exposed') d *= 1.5; // expuesto tras fallar la carga (boss.ts)
+  if (z.boss && z.bossState === 'exposed') d *= BOSS_FURY.exposedDamageMult; // expuesto tras fallar la carga (boss.ts)
   z.hp -= d;
   z.hit = 0.13;
   blood(z.x, z.y - z.r * 1.1, '#a3121c', 3, z.hitA);
@@ -322,9 +323,12 @@ export function hurt(z: Zombie, d: number) {
       G.p.kc = 0;
       G.p.need = orbNeedFor(G.wave) + (R() < 0.5 ? 0 : 2);
       const k = pool();
+      // Un poco hacia ti: la chatarra cae justo donde murió y, como
+      // las dos cuentas de bajas suelen coincidir, el orbe quedaba debajo.
+      const toP = Math.atan2(G.p.y - z.y, G.p.x - z.x);
       G.D.push({
-        x: Math.max(20, Math.min(G.W - 20, z.x)),
-        y: Math.max(20, Math.min(G.H - 20, z.y)),
+        x: Math.max(20, Math.min(G.W - 20, z.x + Math.cos(toP) * 30)),
+        y: Math.max(20, Math.min(G.H - 20, z.y + Math.sin(toP) * 30)),
         k: !z.boss && R() < 0.18 ? 'vida' : k[(R() * k.length) | 0],
       });
       G.D = G.D.slice(-8);

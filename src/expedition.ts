@@ -625,7 +625,7 @@ export function rogueFail() {
       (q.practice
         ? 'Práctica: sin fichas'
         : q.bonus
-          ? 'Has perdido las ' + q.earned + ' fichas en juego.'
+          ? 'Has perdido las ' + Math.round(q.earned * fichaMult()) + ' fichas en juego.'
           : n + ' fichas al almacén.'),
     [
       ['Otra expedición', () => pickKit(q.practice)],
