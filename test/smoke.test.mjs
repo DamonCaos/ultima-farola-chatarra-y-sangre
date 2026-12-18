@@ -159,3 +159,29 @@ test('un aviso durante la pausa espera a que se reanude', () => {
   assert.equal(F.G.modal, null);
   assert.equal(F.G.modalQ.length, 1);
 });
+
+test('balance: oleadas largas con duración estimada suficiente', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  // Enemigos por oleada: de 24 en la 1 a 68 en la 12.
+  assert.equal(F.waveSizeFor(1, null, 'normal'), 24);
+  assert.equal(F.waveSizeFor(6, null, 'normal'), 44);
+  assert.equal(F.waveSizeFor(12, null, 'normal'), 68);
+  assert.ok(F.waveSizeFor(6, null, 'pesadilla') > F.waveSizeFor(6, null, 'normal'));
+  // Duración estimada por spawn: temprana >= 40 s, media >= 60 s.
+  const span = (w) => F.waveSizeFor(w, null, 'normal') * F.spawnInterval(w, null, 'normal');
+  assert.ok(span(1) >= 40, `oleada 1: ${span(1)}s de spawn`);
+  assert.ok(span(6) >= 60, `oleada 6: ${span(6)}s de spawn`);
+  assert.ok(span(12) >= 70, `oleada 12: ${span(12)}s de spawn`);
+});
+
+test('balance: la luz drena si te alejas y la chatarra la devuelve', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  assert.ok(F.lampDrain(1, 'normal', false) > 1.5);
+  assert.ok(F.lampDrain(12, 'normal', false) > 3);
+  assert.ok(F.lampDrain(6, 'normal', true) < F.lampDrain(6, 'normal', false) / 2);
+  assert.ok(F.lampDrain(6, 'pesadilla', false) > F.lampDrain(6, 'normal', false));
+  assert.equal(F.scrapLightGain(2), 8);
+  assert.ok(F.scrapLightGain(3) > F.scrapLightGain(2));
+});
