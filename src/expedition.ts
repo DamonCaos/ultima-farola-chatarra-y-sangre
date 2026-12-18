@@ -1,0 +1,450 @@
+import { SV, blood, hurt, save, shop } from './classic';
+import { blackout, circle, hint, siege, streetDetails, trialMenu, vision } from './core';
+import { beep, best, ground, next, screen, start } from './sprites';
+import { G, R, S, SIEGE_COUNT, TAU, hud, loadSave, menu, s, storeSave, x } from './state';
+import type { Kit, KitId, Difficulty, MenuOption, Meta, Run, ScrapDrop, Vec, Zombie, Upgrade } from './types';
+
+/* ===== Expedición (modo principal): kits, contratos, taller ===== */
+export const KITS: Record<KitId, Kit> = {
+ marks:{name:'Piromante',line:'Los críticos marcan; los marcados revientan al morir.',color:'#ff9c6f',fee:0},
+ coil:{name:'Bobina',line:'Esquiva para cargar la farola; al llenarla descarga rayos.',color:'#8ff9f3',fee:4},
+ drone:{name:'Chatarrero',line:'El dron recoge chatarra y la convierte en sobrecarga.',color:'#d7a4ff',fee:7}
+};
+export const CONTRACTS: Record<number, [string, string, string][]> = {
+ 3:[['blackout','Apagón','Menos alcance y dos relés. Premio: una evolución.'],['swarm','Doble horda','Muchos más cuerpos, menos vida por cabeza. +9 chatarra al ganar.']],
+ 6:[['siege','Asedio','Protege el poste de los zombis rojos. Premio: una evolución.'],['quick','Carrera de muertos','Muchos enemigos rápidos y frágiles. +12 chatarra al ganar.']],
+ 9:[['acid','Lluvia ácida','Las zonas verdes estallan tras un aviso. Premio: una evolución.'],['swarm','La avalancha','Una masa de rápidos y blindados. +15 chatarra al ganar.']]
+};
+export function rootMeta(): Meta {
+ const base: Meta = {bank:0,best:0,opened:{marks:true,coil:false,drone:false},wins:0};
+ const d=loadSave<Meta & Record<string, unknown>>('farolaRogue3',null,d=>d&&Number.isFinite(d.bank)&&Number.isFinite(d.best)&&d.opened&&typeof d.opened==='object');
+ if(!d)return base;
+ return {bank:Math.max(0,Math.floor(d.bank)),best:Math.max(0,Math.min(13,Math.floor(d.best))),
+  wins:Number.isFinite(d.wins)?Math.max(0,Math.floor(d.wins)):0,
+  opened:{marks:true,coil:!!d.opened.coil,drone:!!d.opened.drone}};
+}
+export const META: Meta = rootMeta();
+export function saveR(){storeSave('farolaRogue3',META)}
+export function newRun(kit: KitId,practice: boolean,diff: Difficulty | undefined): Run {return {kit,practice,diff:diff||G.diffSel,bursts:[],bossDone:false,scrap:practice?22:0,earned:0,cleared:0,paid:false,
+ active:null,waveSize:0,lvl:{},ev:{},drops:[],arcs:[],rings:[],debt:[],motes:[],meter:0,
+ bonus:false,cool:0,acid:0,over:0,drone:null,serial:0,invest:0,chain:0,chainTime:0,peak:0,contracts:0}}
+export function rank(k: string){return G.runR?.lvl[k]||0}
+export function fichaMult(){return G.runR&&G.runR.diff==='pesadilla'?1.5:1}
+export function diffF(){return G.runR&&G.runR.diff==='pesadilla'?1.22:1}
+export function configureKit(){
+ G.lamp.installed=3;G.lamp.energy=100;
+ if(G.runR.kit==='marks'){G.p.crit=.24;G.p.dmg=15}
+ if(G.runR.kit==='coil'){G.p.dmg=13;G.p.rate=.39}
+ if(G.runR.kit==='drone'){G.p.dmg=13;G.p.sp=172}
+ if(G.runR.practice){const e=evolutionList()[0];G.runR.ev[e[0]]=true;}
+}
+export function classicMenu(){G.state='menu';screen('Variantes clásicas','El juego original, como variantes: la campaña de fusibles de seis oleadas, el modo sin final y el banco de pruebas del apagón y el asedio.',[['Variante · Campaña de fusibles',()=>start('mission')],['Variante · Oleadas sin final',()=>start('endless'),'aux'],['Banco de pruebas · oleadas 3 y 6',trialMenu,'aux'],['Tienda clásica',shop,'aux'],['Volver al inicio',home,'aux']])}
+export function addLock(i: number,disabled: boolean){const b=menu.querySelectorAll('button')[i];if(b&&disabled)b.disabled=true}
+export function pickKit(practice: boolean){
+ G.state='menu';G.p=undefined;hud.innerHTML='';G.lastHUD='';G.lamp=null;G.runR=null;
+ const keys=Object.keys(KITS) as KitId[],choices: MenuOption[] = keys.map(k=>{
+  const o=KITS[k],locked=!practice&&!META.opened[k];
+  return [o.name+(locked?' · desbloquear '+o.fee+' fichas':'')+' · '+o.line,()=>{
+   if(locked){if(META.bank<o.fee)return;META.bank-=o.fee;META.opened[k]=true;saveR();pickKit(false);return}
+   start('rogue',0,k,practice)
+  }]
+ });
+ screen(practice?'Laboratorio':'Elige build',practice?'Los tres kits están disponibles con una evolución y 22 de chatarra. No se ganan fichas.':'Fichas: '+META.bank+' · Récord: '+META.best+'/13. Desbloqueas formas de jugar, no mejoras de fuerza permanentes. '+(G.diffSel==='pesadilla'?'Pesadilla: más cuerpos, más daño, +50% de fichas.':'Normal ya aprieta; Pesadilla paga +50% de fichas.'),
+ [...choices,['Dificultad: '+(G.diffSel==='pesadilla'?'PESADILLA · +50% fichas':'Normal')+' — tocar para cambiar',()=>{G.diffSel=G.diffSel==='pesadilla'?'normal':'pesadilla';pickKit(practice)},'aux'],['Volver al inicio',home,'aux']]);
+ keys.forEach((k,i)=>addLock(i,!practice&&!META.opened[k]&&META.bank<KITS[k].fee));
+}
+export function evolutionList(): [string, string, string][] {
+ if(G.runR.kit==='marks')return [
+ ['chain','Reacción en cadena','Las explosiones marcan al siguiente grupo antes de dañarlo.'],
+ ['volatile','Metralla','Los marcados detonan más fuerte y dejan metralla que atraviesa la horda.']];
+ if(G.runR.kit==='coil')return [
+ ['loop','Bucle de retorno','Cada baja de una descarga recarga la bobina y acorta la siguiente esquiva.'],
+ ['fork','Arco bifurcado','La descarga salta a objetivos fuera del círculo de la farola.']];
+ return [
+ ['recycle','Reciclaje bélico','Cada recogida dispara metralla y acelera el dron durante la sobrecarga.'],
+ ['swarmDrone','Doble dron','Dos drones barren lados opuestos y la sobrecarga dura más.']];
+}
+export const COMMON: Upgrade[] = [
+ ['dmg','Munición pesada','+4 daño',7,3,()=>G.p.dmg+=4],
+ ['cad','Alimentación rápida','Disparas más rápido',8,3,()=>G.p.rate*=.87],
+ ['dash','Botas de impulso','Esquivas con más frecuencia',7,2,()=>{}],
+ ['hp','Blindaje de calle','+16 vida máxima, recuperas 25',8,2,()=>{G.p.max+=16;G.p.hp=Math.min(G.p.max,G.p.hp+25)}],
+ ['pierce','Munición perforante','Atraviesas un enemigo más',9,2,()=>G.p.pierce++],
+ ['barrel','Segundo cañón','Un proyectil extra por ataque',18,2,()=>G.p.shots++]
+];
+export const SPECIAL: Record<KitId, Upgrade[]> = {
+ marks:[['crit','Punto débil','+9% crítico',6,3,()=>G.p.crit+=.09],['blast','Mecha larga','Mayor radio y daño de explosión',9,3,()=>{}]],
+ coil:[['wire','Condensador','+10 carga por esquiva',6,3,()=>{}],['field','Bobinado ancho','+18 al radio de descarga y más daño',9,3,()=>{}]],
+ drone:[['range','Antena de rapiña','Mayor alcance de recogida',6,3,()=>{}],['motor','Rotor rápido','Dron más rápido y preciso',9,3,()=>{}]]
+};
+export function evolveCost(){return 24+Object.keys(G.runR.ev).length*8}
+export function evolutionShop(free: boolean=false){
+ G.state='evoMenu';const entries=evolutionList().filter(([key])=>!G.runR.ev[key]),cost=evolveCost();
+ if(!entries.length){if(free)G.runR.scrap+=16;workbench();return}
+ screen('Evolución',free?'Contrato completado. Elige lo que hará tu build a partir de ahora.':'Chatarra: '+G.runR.scrap+' · Esta evolución cuesta '+cost+'.',
+ [...entries.map(([key,name,detail]): MenuOption=>[name+' · '+detail,()=>{
+  if(!free&&G.runR.scrap<cost)return;
+  if(!free){G.runR.scrap-=cost;G.runR.invest+=cost}
+  G.runR.ev[key]=true;workbench()
+ }]),[free?'Cambiar premio por 16 de chatarra':'Volver al taller',()=>{if(free)G.runR.scrap+=16;workbench()},'aux']]);
+ if(!free)entries.forEach((_,i)=>addLock(i,G.runR.scrap<cost));
+}
+export function workbench(){
+ G.state='work';
+ const opts=[...SPECIAL[G.runR.kit],...COMMON].filter(([key,,,,max])=>rank(key)<max);
+ // The kit upgrades stay put; the common stock rotates with each wave.
+ const kit=opts.filter(x=>SPECIAL[G.runR.kit].includes(x)), common=opts.filter(x=>COMMON.includes(x));
+ const turn=common.length?(G.wave*2)%common.length:0;
+ const offers=[...kit,...common.slice(turn).concat(common.slice(0,turn)).slice(0,2)];
+ const canEvolve=evolutionList().some(([k])=>!G.runR.ev[k]);
+ const labels: [string, () => void, number][] = offers.map(([key,name,detail,base,max,apply])=>{
+  const cost=base+rank(key)*4;
+  return [name+' · '+cost+' ⛭ · '+detail,()=>{
+   if(G.runR.scrap<cost||rank(key)>=max)return;
+   G.runR.scrap-=cost;G.runR.invest+=cost;G.runR.lvl[key]=rank(key)+1;apply();workbench()
+  },cost];
+ });
+ const nextTitle=G.wave===12?'Decidir si extraer':CONTRACTS[G.wave+1]?'Elegir contrato':'Seguir · Oleada '+(G.wave+1);
+ screen('Taller de campaña','Chatarra: '+G.runR.scrap+' · Fichas en juego: '+Math.round(G.runR.earned*fichaMult())+' · Vida '+Math.ceil(G.p.hp)+'/'+G.p.max+'. Puedes comprar varias mejoras o ahorrar para evolucionar.'+(G.wave===1?' La evolución cuesta '+evolveCost()+' ⛭: aún no llegas, tú decides si guardas.':''),
+ [[nextTitle,()=>G.wave===12?bonusMenu():advanceRogue()] as MenuOption,...(canEvolve?[['Ver evoluciones · '+evolveCost()+' ⛭',()=>evolutionShop(false)] as MenuOption]:[]),
+ ...labels.map(([l,f]): MenuOption=>[l,f])]);
+ labels.forEach((x,i)=>addLock(i+(canEvolve?2:1),G.runR.scrap<x[2]));
+}
+export function advanceRogue(){
+ const offers=CONTRACTS[G.wave+1];
+ if(!offers){G.runR.active=null;next();return}
+ G.state='contract';
+ screen('Firma si te atreves','Oleada '+(G.wave+1)+'. Elige qué complicación te conviene según tu build.',
+ [...offers.map(([id,label,detail]): MenuOption=>[label+' · '+detail,()=>{G.runR.active=id;next()}]),['Volver al taller',workbench]]);
+}
+export function rogueCount(){return G.runR.waveSize}
+export function rogueBegin(){
+ const q=G.runR;
+ q.waveSize=q.active==='siege'?27:G.wave===13?36:8+Math.floor(G.wave*1.7)+(q.active==='swarm'?10:q.active==='quick'?4:0)+(q.diff==='pesadilla'?2:0);
+ q.bursts=[Math.ceil(q.waveSize*.66),Math.ceil(q.waveSize*.33)];q.bossDone=false;G.lamp.energy=Math.max(G.lamp.energy,72);
+ q.debt=[];q.acid=1.1;q.drops=[];q.rings=[];q.arcs=[];q.motes=[];
+ const label=CONTRACTS[G.wave]?.find(c=>c[0]===q.active)?.[1];
+ if(label)G.fx.msg={t:2.2,n:label,col:'#ffb980'};
+ if(G.wave===12||G.wave===13)G.fx.msg={t:2,n:G.wave===12?'El capataz':'DOBLE O NADA',col:'#ff9c76'};
+}
+export function rogueEnemy(z: Zombie){
+ const q=G.runR,r=R();
+ if(z.sapper){z.hp=(80+(z.push||0)*18)*diffF();z.sp=82+(z.push||0)*7;z.max=z.hp;return}
+ z.hp=(23+G.wave*4.1)*(q.active==='swarm'?.73:1)*diffF();
+ z.sp=(54+Math.min(56,G.wave*4.6)+r*14)*(q.diff==='pesadilla'?1.08:1);
+ if(q.active==='quick'||(G.wave>=3&&r<.28)){z.r=11;z.hp*=.72;z.sp*=1.38;z.kind='fast';z.shirt='#96814a'}
+ else if(G.wave>=5&&r>.84){z.r=19;z.hp*=1.85;z.sp*=.72;z.kind='brute'}
+ if((G.wave===12||G.wave===13)&&!q.bossDone&&G.left<=(G.wave===13?12:9)){
+  q.bossDone=true;
+  Object.assign(z,{boss:1,kind:'boss',r:35,hp:(G.wave===13?840:720)*diffF(),sp:72,col:'#e45b52'});z.sapper=false;
+  G.fx.msg={t:2.2,n:'EL CAPATAZ',col:'#ff5d4d'};G.shake=Math.max(G.shake,10);G.fx.stop=Math.max(G.fx.stop||0,.12);beep(55,.7,'sawtooth',.16);
+ }
+ z.max=z.hp;
+}
+export function rogueClear(){
+ const q=G.runR,active=q.active;
+ q.scrap+=Math.floor(q.drops.reduce((sum,d)=>sum+d.val,0)*.15)+1+Math.floor(G.wave/6);
+ q.drops=[];q.contracts+=active?1:0;q.active=null;q.cleared=G.wave;
+ if(G.wave===13){roguePayout(true);return}
+ q.earned+=G.wave%3===0?2:1;
+ if(G.wave===12)q.earned+=4;
+ G.p.hp=Math.min(G.p.max,G.p.hp+7);
+ if(active==='blackout'||active==='siege'||active==='acid'){evolutionShop(true);return}
+ if(active==='swarm'||active==='quick')q.scrap+=G.wave===3?9:G.wave===6?12:15;
+ workbench();
+}
+export function bonusMenu(){
+ G.state='bank';
+ screen('Doble o nada','La salida está libre. Puedes guardar '+Math.round(G.runR.earned*fichaMult())+' fichas o jugártelas todas en una última oleada. Si la superas, cobras '+Math.round(G.runR.earned*2*fichaMult())+'. Si caes, no cobras nada.',
+ [['Extraer · '+Math.round(G.runR.earned*fichaMult())+' fichas',()=>roguePayout(false)],['Jugar la oleada 13',()=>{G.runR.bonus=true;G.runR.active='bonus';G.p.hp=Math.min(G.p.max,G.p.hp+15);next()}],['Volver al taller',workbench]]);
+}
+export function payRogue(amount: number,won: boolean){
+ if(G.runR.paid)return;
+ G.runR.paid=true;
+ if(G.runR.practice)return;
+ META.bank+=amount;META.best=Math.max(META.best,G.runR.cleared);
+ if(won)META.wins++;
+ saveR();
+}
+export function roguePayout(doubled: boolean){
+ const q=G.runR,n=Math.round(q.earned*(doubled?2:1)*fichaMult());payRogue(n,true);G.state='royal';
+ screen(doubled?'Todo o nada: TODO':'Botín a salvo','Oleada '+q.cleared+' · '+(q.practice?'Práctica: sin fichas':n+' fichas al almacén')+' · '+q.contracts+' contratos · '+q.invest+' chatarra invertida.',
+ [['Nueva expedición',()=>pickKit(false)],['Volver al inicio',home]]);
+}
+export function rogueFail(){
+ const q=G.runR,n=q.bonus?0:Math.round(q.earned*fichaMult());payRogue(n,false);G.state='over';
+ screen(q.bonus?'El doble o nada salió cruz':siege()&&G.lamp.guard.hp<=0?'Farola destruida':'Expedición terminada',
+ 'Oleada '+G.wave+' · '+q.cleared+' superadas · '+(q.practice?'Práctica: sin fichas':q.bonus?'Has perdido las '+q.earned+' fichas en juego.':n+' fichas al almacén.'),
+ [['Otra expedición',()=>pickKit(q.practice)],['Volver al inicio',home]]);
+}
+
+
+export function etaCircle(x0: number,y0: number,r: number,col: string,time: number=.52){G.runR.rings.push({x:x0,y:y0,r,col,t:time,max:time});if(G.runR.rings.length>32)G.runR.rings.shift()}
+export function rogueHit(z: Zombie){
+ const q=G.runR,crit=R()<G.p.crit;
+ if(crit&&q.kit==='marks')z.mark=true;
+ const damage=G.p.dmg*(G.fx.furia>0?3:1)*(crit?2.45:1);
+ if(crit){G.fx.stop=Math.max(G.fx.stop||0,.045);G.shake=Math.max(G.shake,3);if(q.motes.length<25)q.motes.push({x:z.x,y:z.y-18,t:.6,label:'¡'+Math.round(damage)+'!'})}
+ if(crit&&q.kit==='marks'&&q.motes.length<24)q.motes.push({x:z.x,y:z.y-15,t:.58,label:Math.round(damage)});
+ hurt(z,damage);
+}
+export function rogueDash(){
+ const q=G.runR;if(q.kit!=='coil')return;
+ q.meter=Math.min(100,q.meter+43+rank('wire')*10);
+ const c=loc();
+ etaCircle(c.x,c.y,43,'#a4ffef',.34);
+ if(q.meter>=100)discharge();
+}
+export function discharge(){
+ const q=G.runR;if(q.kit!=='coil')return;
+ q.meter=0;G.lamp.energy=Math.min(100,G.lamp.energy+25);
+ const c=loc(),rad=Math.min(270,Math.max(145,Math.min(G.W,G.H)*.39))+rank('field')*18;
+ const damage=42+G.wave*3+rank('field')*10;
+ let targets=G.Z.filter(z=>z.hp>0&&Math.hypot(z.x-c.x,z.y-c.y)<rad);
+ if(q.ev.fork)targets=targets.concat(G.Z.filter(z=>z.hp>0&&!targets.includes(z)).sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y)).slice(0,5));
+ etaCircle(c.x,c.y,rad,'#80ffe5',.63);const before=targets.filter(z=>z.hp>0).length;
+ for(const z of targets){q.arcs.push({a:c,b:{x:z.x,y:z.y},t:.24});hurt(z,damage)}
+ if(q.ev.loop){const killed=before-targets.filter(z=>z.hp>0).length;q.meter=Math.min(72,q.meter+killed*12);G.fx.dcd=Math.max(.15,G.fx.dcd-killed*.35)}
+ if(targets.length){beep(540,.17,'triangle',.11);G.fx.msg={t:.9,n:'Descarga · '+targets.length+' alcanzados',col:'#9bffed'}}
+}
+export function rogueKill(z: Zombie){
+ const q=G.runR;
+ if(++q.serial%3===0||z.boss||z.sapper){
+  q.drops.push({x:Math.max(12,Math.min(G.W-12,z.x)),y:Math.max(13,Math.min(G.H-13,z.y)),val:z.boss?12:z.sapper?3:2,t0:G.now});
+ }
+ if(q.kit==='coil'){q.meter=Math.min(99,q.meter+3);return}
+ if(q.kit!=='marks'||!z.mark)return;
+ const r=62+rank('blast')*16+(q.ev.volatile?18:0),d=(18+G.wave*2+rank('blast')*7)*(q.ev.volatile?1.55:1);
+ q.chain=(q.chainTime>0?q.chain:0)+1;q.chainTime=.85;q.peak=Math.max(q.peak,q.chain);
+ const target=G.Z.filter(o=>o.hp>0&&Math.hypot(z.x-o.x,z.y-o.y)<r);
+ etaCircle(z.x,z.y,r,'#ffa06d',.5);
+ if(q.ev.chain)for(const o of target)o.mark=true;
+ for(const o of target)hurt(o,d);
+ if(q.ev.volatile){const a=R()*TAU;for(let i=0;i<5;i++){
+  const k=a+i*TAU/5;G.B.push({x:z.x,y:z.y,vx:Math.cos(k)*460,vy:Math.sin(k)*460,n:2,seen:new Set,boom:false})
+ }}
+ if(q.chain===1||q.chain%4===0)beep(140,.14,'triangle',.09);
+}
+export function dronePoints(){
+ const q=G.runR,a=G.now*2.35,rad=39+rank('motor')*4;
+ const o={x:G.p.x+Math.cos(a)*rad,y:G.p.y+Math.sin(a)*rad};
+ return q.ev.swarmDrone?[o,{x:G.p.x-Math.cos(a)*rad,y:G.p.y-Math.sin(a)*rad}]:[o];
+}
+export function droneShot(o: Vec,amount: number){
+ const nearest=G.Z.filter(z=>z.hp>0&&z.x>0&&z.x<G.W&&z.y>0&&z.y<G.H&&Math.hypot(z.x-o.x,z.y-o.y)<(blackout()?vision()*.8:230+rank('motor')*15))
+ .sort((a,b)=>Math.hypot(a.x-o.x,a.y-o.y)-Math.hypot(b.x-o.x,b.y-o.y))[0];
+ if(!nearest)return;
+ G.runR.arcs.push({a:o,b:{x:nearest.x,y:nearest.y},t:.15,violet:1});hurt(nearest,amount);
+}
+export function takeScrap(d: ScrapDrop){
+ const q=G.runR;
+ q.scrap+=d.val;G.lamp.energy=Math.min(100,G.lamp.energy+5);blood(d.x,d.y,'#ffde8d',6);beep(840+R()*240,.07,'triangle',.03);
+ if(q.motes.length<25)q.motes.push({x:d.x,y:d.y-7,t:.53,label:'+'+d.val+' ⛭',scrap:true});
+ if(q.kit==='drone'){
+  q.meter+=d.val;
+  if(q.ev.recycle)droneShot(dronePoints()[0],9+rank('motor')*3);
+  if(q.meter>=8){q.meter%=8;q.over=Math.max(q.over,q.ev.swarmDrone?6:4.2);G.fx.msg={t:1,n:'¡Dron en sobrecarga!',col:'#e4aeff'};beep(770,.16,'triangle',.11)}
+ }
+}
+export function acidRain(dt: number){
+ const q=G.runR;if(q.active!=='acid')return;
+ q.acid-=dt;
+ if(q.acid<=0){q.acid=2.15;
+  q.debt.push({x:G.p.x,y:G.p.y,r:Math.min(66,Math.min(G.W,G.H)*.15),t:1.04,max:1.04,hit:false});
+  q.debt.push({x:Math.max(38,Math.min(G.W-38,G.p.x+G.p.mx*110+(R()-.5)*95)),y:Math.max(45,Math.min(G.H-45,G.p.y+G.p.my*110+(R()-.5)*95)),r:45,t:1.28,max:1.28,hit:false});
+ }
+ q.debt=q.debt.filter(o=>{o.t-=dt;
+  if(o.t<=0&&!o.hit){o.hit=true;
+   if(Math.hypot(G.p.x-o.x,G.p.y-o.y)<o.r&&!(G.fx.escudo>0||G.fx.dios>0||G.fx.inv>0)){G.p.hp-=17*G.p.arm;G.shake=7}
+   for(const z of G.Z)if(Math.hypot(z.x-o.x,z.y-o.y)<o.r)hurt(z,11);
+   blood(o.x,o.y,'#9bff54',17);beep(125,.18,'triangle',.05);
+  }
+  return o.t>-.36
+ });
+}
+export function tickRogue(dt: number){
+ const q=G.runR,isDrone=q.kit==='drone';q.chainTime-=dt;q.over-=dt;
+ if(!blackout()&&!siege()){
+  const l=loc(),nearLamp=Math.hypot(l.x-G.p.x,l.y-G.p.y)<58;
+  G.lamp.energy=Math.max(30,G.lamp.energy-(0.9+G.wave*.11)*(q.diff==='pesadilla'?1.3:1)*(nearLamp?.35:1)*dt);
+  if(G.lamp.energy<=34)hint('lampdim','La luz se estrecha: la chatarra que recoges la alimenta');
+ }
+ const drones=isDrone?dronePoints():[];
+ const unclaimed=q.drops;q.drops=[];q.drops.push(...unclaimed.filter(d=>{
+  const metric=(o: Vec)=>Math.hypot(o.x-d.x,o.y-d.y);
+  const target=drones.find(o=>metric(o)<90+rank('range')*31)||G.p;
+  const dist=metric(target);
+  if(dist<22){takeScrap(d);return false}
+  const magnet=isDrone&&target!==G.p ? 105+rank('range')*39 : 37;
+  if(dist<magnet){const speed=Math.min(1,dt*(target!==G.p?6:9));d.x+=(target.x-d.x)*speed;d.y+=(target.y-d.y)*speed}
+  return true;
+ }));
+ if(isDrone){q.cool-=dt;if(q.cool<=0){q.cool=Math.max(.16,(q.over>0?.30:.69)-rank('motor')*.08-(q.over>0&&q.ev.recycle?.09:0));for(const o of drones)droneShot(o,(8+G.wave*.9+rank('motor')*4)*(q.over>0?2.1:1))}}
+ acidRain(dt);
+ q.arcs=q.arcs.filter(o=>(o.t-=dt)>0);
+ q.rings=q.rings.filter(o=>(o.t-=dt)>0);
+ q.motes=q.motes.filter(o=>(o.t-=dt)>0);
+}
+export function paintRogue(){
+ const q=G.runR,col=KITS[q.kit].color;
+ x.save();
+ for(const d of q.drops){
+  const pulse=3.5+Math.sin(G.now*6+d.t0*3)*1.5;x.translate(d.x,d.y);x.rotate(Math.PI*.25);
+  x.shadowColor='#9ce1fa';x.shadowBlur=6;x.fillStyle='#ffde8d';x.fillRect(-pulse,-pulse,pulse*2,pulse*2);x.rotate(-Math.PI*.25);x.translate(-d.x,-d.y);
+ }
+ x.shadowBlur=0;
+ if(q.kit==='marks')for(const z of G.Z)if(z.mark){x.fillStyle='#ff9f6b';x.beginPath();x.moveTo(z.x-4,z.y-z.r-5);x.lineTo(z.x+4,z.y-z.r-5);x.lineTo(z.x,z.y-z.r-12);x.closePath();x.fill()}
+ if(q.kit==='drone')for(const d of dronePoints()){
+  circle(x,d.x,d.y,9,q.over>0?'#ead6ff':'#ac78ee');circle(x,d.x,d.y,4,'#29193d');x.fillStyle='#d5efff';x.fillRect(d.x-2,d.y-2,4,4);
+ }
+ if(q.kit==='coil'&&!blackout()){
+  const l=loc();x.strokeStyle='#a5ffe9';x.lineWidth=2;x.beginPath();x.arc(l.x,l.y,28,-Math.PI/2,-Math.PI/2+TAU*q.meter/100);x.stroke();
+ }
+ for(const o of q.arcs){
+  x.globalAlpha=Math.min(1,o.t*6);x.strokeStyle=o.violet?'#d8a6ff':'#a2ffe8';x.lineWidth=2;x.beginPath();x.moveTo(o.a.x,o.a.y);x.lineTo((o.a.x+o.b.x)*.5+Math.sin(G.now*65)*14,(o.a.y+o.b.y)*.5+Math.cos(G.now*85)*11);x.lineTo(o.b.x,o.b.y);x.stroke();
+ }
+ for(const o of q.rings){
+  x.globalAlpha=o.t/o.max;x.strokeStyle=o.col;x.lineWidth=3;x.beginPath();x.arc(o.x,o.y,Math.max(4,o.r*(1-o.t/o.max)),0,TAU);x.stroke();
+ }
+ for(const o of q.debt){
+  x.globalAlpha=o.hit?.48:Math.min(.86,.43+(1-o.t)*.4);x.strokeStyle='#c0ff7f';x.fillStyle='#9fed5435';x.lineWidth=2;
+  x.beginPath();x.arc(o.x,o.y,o.r,0,TAU);x.fill();x.stroke();
+  if(!o.hit){x.beginPath();x.arc(o.x,o.y,o.r*.77,-Math.PI/2,-Math.PI/2+TAU*Math.max(0,1-o.t/(o.max||1.26)));x.stroke()}
+ }
+ x.font='800 11px system-ui';x.textAlign='center';
+ for(const o of q.motes){x.globalAlpha=Math.min(1,o.t*4);x.fillStyle=o.scrap?'#ffe5a0':col;x.fillText(String(o.label),o.x,o.y-(.6-o.t)*28)}
+ x.restore();
+}
+export function renderRogueHUD(){
+ const q=G.runR,hp=Math.max(0,Math.ceil(G.p.hp)),build=KITS[q.kit];
+ let tag=blackout()?'APAGÓN · Relés '+G.lamp.relay.done+'/2 · '+(G.lamp.relay.progress>0?'Mantente quieto':'Sigue la señal cian'):
+ siege()?'ASEDIO · Farola '+Math.ceil(G.lamp.guard.hp)+'%'+(G.lamp.guard.repair>0?' · Reparando…':G.lamp.guard.spare&&G.lamp.guard.hp<=63?' · Acércate para reparar':'') :
+ q.active==='acid'?'LLUVIA ÁCIDA · Sal de los círculos verdes':
+ q.active==='bonus'?'DOBLE O NADA · '+q.earned+' fichas en juego':
+ q.active==='swarm'?'HORDA · Prioriza las cadenas':
+ q.active==='quick'?'CARRERA DE MUERTOS · No dejes que te encierren':'';
+ const stat=q.kit==='marks'?(q.chainTime>0?'Cadena ×'+q.chain:Math.round(G.p.crit*100)+'% crítico'):
+ q.kit==='coil'?'Carga '+q.meter+'%':q.over>0?'Sobreacelerado '+Math.ceil(q.over)+' s':'Carga '+q.meter+'/8';
+ const labels='<div class="meter" style="color:#ff8b79"><b>Vida '+hp+'</b><span class="track"><i style="width:'+Math.min(100,Math.ceil(100*hp/G.p.max))+'%"></i></span></div>'+
+ '<div><b>Oleada '+G.wave+(G.wave===13?' BONUS':'/12')+(q.diff==='pesadilla'?' · PESADILLA':'')+'</b><br><small>'+q.scrap+' ⛭ · Luz '+Math.ceil(G.lamp.energy)+'%</small></div>'+
+ '<div class="meter" style="color:'+build.color+'"><b>'+build.name+'</b><br><small>'+stat+'</small></div><div class="goal">'+tag+'</div>';
+ if(labels!==G.lastHUD){hud.innerHTML=labels;G.lastHUD=labels}
+}
+
+export function home(){
+ G.state='menu';G.p=undefined;hud.innerHTML='';G.lastHUD='';G.mode='mission';G.lamp=null;G.runR=null;G.wave=0;ground();x.drawImage(S,0,0);
+ screen('Chatarra<br>y sangre','Doce oleadas para montar una build imposible. La horda entra por los flancos y la luz se estrecha si descuidas la farola. Recoge chatarra, invierte en mejoras y decide si te juegas el botín al final. Pesadilla paga +50% de fichas. Disparo automático · dedo o WASD · esquiva con ⚡ o Espacio.',[['Nueva expedición · 12 oleadas',()=>pickKit(false)],['Laboratorio · probar las tres builds',()=>pickKit(true),'aux'],['Variantes clásicas',classicMenu,'aux']]);
+}
+export function loc(){return {x:G.W*.5,y:G.H*.49}}
+export function fuseLoc(){return G.lamp&&G.lamp.fuse?{x:G.W*G.lamp.fuse[0],y:G.H*G.lamp.fuse[1]}:null}
+export function lampRadius(){return Math.min(163,Math.max(58,Math.min(G.W,G.H)*.24))*(.49+.51*(G.lamp?.energy||0)/100)}
+export function underLamp(o: Vec){if(!G.lamp||G.lamp.energy<=.01||blackout())return false;const l=loc();return Math.hypot(o.x-l.x,o.y-l.y)<lampRadius()}
+export function placeFuse(){
+ if(G.runR||!G.lamp||G.lamp.fuse||G.lamp.carry||G.lamp.installed>=3||blackout()||G.wave<1+G.lamp.installed*2)return;
+ const places=[[.80,.61],[.18,.52],[.72,.23]];
+ G.lamp.fuse=places[G.lamp.installed];
+ G.lamp.serial++;
+}
+export function updateLamp(dt: number){
+ if(G.runR||!G.lamp||G.lamp.installed===3||blackout())return;
+ G.lamp.energy=Math.max(0,G.lamp.energy-dt*1.6);
+ if(G.lamp.energy<=0&&!G.lamp.out){G.lamp.out=true;G.fx.msg={t:2.4,n:'La farola se ha apagado',col:'#ff9c83'};beep(90,.36,'sine',.09)}
+}
+export function interactLamp(){
+ if(!G.lamp||blackout())return;
+ const f=fuseLoc(),l=loc();
+ if(f&&Math.hypot(f.x-G.p.x,f.y-G.p.y)<23){
+  G.lamp.fuse=null;G.lamp.carry=true;
+  G.fx.msg={t:1.55,n:'Fusible encontrado. Vuelve.',col:'#98f2ff'};beep(690,.14,'triangle',.11);
+ }
+ if(G.lamp.carry&&Math.hypot(l.x-G.p.x,l.y-G.p.y)<24){
+  G.lamp.installed++;G.lamp.carry=false;G.lamp.energy=100;G.lamp.out=false;
+  G.p.hp=Math.min(G.p.max,G.p.hp+28);
+  G.fx.inv=Math.max(G.fx.inv||0,.9);G.fx.msg={t:2,n:G.lamp.installed===3?'¡Luz estable!':'Farola recargada',col:'#ffca76'};
+  beep(460,.34,'triangle',.12);placeFuse();
+ }
+}
+export function win(){
+ G.state='win';const got=Math.floor(G.score/100)+15;if(!G.trial){SV.pts+=got;SV.n++;save();best(Math.max(G.score,best()))}
+ screen('Ha amanecido','Has restaurado la farola y sobrevivido a '+G.wave+' oleadas.'+(G.trial?' Prueba completada.':' Ganas '+got+' puntos.'),[['Otra noche',()=>start('mission')],['Modo infinito',()=>start('endless')],['Tienda',shop]]);
+}
+export function nightRoad(){
+ const g=s.createLinearGradient(0,0,G.W,G.H);g.addColorStop(0,'#1b2b3c');g.addColorStop(.52,'#2d3742');g.addColorStop(1,'#111a29');s.fillStyle=g;s.fillRect(0,0,G.W,G.H);
+ const edge=G.W*.105;s.fillStyle='#192330';s.fillRect(0,0,edge,G.H);s.fillRect(G.W-edge,0,edge,G.H);
+ for(const xx of [edge,G.W-edge]){s.fillStyle='#586273';s.fillRect(xx-2,0,4,G.H);s.fillStyle='#0c1522';s.fillRect(xx-5,0,2,G.H)}
+ for(let i=0;i<Math.min(9500,G.W*G.H/100);i++){s.fillStyle=i%3?'#aabcc912':'#01071554';s.fillRect(R()*G.W,R()*G.H,1+R()*3,1+R()*2)}
+ for(let y=-10;y<G.H;y+=94){s.fillStyle='#c2a15c5c';s.fillRect(G.W*.5-2,y,4,36)}
+ streetDetails(s,edge);
+ for(let i=0;i<8;i++){const X=G.W*(.14+R()*.72),Y=G.H*R(),rx=18+R()*68,ry=5+R()*16;s.save();s.translate(X,Y);s.scale(1,ry/rx);
+ const wet=s.createRadialGradient(0,0,0,0,0,rx);wet.addColorStop(0,'#8bc2ef3c');wet.addColorStop(.6,'#527d9944');wet.addColorStop(1,'#57748c00');circle(s,0,0,rx,wet);s.restore()}
+ s.strokeStyle='#080d17a0';s.lineWidth=1.5;for(let i=0;i<15;i++){let px=R()*G.W,py=R()*G.H;s.beginPath();s.moveTo(px,py);for(let j=0;j<4;j++){px+=R()*22-5;py+=R()*12-4;s.lineTo(px,py)}s.stroke()}
+}
+/* La farola comunica su estado sin mirar el HUD: color ámbar->naranja->rojo
+   e intensidad/parpadeo según carga (o vida del poste en asedio). */
+export function lampHealth(){return siege()?Math.max(0,G.lamp.guard.hp/100):Math.max(0,Math.min(1,G.lamp.energy/100))}
+export function mix3(a: number[],b: number[],t: number){return a.map((v,i)=>Math.round(v+(b[i]-v)*t))}
+export function lampRGB(e: number){return e<.5?mix3([255,64,44],[255,138,54],e*2):mix3([255,138,54],[255,205,110],(e-.5)*2)}
+export function lampFlicker(e: number){
+ if(blackout())return 0;
+ let f=1;
+ if(e<.4)f=.78+.22*Math.sin(G.now*(e<.18?26:13));
+ if(e<.18&&Math.sin(G.now*3.1)>.93)f*=.35;
+ if(siege()&&G.lamp.guard.hit>0)f=1.3;
+ return f;
+}
+export function drawLampFloor(){
+ if(!G.lamp)return;
+ const l=loc(),r=lampRadius(),e=lampHealth();
+ if(e>0&&!blackout()&&!(G.lamp.out&&!siege())){
+  const c=lampRGB(e),a=(.09+.21*e)*lampFlicker(e);
+  const glow=x.createRadialGradient(l.x,l.y,2,l.x,l.y,r);
+  glow.addColorStop(0,'rgba('+c+','+a+')');
+  glow.addColorStop(.65,'rgba('+c+','+(a*.62)+')');
+  glow.addColorStop(1,'rgba('+c+',0)');
+  circle(x,l.x,l.y,r,glow);
+  x.lineWidth=1;x.strokeStyle='rgba('+c+',.34)';x.beginPath();x.arc(l.x,l.y,r,0,TAU);x.stroke();
+ }
+ const f=fuseLoc();if(f){const g=x.createRadialGradient(f.x,f.y,1,f.x,f.y,55);g.addColorStop(0,'#46def188');g.addColorStop(1,'#46def100');circle(x,f.x,f.y,55,g)}
+}
+export function drawLampGlow(){
+ if(!G.lamp||blackout())return;
+ const e=lampHealth();if(e<=0||(G.lamp.out&&!siege()))return;
+ const l=loc(),r=lampRadius(),c=lampRGB(e);
+ let a=(.16+.34*e)*lampFlicker(e);
+ if(G.runR&&G.runR.kit==='coil')a*=1+G.runR.meter/170; // la bobina se nota en el halo
+ const g=x.createRadialGradient(l.x,l.y-18,0,l.x,l.y,r);
+ g.addColorStop(0,'rgba('+c+','+a+')');
+ g.addColorStop(.34,'rgba('+c+','+(a*.42)+')');
+ g.addColorStop(1,'rgba('+c+',0)');
+ circle(x,l.x,l.y,r,g);
+}
+export function drawLampSigns(){
+ if(!G.lamp)return;
+ const l=loc(),f=fuseLoc(),e=lampHealth(),on=e>0&&!blackout()&&!(G.lamp.out&&!siege());
+ const c=lampRGB(e);
+ x.save();x.translate(l.x,l.y);x.strokeStyle='#576879';x.lineWidth=3;x.beginPath();x.moveTo(6,0);x.lineTo(6,-25);x.lineTo(0,-29);x.stroke();
+ x.fillStyle='#101925';x.fillRect(1,-5,12,10);
+ x.fillStyle=on?'rgba('+c+','+(.55+.45*lampFlicker(e))+')':'#445062';
+ x.shadowColor='rgb('+c+')';x.shadowBlur=on?14:0;x.fillRect(-6,-32,12,5);x.shadowBlur=0;x.restore();
+ if(siege()){ // vida del poste como arco alrededor de la base
+  x.save();x.lineWidth=4;x.strokeStyle='#ffffff26';x.beginPath();x.arc(l.x,l.y,30,0,TAU);x.stroke();
+  x.strokeStyle='rgb('+c+')';x.beginPath();x.arc(l.x,l.y,30,-Math.PI/2,-Math.PI/2+TAU*e);x.stroke();x.restore();
+ }
+ x.font='800 10px system-ui';x.textAlign='center';
+ if(G.lamp.carry){x.fillStyle='#ffe2a5';x.fillText('VOLVER AQUÍ',l.x,l.y+16)}
+ if(f){
+  x.save();x.translate(f.x,f.y);x.rotate(Math.PI*.25);x.strokeStyle='#aff4ff';x.fillStyle='#10303d';x.lineWidth=2;
+  const r=8+Math.sin(G.now*7)*2;x.fillRect(-r,-r,r*2,r*2);x.strokeRect(-r,-r,r*2,r*2);x.restore();
+  x.fillStyle='#b8f5fb';x.fillText('FUSIBLE '+G.lamp.serial,f.x,f.y-17);
+ }
+}
+export function renderHUD(){
+ if(G.runR){renderRogueHUD();return}
+ const hp=Math.max(0,Math.ceil(G.p.hp)),ratio=Math.max(0,Math.ceil(100*G.p.hp/G.p.max)),percent=G.lamp?Math.ceil(siege()?G.lamp.guard.hp:blackout()?0:G.lamp.energy):0;
+ const task=G.lamp&&(G.lamp.carry?'Lleva el fusible a la farola':G.lamp.fuse?'Busca el fusible azul':G.lamp.installed===3?'Luz estable':'Resiste hasta que aparezca otro fusible');
+ const objective=blackout()?'APAGÓN · Relés '+G.lamp.relay.done+'/2 · '+(G.lamp.relay.progress>0?'Quédate quieto…':'Sigue la señal cian'):siege()?'ASEDIO · Embestida '+Math.min(3,1+Math.floor(Math.max(0,SIEGE_COUNT-G.left-1)/9))+'/3'+(G.lamp.guard.repair>0?' · Reparando…':G.lamp.guard.spare&&G.lamp.guard.hp<=63?' · Acércate al poste para repararlo':''):G.lamp?'Fusibles '+G.lamp.installed+'/3 · '+task:'';
+ const next='<div class="meter" style="color:#ff8b79"><b>Vida '+hp+'</b><span class="track"><i style="width:'+ratio+'%"></i></span></div><div><b>Oleada '+G.wave+(G.lamp?'/6':'')+'</b><br><small>'+G.score+' pts</small></div>'+
+ (G.lamp?'<div class="meter" style="color:#ffca76"><b>'+(siege()?'Farola':'Luz')+' '+percent+'%</b><span class="track"><i style="width:'+percent+'%"></i></span></div><div class="goal">'+objective+'</div>':'');
+ if(next!==G.lastHUD){hud.innerHTML=next;G.lastHUD=next}
+}
+
