@@ -41,6 +41,7 @@ export interface AnimState {
   atkT?: number;
   atkAmt?: number;
   hitA?: number;
+  born?: number; // segundos desde que apareció (fundido de entrada)
 }
 
 export interface Player extends Vec, AnimState {

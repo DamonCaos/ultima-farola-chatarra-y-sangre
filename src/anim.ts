@@ -301,6 +301,7 @@ export function tickAnim(dt: number) {
   }
   const frozen = G.fx.hielo > 0;
   for (const z of G.Z) {
+    z.born = (z.born || 0) + dt;
     advanceGait(z, dt, GAIT[z.kind], z.face ?? Math.atan2(G.p.y - z.y, G.p.x - z.x), z.ph, frozen);
     const atkTarget = z.atk && !frozen ? 1 : 0;
     z.atkAmt = (z.atkAmt || 0) + clamp(atkTarget - (z.atkAmt || 0), -6 * dt, 6 * dt);

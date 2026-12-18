@@ -143,6 +143,8 @@ export function zombie(z: Zombie, col: string, dead = -1) {
   const fall = dead >= 0 ? corpseFall(dead) : 0;
   x.save();
   if (dead >= 0) x.globalAlpha *= corpseAlpha(dead);
+  // Los que nacen a la vista (llamada del Capataz) entran fundiéndose.
+  else if ((z.born ?? 1) < 0.3) x.globalAlpha *= Math.max(0, (z.born || 0) / 0.3);
   x.translate(z.x, z.y + z.r * 0.95);
   x.fillStyle = 'rgba(0,0,0,' + pose.shadowA + ')';
   x.beginPath();
