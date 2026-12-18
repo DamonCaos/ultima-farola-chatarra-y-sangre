@@ -23,7 +23,7 @@ export function shop(){const items: [string, () => void, boolean][] = SHOP.map((
 screen('Tienda',`Tienes ${SV.pts} puntos. Prestigio ★${SV.n}.`,[['Volver al inicio',home],...items.map((i): MenuOption=>[i[0],i[1]])]);items.forEach((it,i)=>{if(it[2])menu.querySelectorAll('button')[i+1].style.opacity='.45'})}
 export function take(k: string){const[n,col,t]=PW[k];G.fx.msg={t:1.6,n,col};beep(900,.25,'triangle',.1);
 if(k=='bomba'){G.flash=.5;G.shake=16;G.Z.forEach(z=>hurt(z,z.boss?200:9999));beep(70,.6,'sawtooth',.2)}else if(k=='empuje'){G.flash=.25;G.Z.forEach(z=>{const a=Math.atan2(z.y-G.p.y,z.x-G.p.x);z.x+=Math.cos(a)*220;z.y+=Math.sin(a)*220;hurt(z,G.p.dmg*2)})}else if(k=='vida')G.p.hp=Math.min(G.p.max,G.p.hp+30);else{(G.fx as unknown as Record<string, number>)[k]=t*G.p.dur;if(k=='torreta')G.fx.pos={x:G.p.x,y:G.p.y};if(k=='agujero')G.fx.hole={x:G.W/2,y:G.H/2}}}
-export function blood(X: number,Y: number,col: string,n: number){for(let i=0;i<n;i++)G.F.push({x:X,y:Y,vx:(R()-.5)*260,vy:(R()-.5)*260,t:.4,col})}
+export function blood(X: number,Y: number,col: string,n: number){const room=Math.max(0,420-G.F.length);for(let i=0;i<Math.min(n,room);i++)G.F.push({x:X,y:Y,vx:(R()-.5)*260,vy:(R()-.5)*260,t:.4,col})}
 /* Orbes de mejora escasos: cada uno es un momento, no rutina.
    Bajas necesarias por orbe (antes 3-4): 8 en oleada 1, 11 en la 6
    y 14 en la 12, con +0/+2 aleatorio al recalcular. */
