@@ -4,14 +4,14 @@
 import './style.css';
 import { G, c, loadSave, storeSave } from './state';
 import { confirmHint, hint } from './core';
-import { KITS, caravanReward, dimmerDrain, home, keeperBurnDps } from './expedition';
+import { KITS, caravanReward, dimmerDrain, home, keeperBurnDps, lampDrain, scrapLightGain, spawnInterval, waveSizeFor } from './expedition';
 import { teachWave } from './render';
 import { dash, pause, play, size } from './sprites';
 import { loop } from './render';
 
 // Guardado versionado expuesto en window.Farola para los tests de
 // humo, que verifican el build real.
-(window as unknown as { Farola: object }).Farola = { loadSave, storeSave, KITS, keeperBurnDps, dimmerDrain, caravanReward, G, hint, confirmHint, teachWave };
+(window as unknown as { Farola: object }).Farola = { loadSave, storeSave, KITS, keeperBurnDps, dimmerDrain, caravanReward, waveSizeFor, spawnInterval, lampDrain, scrapLightGain, G, hint, confirmHint, teachWave };
 
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
