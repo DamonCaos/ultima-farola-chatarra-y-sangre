@@ -40,19 +40,9 @@ const MS: Record<string, number> = {
   'zom-dimmer': 4,
 };
 export const IMG: Record<string, HTMLImageElement> = {};
+// Solo lo que se dibuja: los sets anteriores (sin sufijo y -px)
+// siguen en public/ por si se revierte, pero ya no se descargan.
 for (const k of [
-  'player',
-  'zom',
-  'zom-fast',
-  'zom-brute',
-  'zom-spit',
-  'zom-dimmer',
-  'player-px',
-  'zom-px',
-  'zom-fast-px',
-  'zom-brute-px',
-  'zom-spit-px',
-  'zom-dimmer-px',
   'lamp',
   'cart',
   'road',
