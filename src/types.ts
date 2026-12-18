@@ -7,7 +7,7 @@ export interface Vec {
   y: number;
 }
 
-export type KitId = 'marks' | 'coil' | 'drone';
+export type KitId = 'marks' | 'coil' | 'drone' | 'keeper';
 export type Difficulty = 'normal' | 'pesadilla';
 export type GameMode = 'mission' | 'rogue' | 'endless';
 export type GameState =
@@ -43,7 +43,7 @@ export interface Player extends Vec {
   my: number;
 }
 
-export type ZombieKind = 'normal' | 'fast' | 'brute' | 'spit' | 'sapper' | 'boss';
+export type ZombieKind = 'normal' | 'fast' | 'brute' | 'spit' | 'sapper' | 'boss' | 'dimmer';
 
 export interface Zombie extends Vec {
   r: number;
@@ -65,6 +65,7 @@ export interface Zombie extends Vec {
   at?: number;
   n?: number;
   rush?: number;
+  channel?: boolean;
 }
 
 export interface Bullet extends Vec {
@@ -212,6 +213,14 @@ export interface Lamp {
   guard?: Guard | null;
 }
 
+export interface Caravan extends Vec {
+  hp: number;
+  max: number;
+  speed: number;
+  dropT: number;
+  hit: number;
+}
+
 export interface Run {
   kit: KitId;
   practice: boolean;
@@ -243,6 +252,9 @@ export interface Run {
   chainTime: number;
   peak: number;
   contracts: number;
+  burnT: number;
+  caravan: Caravan | null;
+  caravanRewarded: boolean;
 }
 
 export interface Meta {
