@@ -4,7 +4,7 @@ import { circle, drawEncounter, drawWeather, hint } from './core';
 import { logEvent } from './diag';
 import { drawLampFloor, drawLampGlow, drawLampSigns, home, loc, logScreen, paintRogue, renderHUD } from './expedition';
 import { update } from './loop';
-import { IMG, body, play, playerMuzzle, screen, zombie } from './sprites';
+import { CORPSE_TIME, IMG, body, play, playerMuzzle, screen, zombie } from './sprites';
 import { G, R, S, TAU, db, x } from './state';
 import type { Zombie } from './types';
 
@@ -144,13 +144,16 @@ for(const z of G.Z)if(z.boss&&z.bossState==='windup'){
 for(const d of G.D){const[n,col]=PW[d.k];const pr=11+Math.sin(G.now*6)*2;const halo=x.createRadialGradient(d.x,d.y,0,d.x,d.y,30);halo.addColorStop(0,col+'aa');halo.addColorStop(1,col+'00');circle(x,d.x,d.y,30,halo);x.shadowBlur=16;x.shadowColor=col;circle(x,d.x,d.y,pr,col);x.shadowBlur=0;circle(x,d.x-3,d.y-3,pr*.38,'#ffffffcc');x.strokeStyle=col;x.globalAlpha=.55+.35*Math.sin(G.now*6);x.lineWidth=1.5;x.beginPath();x.arc(d.x,d.y,pr+6,0,TAU);x.stroke();x.globalAlpha=1;x.fillStyle='#fff';x.font='700 11px system-ui';x.textAlign='center';x.fillText(n,d.x,d.y-22)}
 // Arena 2.5D: todo lo que pisa el suelo se dibuja ordenado por
 // la y de los pies; quien está delante tapa a quien está detrás.
+// Abatidos en la capa del suelo: por debajo de vivos y obstáculos.
+for(const c of G.dead)zombie(c.z,'',c.t);
 type Actor={y:number,draw:()=>void};
 const actors:Actor[]=[];
 for(const o of obs())actors.push({y:o.y+o.r,draw:()=>drawObs(o)});
-for(const z of G.Z)actors.push({y:z.y+z.r*.95,draw:()=>{kindMarker(z);zombie(z,z.hit>0?'#ffffffcc':G.fx.hielo>0?'rgba(140,220,255,.35)':z.boss&&z.bossState==='exposed'?'rgba(255,196,80,.38)':z.boss&&z.enraged?'rgba(255,45,30,.36)':z.kind==='sapper'?'rgba(253,104,57,.45)':'')}});
+for(const z of G.Z)actors.push({y:z.y+z.r*.95,draw:()=>{kindMarker(z);zombie(z,G.fx.hielo>0?'rgba(140,220,255,.35)':z.boss&&z.bossState==='exposed'?'rgba(255,196,80,.38)':z.boss&&z.enraged?'rgba(255,45,30,.36)':z.kind==='sapper'?'rgba(253,104,57,.45)':'')}});
 if(G.fx.clon>0)for(const k of[-60,60])actors.push({y:G.p.y+14,draw:()=>{x.globalAlpha=.6;body({x:G.p.x+k,y:G.p.y},G.p.va??G.p.a,14);x.globalAlpha=1}});
 actors.push({y:G.p.y+15,draw:()=>{x.globalAlpha=G.fx.inv>0&&Math.sin(G.now*30)>0?.55:1;body(G.p,G.p.a,G.fx.gigante>0?38:15);x.globalAlpha=1}});
 actors.sort((a,b)=>a.y-b.y);for(const a of actors)a.draw();
+for(const c of G.dead)c.t+=dt;G.dead=G.dead.filter(c=>c.t<CORPSE_TIME);
 if(G.fx.laser>0){const a=G.now*3.5,L=G.W+G.H;x.lineWidth=14;x.strokeStyle='#ff202088';x.beginPath();x.moveTo(G.p.x-Math.cos(a)*L,G.p.y-Math.sin(a)*L);x.lineTo(G.p.x+Math.cos(a)*L,G.p.y+Math.sin(a)*L);x.stroke();x.lineWidth=4;x.strokeStyle='#fff';x.stroke()}
 if(G.fx.trail)for(const tr of G.fx.trail){x.globalAlpha=Math.max(0,tr.t*1.6);circle(x,tr.x,tr.y,5+tr.t*24,'#9fd0ff')}
 const g=x.createRadialGradient(G.p.x,G.p.y,40,G.p.x,G.p.y,Math.max(260,Math.min(G.W,G.H)*.68));g.addColorStop(0,'#ffd27a14');g.addColorStop(.55,'#0a122600');g.addColorStop(.82,G.lamp?'#04081266':'#04060eb8');g.addColorStop(1,G.lamp?'#02050dcc':'#02040af2');x.fillStyle=g;x.fillRect(-20,-20,G.W+40,G.H+40);x.fillStyle=vignette();x.fillRect(-20,-20,G.W+40,G.H+40);

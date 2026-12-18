@@ -105,6 +105,13 @@ export interface Zombie extends Vec, AnimState {
   steamT?: number;
 }
 
+/* Zombi recién abatido: solo se dibuja (cae y se funde), ya no
+   colisiona ni cuenta para la oleada. */
+export interface Corpse {
+  z: Zombie;
+  t: number;
+}
+
 export interface Bullet extends Vec {
   vx: number;
   vy: number;

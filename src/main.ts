@@ -8,15 +8,15 @@ import { clearLog, installErrorCapture, logEvent, logText, readLog } from './dia
 import { EVO_SWAP_SCRAP, KITS, evolutionShop, caravanReward, dimmerChanneling, dimmerDrain, dimmerRange, home, keeperBurnDps, lampDrain, scrapLightGain, spawnInterval, waveSizeFor, zombieHpFor } from './expedition';
 import { tickRescue } from './loop';
 import { spitMarkerRadius, teachWave } from './render';
-import { classicZombieHpFor, expectedOrbsFor, orbNeedFor } from './classic';
-import { dash, pause, play, size } from './sprites';
+import { classicZombieHpFor, expectedOrbsFor, hurt, orbNeedFor } from './classic';
+import { CORPSE_TIME, corpseAlpha, corpseFall, dash, pause, play, size } from './sprites';
 import { GAIT, advanceGait, artScale, decayShake, depthScale, frameIndex, lungePose, shakeOffset, turnToward } from './anim';
 import { BOSS_FURY, bossChargeDamage, bossMiniHordeSize, tickBoss } from './boss';
 import { loop } from './render';
 
 // Guardado versionado expuesto en window.Farola para los tests de
 // humo, que verifican el build real.
-(window as unknown as { Farola: object }).Farola = { loadSave, storeSave, KITS, keeperBurnDps, dimmerDrain, dimmerRange, dimmerChanneling, caravanReward, waveSizeFor, spawnInterval, lampDrain, scrapLightGain, zombieHpFor, classicZombieHpFor, orbNeedFor, expectedOrbsFor, G, hint, confirmHint, teachWave, GAIT, advanceGait, depthScale, frameIndex, lungePose, turnToward, BOSS_FURY, bossChargeDamage, bossMiniHordeSize, tickBoss, tickRescue, spitMarkerRadius, logEvent, readLog, clearLog, logText, EVO_SWAP_SCRAP, evolutionShop, size, shakeOffset, decayShake, artScale };
+(window as unknown as { Farola: object }).Farola = { loadSave, storeSave, KITS, keeperBurnDps, dimmerDrain, dimmerRange, dimmerChanneling, caravanReward, waveSizeFor, spawnInterval, lampDrain, scrapLightGain, zombieHpFor, classicZombieHpFor, orbNeedFor, expectedOrbsFor, G, hint, confirmHint, teachWave, GAIT, advanceGait, depthScale, frameIndex, lungePose, turnToward, BOSS_FURY, bossChargeDamage, bossMiniHordeSize, tickBoss, tickRescue, spitMarkerRadius, logEvent, readLog, clearLog, logText, EVO_SWAP_SCRAP, evolutionShop, size, shakeOffset, decayShake, artScale, corpseFall, corpseAlpha, CORPSE_TIME, hurt };
 
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();

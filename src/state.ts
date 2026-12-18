@@ -5,7 +5,7 @@
 // estado mutable vive en un único objeto tipado, G, y cada módulo lo
 // importa: sin orden de carga y sin globales sueltos.
 import type {
-  Bullet, Difficulty, Fx, GameMode, GameState, Hint, Joy, Lamp, Particle,
+  Bullet, Corpse, Difficulty, Fx, GameMode, GameState, Hint, Joy, Lamp, Particle,
   Player, PowerupDrop, Run, Zombie,
 } from './types';
 
@@ -63,6 +63,7 @@ export interface GameStateShape {
   H: number;
   p: Player;
   Z: Zombie[];
+  dead: Corpse[];
   B: Bullet[];
   F: Particle[];
   D: PowerupDrop[];
@@ -97,6 +98,7 @@ export const G: GameStateShape = {
   // undefined en runtime (home/pickKit lo anulan) y el bucle lo comprueba.
   p: undefined as unknown as Player,
   Z: [],
+  dead: [],
   B: [],
   F: [],
   D: [],

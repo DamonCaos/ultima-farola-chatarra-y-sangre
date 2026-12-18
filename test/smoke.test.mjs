@@ -508,3 +508,20 @@ test('gráficos: el arte se reduce en pantallas pequeñas, con suelo', () => {
   const tablet = F.artScale(768, 560);
   assert.ok(tablet > .78 && tablet < 1, 'intermedio en tableta');
 });
+
+test('gráficos: el zombi abatido cae, se funde y desaparece', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  F.G.W = 1280; F.G.H = 800; F.G.wave = 1; F.G.runR = null;
+  F.G.p = { x: 0, y: 0, hp: 100, max: 100, vamp: 0, boom: 0, kc: 0, need: 99, luck: 0 };
+  F.G.F = []; F.G.D = []; F.G.dead = []; F.G.fx = { stop: 0 };
+  const z = { x: 100, y: 100, r: 13, kind: 'normal', hp: 5, max: 5, sp: 50, col: '#7f9e66', hit: 0, ph: 0 };
+  F.G.Z = [z];
+  F.hurt(z, 10);
+  assert.equal(F.G.dead.length, 1, 'queda un cadáver para la animación');
+  assert.equal(F.G.dead[0].z, z);
+  assert.equal(F.corpseFall(0), 0);
+  assert.equal(F.corpseFall(.3), 1, 'en el suelo en ~0,26 s');
+  assert.equal(F.corpseAlpha(.2), 1, 'aún visible mientras cae');
+  assert.equal(F.corpseAlpha(F.CORPSE_TIME), 0, 'fundido del todo al final');
+});

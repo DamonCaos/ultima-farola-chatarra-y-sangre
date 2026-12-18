@@ -35,7 +35,17 @@ function zombieFrame(z: Zombie) {
    si va casi en vertical manda el objetivo, con histéresis para
    que no parpadee al cruzar el eje. */
 const flipFor = (mvx: number | undefined, va: number) => Math.abs(mvx || 0) > 9 ? ((mvx || 0) < 0 ? -1 : 1) : (Math.cos(va) < -.18 ? -1 : Math.cos(va) > .18 ? 1 : (mvx || 0) < 0 ? -1 : 1);
-export function zombie(z: Zombie, col: string) {
+/* Duración de la caída de un zombi abatido y cuánto tarda en fundirse. */
+export const CORPSE_TIME = .85;
+export function corpseFall(t: number) {
+  const k = Math.min(1, t / .26);
+  return 1 - Math.pow(1 - k, 3); // ease-out: cae rápido y asienta
+}
+export function corpseAlpha(t: number) {
+  const k = Math.max(0, Math.min(1, (t - .38) / (CORPSE_TIME - .38)));
+  return 1 - k * k * (3 - 2 * k);
+}
+export function zombie(z: Zombie, col: string, dead = -1) {
   const i = zombieFrame(z); if (!i.complete || !i.width) return;
   const g = GAIT[z.kind], frozen = G.fx.hielo > 0, pose = poseFor(z, g, frozen ? 0 : G.now, z.ph);
   const k = Math.min(1.8, z.r / 13), va = z.va ?? Math.atan2(G.p.y - z.y, G.p.x - z.x);
@@ -43,7 +53,9 @@ export function zombie(z: Zombie, col: string) {
   const lunge = lungePose(z.atkT || 0) * g.lunge * (z.atkAmt || 0) * k;
   const hitK = Math.max(0, Math.min(1, z.hit / .13)), hitA = z.hitA ?? va;
   const flip = flipFor(z.mvx, va);
-  x.save(); x.translate(z.x, z.y + z.r * .95);
+  const fall = dead >= 0 ? corpseFall(dead) : 0;
+  x.save(); if (dead >= 0) x.globalAlpha *= corpseAlpha(dead);
+  x.translate(z.x, z.y + z.r * .95);
   x.fillStyle = 'rgba(0,0,0,' + pose.shadowA + ')'; x.beginPath(); x.ellipse(2, 0, z.r * 1.05 * pose.shadow * depth, z.r * .4 * pose.shadow, 0, 0, TAU); x.fill();
   const pulse = z.channel ? 1 + .02 * Math.sin(G.now * 10) : 1;
   const h = Math.round(z.r * 4.5 * pulse * depth), w = Math.round(h * i.width / i.height);
@@ -53,9 +65,17 @@ export function zombie(z: Zombie, col: string) {
   x.translate(Math.round(pose.sway * .5 * k + Math.cos(va) * lunge + Math.cos(hitA) * 3 * hitK),
               Math.round(Math.sin(va) * lunge * .6 + Math.sin(hitA) * 2 * hitK + pose.bob * .6 * k + vyK * 2));
   x.rotate(pose.roll * .4 + Math.max(-.1, Math.min(.1, (z.mvx || 0) / g.ref * .1)) * flip);
+  // Abatido: se desploma hacia donde iba la bala, girando sobre los pies.
+  if (fall > 0) x.rotate((Math.cos(hitA) >= 0 ? 1 : -1) * fall * 1.42);
   x.scale(flip * pose.scaleW * (1 + .05 * hitK), pose.scaleH * (1 - .07 * hitK) * (1 - vyK * .035) * (1 + .02 * (z.atkAmt || 0) * Math.max(0, lungePose(z.atkT || 0))));
   x.imageSmoothingEnabled = false;
-  x.drawImage(tinted(i, col), -w / 2, -h, w, h);
+  x.drawImage(tinted(i, dead >= 0 ? 'rgba(20,10,14,.22)' : col), -w / 2, -h, w, h);
+  // Impacto: destello blanco que se funde sobre el sprite, no una
+  // silueta blanca plana que borraba al zombi.
+  if (hitK > 0 && dead < 0) {
+    x.save(); x.globalAlpha *= hitK * .45; x.globalCompositeOperation = 'lighter';
+    x.drawImage(tinted(i, '#ffffff'), -w / 2, -h, w, h); x.restore();
+  }
   // Ojos brillantes en furia: dos brasas que se leen en la horda.
   if (z.boss && z.enraged) {
     x.shadowColor = '#ff5a2a'; x.shadowBlur = 9; x.fillStyle = '#ffd23b';
@@ -64,7 +84,7 @@ export function zombie(z: Zombie, col: string) {
     x.shadowBlur = 0;
   }
   x.restore();
-  if (z.hit > 0) { x.save(); x.globalAlpha = hitK; x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.arc(z.x, z.y, z.r + 7, 0, TAU); x.stroke(); x.restore() }
+  if (z.hit > 0 && dead < 0) { x.save(); x.globalAlpha = hitK * .35; x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.arc(z.x, z.y, z.r + 7, 0, TAU); x.stroke(); x.restore() }
 }
 /* Dónde está el cañón de verdad: sale del sprite volteado y se
    desplaza hacia la dirección real del disparo, para que el
@@ -152,6 +172,6 @@ if(near>0){G.fx.inv=.7;G.fx.stop=Math.max(G.fx.stop||0,.05);G.fx.msg={t:1,n:'¡E
 if(G.runR)rogueDash(near);beep(600,.15,'triangle',.08)}
 db.onpointerdown=e=>{e.preventDefault();dash()};document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 export function start(kind: GameMode='mission',scene: number=0,kit: KitId='marks',practice: boolean=false,diff?: Difficulty){G.mode=kind;G.trial=!!scene;G.runR=kind==='rogue'?newRun(kit,practice,diff):null;if(G.runR)G.diffSel=G.runR.diff;G.lamp=(kind==='mission'||kind==='rogue')?{energy:100,installed:0,carry:false,fuse:null,serial:0,out:false}:null;G.shake=G.flash=G.now=0;G.lastHUD='';G.taught=new Set();clearHints();try{G.ac=G.ac||new AudioContext();void G.ac.resume()}catch{ /* sin audio */ }
-G.p={x:G.W/2,y:G.H/2,hp:100,max:100,sp:165,rate:.42,dmg:11,shots:1,pierce:0,cd:0,a:0,vamp:0,arm:1,regen:0,crit:0,luck:0,dur:1,gren:0,kb:0,n:0,boom:0,twin:0,saw:0,storm:0,kc:0,need:8,mx:0,my:0};G.Z=[];G.F=[];G.D=[];G.fx={dcd:0,dmax:3,inv:0,trail:[],stop:0,flank:null};if(G.runR)configureKit();else SHOP.forEach(s=>{for(let i=0;i<(SV.lv[s[0]]||0);i++)s[4]()});G.wave=scene?scene-1:0;G.score=0;if(scene){G.lamp.installed=scene===3?1:3;G.p.dmg=scene===3?17:24;G.p.rate=.32;if(scene===6){G.p.shots=2;G.p.hp=G.p.max=125}}ground();next()}
+G.p={x:G.W/2,y:G.H/2,hp:100,max:100,sp:165,rate:.42,dmg:11,shots:1,pierce:0,cd:0,a:0,vamp:0,arm:1,regen:0,crit:0,luck:0,dur:1,gren:0,kb:0,n:0,boom:0,twin:0,saw:0,storm:0,kc:0,need:8,mx:0,my:0};G.Z=[];G.dead=[];G.F=[];G.D=[];G.fx={dcd:0,dmax:3,inv:0,trail:[],stop:0,flank:null};if(G.runR)configureKit();else SHOP.forEach(s=>{for(let i=0;i<(SV.lv[s[0]]||0);i++)s[4]()});G.wave=scene?scene-1:0;G.score=0;if(scene){G.lamp.installed=scene===3?1:3;G.p.dmg=scene===3?17:24;G.p.rate=.32;if(scene===6){G.p.shots=2;G.p.hp=G.p.max=125}}ground();next()}
 export function next(){G.p.vamp=Math.min(G.p.vamp,2);G.p.regen=Math.min(G.p.regen,3);G.p.arm=Math.max(G.p.arm,.55);G.p.shots=Math.min(G.p.shots,5);G.p.rate=Math.max(G.p.rate,.15);G.p.dur=Math.min(G.p.dur,1.6);G.p.storm=Math.min(G.p.storm,2);G.p.twin=Math.min(G.p.twin,2);G.p.boom=Math.min(G.p.boom,2);G.p.crit=Math.min(G.p.crit,G.runR ? .62 : .36);G.p.pierce=Math.min(G.p.pierce,4);
 G.wave++;if(G.lamp){beginEncounter();if(G.runR)rogueBegin();else placeFuse()}if(G.wave%10==1){ground();if(G.wave>1)G.fx.msg={t:2.5,n:['La calle','El parque','El infierno'][th()],col:'#ffd27a'}}G.left=G.runR?rogueCount():siege()?SIEGE_COUNT:8+G.wave*3;G.spawnT=0;G.B=[];G.fx.acid=[];if(G.runR||!showEncounter())play();teachWave()}
