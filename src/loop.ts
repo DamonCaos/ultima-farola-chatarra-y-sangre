@@ -1,3 +1,4 @@
+import { tickAnim } from './anim';
 import { PW, UP, block, blood, hurt, los, obs, shoot, spawn, take } from './classic';
 import { blackout, lose, siege, tickEncounter, vision, wrapEncounter } from './core';
 import { DIMMER_RANGE, interactLamp, loc, rogueClear, rogueHit, spawnInterval, tickRogue, underLamp, updateLamp, win } from './expedition';
@@ -7,6 +8,7 @@ import type { Zombie } from './types';
 
 /* ===== Bucle de juego (delta-time) ===== */
 export function update(dt: number){
+tickAnim(dt);
 updateLamp(dt);const timers=G.fx as unknown as Record<string, number>;for(const k in PW)if(timers[k]>0)timers[k]-=dt;
 let dx=(G.keys.d||G.keys.arrowright?1:0)-(G.keys.a||G.keys.arrowleft?1:0),dy=(G.keys.s||G.keys.arrowdown?1:0)-(G.keys.w||G.keys.arrowup?1:0);
 if(G.joy){dx=(G.joy.x-G.joy.ox)/40;dy=(G.joy.y-G.joy.oy)/40}
@@ -38,12 +40,12 @@ for(const z of G.Z)if(z.spit){z.base=z.base||z.sp;const near=Math.hypot(z.x-G.p.
 if(G.fx.gigante>0){G.fx.inv=Math.max(G.fx.inv||0,.1);G.Z.forEach(z=>{if(Math.hypot(z.x-G.p.x,z.y-G.p.y)<z.r+40){hurt(z,(200+z.hp)*dt*4);G.shake=5}})}
 if(G.fx.laser>0){const a=G.now*3.5;G.Z.forEach(z=>{const dx=z.x-G.p.x,dy=z.y-G.p.y;if(Math.abs(dx*Math.sin(a)-dy*Math.cos(a))<z.r+8)hurt(z,(150+z.hp*3)*dt)})}
 if(G.fx.clon>0&&(G.fx.ct=(G.fx.ct||0)-dt)<=0&&G.Z.length){G.fx.ct=G.p.rate;for(const k of[-60,60]){const o={x:G.p.x+k,y:G.p.y},a=Math.atan2(G.Z[0].y-o.y,G.Z[0].x-o.x);G.B.push({x:o.x,y:o.y,vx:Math.cos(a)*560,vy:Math.sin(a)*560,n:G.p.pierce,seen:new Set})}}
-for(const b of G.B){const ox=b.x,oy=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;for(const z of G.Z){if(b.dead||z.hp<=0||b.seen.has(z))continue;const dx=b.x-ox,dy=b.y-oy,L2=dx*dx+dy*dy||1;let tt=((z.x-ox)*dx+(z.y-oy)*dy)/L2;tt=Math.max(0,Math.min(1,tt));if(Math.hypot(z.x-(ox+dx*tt),z.y-(oy+dy*tt))>z.r+4)continue;b.seen.add(z);if(G.runR)rogueHit(z);else hurt(z,G.p.dmg*(G.fx.furia>0?3:1)*(R()<G.p.crit?3:1));if(G.p.kb&&!z.boss){z.x+=b.vx/560*G.p.kb;z.y+=b.vy/560*G.p.kb}
+for(const b of G.B){const ox=b.x,oy=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;for(const z of G.Z){if(b.dead||z.hp<=0||b.seen.has(z))continue;const dx=b.x-ox,dy=b.y-oy,L2=dx*dx+dy*dy||1;let tt=((z.x-ox)*dx+(z.y-oy)*dy)/L2;tt=Math.max(0,Math.min(1,tt));if(Math.hypot(z.x-(ox+dx*tt),z.y-(oy+dy*tt))>z.r+4)continue;b.seen.add(z);z.hitA=Math.atan2(b.vy,b.vx);if(G.runR)rogueHit(z);else hurt(z,G.p.dmg*(G.fx.furia>0?3:1)*(R()<G.p.crit?3:1));if(G.p.kb&&!z.boss){z.x+=b.vx/560*G.p.kb;z.y+=b.vy/560*G.p.kb}
 if(b.boom){blood(b.x,b.y,'#ff9a2e',14);G.shake=4;G.Z.forEach(o=>{if(Math.hypot(o.x-b.x,o.y-b.y)<60)hurt(o,G.p.dmg)})}
 if(b.n--<=0)b.dead=1}}
 if(G.fx.sierra>0)for(let i=0;i<3;i++){const a=G.now*5+i*TAU/3,X=G.p.x+Math.cos(a)*55,Y=G.p.y+Math.sin(a)*55;G.Z.forEach(z=>{if(Math.hypot(z.x-X,z.y-Y)<z.r+12)hurt(z,160*dt)})}
 G.B=G.B.filter(b=>!b.dead&&b.x>0&&b.x<G.W&&b.y>0&&b.y<G.H);G.Z=G.Z.filter(z=>z.hp>0);
-for(const z of G.Z){z.hit-=dt;z.channel=false;if(G.fx.hielo>0)continue;const caravan=G.runR?.caravan;const target=z.sapper&&siege()||z.kind==='dimmer'?loc():caravan&&!z.boss&&Math.hypot(z.x-caravan.x,z.y-caravan.y)<185?caravan:G.p,a=Math.atan2(target.y-z.y,target.x-z.x),w=Math.sin(G.now*4+z.ph)*(z.sapper?.16:.50);const slow=underLamp(z)?(z.sapper?.80:z.boss?.84:.55):1;const hitLamp=z.sapper&&siege()&&Math.hypot(z.x-target.x,z.y-target.y)<28;const channeling=z.kind==='dimmer'&&Math.hypot(z.x-target.x,z.y-target.y)<=DIMMER_RANGE;z.channel=channeling;const hitCaravan=!!caravan&&target===caravan&&Math.hypot(z.x-caravan.x,z.y-caravan.y)<z.r+34;if(channeling){/* se planta y canaliza: no avanza ni ataca el poste */}else if(hitCaravan){caravan.hp=Math.max(0,caravan.hp-7*dt);caravan.hit=.18}else if(hitLamp){G.lamp.guard.hp=Math.max(0,G.lamp.guard.hp-8*dt);G.lamp.guard.hit=.18}else{z.x+=Math.cos(a+w)*z.sp*dt*slow;z.y+=Math.sin(a+w)*z.sp*dt*slow;}
+for(const z of G.Z){z.hit-=dt;z.channel=false;if(G.fx.hielo>0)continue;const caravan=G.runR?.caravan;const target=z.sapper&&siege()||z.kind==='dimmer'?loc():caravan&&!z.boss&&Math.hypot(z.x-caravan.x,z.y-caravan.y)<185?caravan:G.p,a=Math.atan2(target.y-z.y,target.x-z.x),w=Math.sin(G.now*4+z.ph)*(z.sapper?.16:.50);const slow=underLamp(z)?(z.sapper?.80:z.boss?.84:.55):1;const hitLamp=z.sapper&&siege()&&Math.hypot(z.x-target.x,z.y-target.y)<28;const channeling=z.kind==='dimmer'&&Math.hypot(z.x-target.x,z.y-target.y)<=DIMMER_RANGE;z.channel=channeling;const hitCaravan=!!caravan&&target===caravan&&Math.hypot(z.x-caravan.x,z.y-caravan.y)<z.r+34;z.face=a;z.atk=channeling||hitCaravan||hitLamp||Math.hypot(G.p.x-z.x,G.p.y-z.y)<z.r+16||(!!z.spit&&z.sp===0);if(channeling){/* se planta y canaliza: no avanza ni ataca el poste */}else if(hitCaravan){caravan.hp=Math.max(0,caravan.hp-7*dt);caravan.hit=.18}else if(hitLamp){G.lamp.guard.hp=Math.max(0,G.lamp.guard.hp-8*dt);G.lamp.guard.hit=.18}else{z.x+=Math.cos(a+w)*z.sp*dt*slow;z.y+=Math.sin(a+w)*z.sp*dt*slow;}
 if(Math.hypot(G.p.x-z.x,G.p.y-z.y)<z.r+11){if(!(G.fx.escudo>0||G.fx.dios>0||G.fx.inv>0)){G.p.hp-=(z.boss?60:20+Math.min(G.wave*1.4,20))*(underLamp(G.p)?.82:1)*(G.runR&&G.runR.diff==='pesadilla'?1.25:1)*G.p.arm*Math.pow(1.07,Math.max(0,G.wave-10))*dt;G.shake=6}}}
 interactLamp();if(G.runR)tickRogue(dt);G.D=G.D.filter(d=>{if(Math.hypot(d.x-G.p.x,d.y-G.p.y)<28){take(d.k);return false}return true});
 if(G.p.hp<=0||(siege()&&G.lamp.guard.hp<=0)){lose()}
