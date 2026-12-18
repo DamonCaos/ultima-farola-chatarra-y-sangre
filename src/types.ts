@@ -153,6 +153,7 @@ export interface Ring extends Vec {
 
 export interface Mote extends Vec {
   t: number;
+  m?: number; // vida inicial, para animar la entrada
   label: string | number;
   scrap?: boolean;
 }
@@ -181,6 +182,7 @@ export interface TrailPoint extends Vec {
 
 export interface FxMessage {
   t: number;
+  m?: number; // duración inicial, para animar entrada y salida
   n: string;
   col: string;
 }

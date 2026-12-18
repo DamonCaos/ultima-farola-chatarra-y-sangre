@@ -1,6 +1,7 @@
 import { SV, blood, hurt, save, shop } from './classic';
 import { clearLog, formatLogEntry, logText, readLog } from './diag';
 import { blackout, circle, hint, siege, streetDetails, trialMenu, vision } from './core';
+import { outlinedText, popScale } from './render';
 import { IMG, beep, best, ground, next, screen, start, tinted } from './sprites';
 import { G, R, S, SIEGE_COUNT, TAU, hud, loadSave, menu, s, storeSave, x } from './state';
 import type { Kit, KitId, Difficulty, MenuOption, Meta, Run, ScrapDrop, Vec, Zombie, Upgrade } from './types';
@@ -446,8 +447,10 @@ export function paintRogue(){
   x.beginPath();x.arc(o.x,o.y,o.r,0,TAU);x.fill();x.stroke();
   if(!o.hit){x.beginPath();x.arc(o.x,o.y,o.r*.77,-Math.PI/2,-Math.PI/2+TAU*Math.max(0,1-o.t/(o.max||1.26)));x.stroke()}
  }
- x.font='800 11px system-ui';x.textAlign='center';
- for(const o of q.motes){x.globalAlpha=Math.min(1,o.t*4);x.fillStyle=o.scrap?'#ffe5a0':col;x.fillText(String(o.label),o.x,o.y-(.6-o.t)*28)}
+ // Números y avisos flotantes: salen con rebote, suben frenando y
+ // llevan contorno para leerse sobre la luz.
+ for(const o of q.motes){if(o.m===undefined)o.m=o.t;const age=o.m-o.t,rise=1-Math.pow(1-Math.min(1,age/o.m),2),k=popScale(age);
+  x.save();x.globalAlpha=Math.min(1,o.t*4);x.translate(o.x,o.y-rise*30);x.scale(k,k);outlinedText(String(o.label),0,0,o.scrap?'#ffe5a0':col,'800 12px system-ui');x.restore()}
  x.restore();
 }
 export function renderRogueHUD(){

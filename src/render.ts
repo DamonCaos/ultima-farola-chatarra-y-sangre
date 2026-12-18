@@ -81,6 +81,27 @@ export function teachWave(){
   }
  }
 }
+/* Texto con contorno oscuro: se lee sobre la luz de la farola y
+   sobre el asfalto sin depender del color de fondo. */
+export function outlinedText(t: string,X: number,Y: number,fill: string,font: string,w: number=3.5){
+ x.font=font;x.textAlign='center';x.lineJoin='round';x.lineWidth=w;x.strokeStyle='rgba(2,5,12,.85)';x.strokeText(t,X,Y);x.fillStyle=fill;x.fillText(t,X,Y);
+}
+/* Escala de entrada con rebote corto: el texto aparece un pelo
+   grande y se asienta en ~0,15 s. age = segundos desde que salió. */
+export function popScale(age: number){
+ const k=Math.max(0,1-age/.16);return 1+.42*k*k;
+}
+/* Powerups: se dibujaban antes de la capa de noche (quedaban
+   apagados) y debajo de la chatarra, que a menudo cae en el mismo
+   sitio. Ahora brillan por encima y la etiqueta no se sale del borde. */
+export function drawPowerups(){
+ for(const d of G.D){const[n,col]=PW[d.k];const pr=11+Math.sin(G.now*6)*2;
+  x.save();x.globalCompositeOperation='lighter';const halo=x.createRadialGradient(d.x,d.y,0,d.x,d.y,34);halo.addColorStop(0,col+'88');halo.addColorStop(1,col+'00');circle(x,d.x,d.y,34,halo);x.restore();
+  x.shadowBlur=16;x.shadowColor=col;circle(x,d.x,d.y,pr,col);x.shadowBlur=0;circle(x,d.x-3,d.y-3,pr*.38,'#ffffffcc');
+  x.strokeStyle=col;x.globalAlpha=.55+.35*Math.sin(G.now*6);x.lineWidth=1.5;x.beginPath();x.arc(d.x,d.y,pr+6,0,TAU);x.stroke();x.globalAlpha=1;
+  x.font='700 12px system-ui';const tw=x.measureText(n).width/2+6;outlinedText(n,Math.max(tw,Math.min(G.W-tw,d.x)),d.y-24,'#fff','700 12px system-ui');
+ }
+}
 export function drawOverlays(){
  // Amenaza a la farola fuera de pantalla: indicador en el borde.
  for(const z of G.Z){
@@ -141,7 +162,7 @@ for(const z of G.Z)if(z.boss&&z.bossState==='windup'){
  x.save();x.globalAlpha=.75*(1-k)+.2;x.strokeStyle='#ff8a5c';x.lineWidth=4;
  x.beginPath();x.ellipse(z.x,z.y+z.r*.6,40+k*190,(40+k*190)*.45,0,0,TAU);x.stroke();x.restore();
 }
-for(const d of G.D){const[n,col]=PW[d.k];const pr=11+Math.sin(G.now*6)*2;const halo=x.createRadialGradient(d.x,d.y,0,d.x,d.y,30);halo.addColorStop(0,col+'aa');halo.addColorStop(1,col+'00');circle(x,d.x,d.y,30,halo);x.shadowBlur=16;x.shadowColor=col;circle(x,d.x,d.y,pr,col);x.shadowBlur=0;circle(x,d.x-3,d.y-3,pr*.38,'#ffffffcc');x.strokeStyle=col;x.globalAlpha=.55+.35*Math.sin(G.now*6);x.lineWidth=1.5;x.beginPath();x.arc(d.x,d.y,pr+6,0,TAU);x.stroke();x.globalAlpha=1;x.fillStyle='#fff';x.font='700 11px system-ui';x.textAlign='center';x.fillText(n,d.x,d.y-22)}
+// Los powerups se pintan más abajo, por encima de la noche y de la chatarra.
 // Arena 2.5D: todo lo que pisa el suelo se dibuja ordenado por
 // la y de los pies; quien está delante tapa a quien está detrás.
 // Abatidos en la capa del suelo: por debajo de vivos y obstáculos.
@@ -181,11 +202,15 @@ if(G.fx.dios>0){x.strokeStyle=`hsl(${G.now*400%360},100%,60%)`;x.lineWidth=6;x.b
 if(G.fx.escudo>0){x.strokeStyle='#4d8dff';x.lineWidth=4;x.beginPath();x.arc(G.p.x,G.p.y,26,0,TAU);x.stroke()}
 if(G.fx.torreta>0){circle(x,G.fx.pos.x,G.fx.pos.y,14,'#555b66');circle(x,G.fx.pos.x,G.fx.pos.y,7,'#c9a27a')}
 if(G.fx.al>0){G.fx.al-=dt;x.strokeStyle='#b9f2ff';x.lineWidth=3;x.beginPath();G.fx.arc.forEach((o,i)=>i?x.lineTo(o.x+R()*8-4,o.y+R()*8-4):x.moveTo(o.x,o.y));x.stroke()}
-if(G.runR)paintRogue();else drawWeather();drawEncounter();
+if(G.runR)paintRogue();else drawWeather();drawEncounter();drawPowerups();
 const bz=G.Z.find(z=>z.boss);if(bz){const bw=G.W*.7,bx=G.W*.15,frac=Math.max(0,bz.hp)/(bz.max||(bz.max=bz.hp)),fury=!!bz.enraged;x.fillStyle='rgba(2,5,12,.78)';x.fillRect(bx-2,104,bw+4,13);x.fillStyle=fury?'#6e0d06':'#57150f';x.fillRect(bx,106,bw,9);const bg=x.createLinearGradient(bx,0,bx+bw,0);bg.addColorStop(0,fury?'#ff2d1e':'#ff3b30');bg.addColorStop(1,fury?'#ffb02e':'#ff8a5c');x.fillStyle=bg;x.fillRect(bx,106,bw*frac,9);x.fillStyle='rgba(255,255,255,.3)';x.fillRect(bx,106,bw*frac,3);x.fillStyle='#fff';x.fillRect(bx+bw/2-1,104,2,13);x.strokeStyle=fury?'#ff8a3d':'#ff5d5d88';x.lineWidth=fury?2:1;x.strokeRect(bx-2,104,bw+4,13);x.font='900 11px system-ui';x.textAlign='center';x.fillStyle=fury?'#ffc46b':'#ffb0a0';x.fillText(fury?'EL CAPATAZ · FURIA':'EL CAPATAZ',G.W/2,100)}
 db.style.opacity=String(G.fx.dcd>0?.35:1);
 if(G.flash>0){x.fillStyle=`rgba(255,250,210,${G.flash})`;x.fillRect(0,0,G.W,G.H);G.flash-=dt}
-if(G.fx.msg&&G.fx.msg.t>0){G.fx.msg.t-=dt;let fs=30;x.font='800 '+fs+'px system-ui';while(x.measureText(G.fx.msg.n).width>G.W-24&&fs>15){fs-=2;x.font='800 '+fs+'px system-ui'}x.textAlign='center';x.lineWidth=5;x.strokeStyle='#000a';x.strokeText(G.fx.msg.n,G.W/2,G.H*.25);x.fillStyle=G.fx.msg.col;x.fillText(G.fx.msg.n,G.W/2,G.H*.25)}
+if(G.fx.msg&&G.fx.msg.t>0){const m=G.fx.msg;if(m.m===undefined||m.m<m.t)m.m=m.t;m.t-=dt;const age=m.m-m.t;
+ // Entra con un pequeño rebote y sale fundiéndose y subiendo, en vez de aparecer y cortarse en seco.
+ let fs=30;x.font='800 '+fs+'px system-ui';while(x.measureText(m.n).width>G.W-24&&fs>15){fs-=2;x.font='800 '+fs+'px system-ui'}
+ const out=Math.max(0,Math.min(1,m.t/.3)),k=popScale(age);x.save();x.globalAlpha=Math.min(1,age/.1)*out;x.translate(G.W/2,G.H*.25-(1-out)*10);x.scale(k,k);
+ x.shadowColor=m.col;x.shadowBlur=18;outlinedText(m.n,0,0,m.col,'800 '+fs+'px system-ui',6);x.restore()}
 if(G.joy){circle(x,G.joy.ox,G.joy.oy,40,'#ffffff22');circle(x,G.joy.x,G.joy.y,18,'#ffffff55')}
 drawOverlays();renderHUD()}
 /* Bucle a prueba de un frame malo: el siguiente frame se pide
