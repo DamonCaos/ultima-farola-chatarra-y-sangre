@@ -3,13 +3,13 @@
 // sprites, classic, loop, render) sobre el estado compartido de state.ts.
 import './style.css';
 import { G, c, loadSave, storeSave } from './state';
-import { home } from './expedition';
+import { KITS, caravanReward, dimmerDrain, home, keeperBurnDps } from './expedition';
 import { dash, pause, play, size } from './sprites';
 import { loop } from './render';
 
 // Guardado versionado expuesto en window.Farola para los tests de
 // humo, que verifican el build real.
-(window as unknown as { Farola: object }).Farola = { loadSave, storeSave };
+(window as unknown as { Farola: object }).Farola = { loadSave, storeSave, KITS, keeperBurnDps, dimmerDrain, caravanReward };
 
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
