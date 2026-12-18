@@ -740,22 +740,33 @@ export function draw(dt: number) {
 let frameErrors = 0,
   goodFrames = 0,
   lastFrameError = '';
+/* Subpasos de simulación: el tiempo real del fotograma (hasta 0,1 s)
+   se reparte en pasos de como mucho 1/60 s. Antes el paso tenía tope
+   de 0,033 s y por debajo de 30 fps todo iba a cámara lenta; con
+   pasos grandes, además, las balas rápidas podían saltarse enemigos.
+   En pantallas de 120 Hz sigue siendo un paso por fotograma. */
+export const STEP_MAX = 1 / 60;
+export function frameSteps(frame: number) {
+  const total = Math.min(0.1, Math.max(0, frame || 0));
+  const n = Math.max(1, Math.ceil(total / STEP_MAX - 1e-9));
+  return { n, dt: total / n, total };
+}
 export function loop(t: number) {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.033, (t - G.last) / 1000 || 0);
+  const fs = frameSteps((t - G.last) / 1000);
   G.last = t;
   try {
     let frozen = false;
-    if (G.state == 'play' && !G.modal) {
+    for (let i = 0; i < fs.n && G.state == 'play' && !G.modal; i++) {
       if (G.fx && G.fx.stop > 0) {
-        G.fx.stop -= dt;
+        G.fx.stop -= fs.dt;
         frozen = true;
       } else {
-        G.now += dt;
-        update(dt);
+        G.now += fs.dt;
+        update(fs.dt);
       }
     }
-    if (G.p) draw(G.state == 'pause' || G.modal || frozen ? 0 : dt);
+    if (G.p) draw(G.state == 'pause' || G.modal || frozen ? 0 : fs.total);
     if (++goodFrames > 120) {
       goodFrames = 0;
       frameErrors = 0;

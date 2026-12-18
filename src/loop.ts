@@ -172,6 +172,7 @@ export function update(dt: number) {
   G.p.mx = dx;
   G.p.my = dy;
   G.fx.dcd -= dt;
+  if (G.fx.scd > 0) G.fx.scd -= dt;
   G.fx.inv -= dt;
   if (G.p.saw) G.fx.sierra = 1;
   if (G.p.twin && (G.fx.tw = (G.fx.tw || 0) - dt) <= 0 && G.Z.length) {

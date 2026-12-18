@@ -525,3 +525,18 @@ test('gráficos: el zombi abatido cae, se funde y desaparece', () => {
   assert.equal(F.corpseAlpha(.2), 1, 'aún visible mientras cae');
   assert.equal(F.corpseAlpha(F.CORPSE_TIME), 0, 'fundido del todo al final');
 });
+
+test('fluidez: el fotograma se reparte en subpasos de 1/60 s como mucho', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  const at60 = F.frameSteps(1 / 60);
+  assert.equal(at60.n, 1, 'a 60 fps, un paso');
+  const at120 = F.frameSteps(1 / 120);
+  assert.equal(at120.n, 1, 'a 120 Hz, un paso por fotograma');
+  const at20 = F.frameSteps(0.05);
+  assert.equal(at20.n, 3, 'a 20 fps, tres pasos: no va a cámara lenta');
+  assert.ok(Math.abs(at20.dt * at20.n - 0.05) < 1e-9, 'se simula todo el tiempo real');
+  const hitch = F.frameSteps(2);
+  assert.equal(hitch.total, 0.1, 'un tirón largo (pestaña en segundo plano) se recorta');
+  assert.equal(F.frameSteps(NaN).total, 0);
+});

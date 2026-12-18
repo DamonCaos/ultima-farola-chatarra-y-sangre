@@ -37,7 +37,7 @@ import {
   turnToward,
 } from './anim';
 import { BOSS_FURY, bossChargeDamage, bossMiniHordeSize, tickBoss } from './boss';
-import { loop } from './render';
+import { frameSteps, loop } from './render';
 
 // Guardado versionado expuesto en window.Farola para los tests de
 // humo, que verifican el build real.
@@ -88,6 +88,7 @@ import { loop } from './render';
   corpseAlpha,
   CORPSE_TIME,
   hurt,
+  frameSteps,
 };
 
 addEventListener('keydown', (e) => {

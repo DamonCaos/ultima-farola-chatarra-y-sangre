@@ -205,6 +205,7 @@ export interface Fx {
   dmax: number;
   inv: number;
   stop: number;
+  scd?: number; // enfriamiento del hitstop de críticos
   trail: TrailPoint[];
   flank: { t: number; n: number } | null;
   msg?: FxMessage;

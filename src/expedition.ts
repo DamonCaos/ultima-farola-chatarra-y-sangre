@@ -644,7 +644,12 @@ export function rogueHit(z: Zombie) {
   if (crit && q.kit === 'marks') z.mark = true;
   const damage = G.p.dmg * (G.fx.furia > 0 ? 3 : 1) * (crit ? 2.45 : 1);
   if (crit) {
-    G.fx.stop = Math.max(G.fx.stop || 0, 0.045);
+    // Hitstop del crítico con enfriamiento: con mucha cadencia y
+    // muchos críticos, congelar cada uno daba un juego a trompicones.
+    if ((G.fx.scd || 0) <= 0) {
+      G.fx.stop = Math.max(G.fx.stop || 0, 0.04);
+      G.fx.scd = 0.4;
+    }
     G.shake = Math.max(G.shake, 3);
     if (q.motes.length < 25)
       q.motes.push({ x: z.x, y: z.y - 18, t: 0.6, label: '¡' + Math.round(damage) + '!' });
