@@ -141,6 +141,8 @@ export interface ActorSpec {
   alpha: number;
   depth: number;
   flash?: { img: HTMLCanvasElement; a: number };
+  // Entidad dueña (jugador o zombi): con Phaser conserva su sprite.
+  owner?: object;
   pre: Prim[];
   post: Prim[];
 }
@@ -248,6 +250,7 @@ export function zombieSpec(z: Zombie, col: string, dead = -1): ActorSpec | null 
       (1 + 0.02 * (z.atkAmt || 0) * Math.max(0, lungePose(z.atkT || 0))),
     alpha,
     depth: dead >= 0 ? -1e6 + fy : fy,
+    owner: z,
     pre: [
       {
         t: 'ellipse',
@@ -330,6 +333,7 @@ export function bodySpec(o: Vec, a: number, r: number, alpha = 1): ActorSpec | n
     sy: pose.scaleH * (1 - aimY * 0.045),
     alpha,
     depth: fy,
+    owner: o === G.p ? o : undefined,
     pre: [
       {
         t: 'ellipse',

@@ -16,14 +16,22 @@ const DEPTH_GROUND = -3e6,
   DEPTH_OVER = 1e7;
 
 type Slot = {
-  sprite: Phaser.GameObjects.Image;
+  // Sprite y no Image: solo Sprite tiene componente de animaciones.
+  sprite: Phaser.GameObjects.Sprite;
   flash: Phaser.GameObjects.Image;
   pre: Phaser.GameObjects.Graphics;
   post: Phaser.GameObjects.Graphics;
+  // Fotograma en que se usó por última vez (para liberarlo).
+  used: number;
 };
 /* Coloca un sprite como drawSpec en canvas: ancla en los pies,
    tamaño w×h, giro y escala extra (con volteo si sx es negativa). */
-function place(img: Phaser.GameObjects.Image, s: ActorSpec, alpha: number, depth: number) {
+function place(
+  img: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite,
+  s: ActorSpec,
+  alpha: number,
+  depth: number,
+) {
   img.setVisible(true).setPosition(s.x, s.y).setRotation(s.rot).setAlpha(alpha).setDepth(depth);
   img.setScale((s.w / img.width) * s.sx, (s.h / img.height) * s.sy);
 }
@@ -67,7 +75,14 @@ export function bootPhaser(): boolean {
     private view!: Phaser.GameObjects.Image;
     private under!: Phaser.Textures.CanvasTexture;
     private underView!: Phaser.GameObjects.Image;
-    private pool: Slot[] = [];
+    // Pool de sprites: se crean una vez y se reciclan. Los actores con
+    // dueño (jugador y cada zombi) conservan su sprite entre fotogramas
+    // para que su animación no salte al cambiar el orden de profundidad;
+    // el resto (obstáculos, clones) toma cualquiera libre cada fotograma.
+    private free: Slot[] = [];
+    private owned = new Map<object, Slot>();
+    private loose: Slot[] = [];
+    private frameNo = 0;
     private ground!: Phaser.GameObjects.Image;
     private groundKey = '';
     private groundV = -1;
@@ -143,11 +158,33 @@ export function bootPhaser(): boolean {
       return key;
     }
     /* Un sprite (más destello y formas) por actor, reutilizados entre
-       fotogramas; los que sobran se ocultan. */
+       fotogramas; los que sobran se ocultan y vuelven a la reserva. */
     private syncActors(list: ActorSpec[]) {
-      for (let i = 0; i < list.length; i++) {
-        const s = list[i];
-        const slot = this.pool[i] || (this.pool[i] = this.slot());
+      const n = ++this.frameNo;
+      for (const slot of this.loose) this.release(slot);
+      this.loose.length = 0;
+      // Primero se marcan los dueños presentes y se liberan los ausentes
+      // (zombi abatido y ya fundido, fin de partida), y luego se asigna.
+      for (const s of list) {
+        const slot = s.owner && this.owned.get(s.owner);
+        if (slot) slot.used = n;
+      }
+      for (const [owner, slot] of this.owned)
+        if (slot.used !== n) {
+          this.owned.delete(owner);
+          this.release(slot);
+        }
+      for (const s of list) {
+        let slot = s.owner && this.owned.get(s.owner);
+        // Mismo dueño dos veces en un fotograma (zombi y su cadáver):
+        // el segundo toma un sprite suelto en vez de pisar al primero.
+        if (slot && slot.used === -n) slot = undefined;
+        if (!slot) {
+          slot = this.take();
+          if (s.owner) this.owned.set(s.owner, slot);
+          else this.loose.push(slot);
+        }
+        slot.used = s.owner && this.owned.get(s.owner) === slot ? -n : n;
         const key = this.texture(s.img, s.pixel);
         if (!key) {
           this.hide(slot);
@@ -161,17 +198,24 @@ export function bootPhaser(): boolean {
         shapes(slot.pre, s.pre, s.alpha, s.depth - 0.0001);
         shapes(slot.post, s.post, s.alpha, s.depth + 0.0003);
       }
-      for (let i = list.length; i < this.pool.length; i++) this.hide(this.pool[i]);
     }
-    private slot(): Slot {
-      return {
-        sprite: this.add.image(0, 0, '__DEFAULT').setOrigin(0.5, 1),
-        flash: this.add.image(0, 0, '__DEFAULT').setOrigin(0.5, 1).setBlendMode(Phaser.BlendModes.ADD),
-        pre: this.add.graphics(),
-        post: this.add.graphics(),
-      };
+    private take(): Slot {
+      return (
+        this.free.pop() || {
+          sprite: this.add.sprite(0, 0, '__DEFAULT').setOrigin(0.5, 1),
+          flash: this.add.image(0, 0, '__DEFAULT').setOrigin(0.5, 1).setBlendMode(Phaser.BlendModes.ADD),
+          pre: this.add.graphics(),
+          post: this.add.graphics(),
+          used: 0,
+        }
+      );
+    }
+    private release(s: Slot) {
+      this.hide(s);
+      this.free.push(s);
     }
     private hide(s: Slot) {
+      s.sprite.anims.stop();
       s.sprite.setVisible(false);
       s.flash.setVisible(false);
       s.pre.clear().setVisible(false);
