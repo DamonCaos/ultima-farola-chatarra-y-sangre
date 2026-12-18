@@ -7,7 +7,7 @@ import Phaser from 'phaser';
 import type { FxEvent } from './fxbus';
 import { OPTS } from './settings';
 import { zombieSpec } from './sprites';
-import { G } from './state';
+import { G, REDUCED } from './state';
 import type { Zombie } from './types';
 
 /* Profundidades: el polvo, a ras de suelo bajo los actores; los restos
@@ -134,9 +134,35 @@ export class Effects {
     return OPTS.lite ? Math.max(1, Math.round(count * 0.4)) : count;
   }
 
+  /* Zoom extra de la cámara (0 = normal); lo mueve un tween. */
+  zoom = 0;
+
   handle(e: FxEvent) {
     if (e.t === 'kill') this.death(e.z, e.crit);
-    else if (e.t === 'step') {
+    else if (e.t === 'punch') {
+      // Con la sacudida a 0 o movimiento reducido, sin tirones.
+      const k = e.k * OPTS.shake;
+      if (REDUCED || k <= 0 || k < this.zoom) return;
+      this.scene.tweens.killTweensOf(this);
+      this.zoom = k;
+      this.scene.tweens.add({ targets: this, zoom: 0, duration: 220, ease: 'Quad.Out' });
+    } else if (e.t === 'spawn') {
+      // Sale del suelo: bocanada de polvo y terrones a sus pies.
+      const fy = e.z.y + e.z.r * 0.95;
+      this.push = 0;
+      this.dust.explode(this.n(9), e.z.x, fy);
+      for (let i = this.n(5); i > 0; i--) {
+        const d = rnd(0, Math.PI * 2),
+          sp = rnd(30, 90);
+        this.bit('fx-dirt', e.z.x, fy, 2, {
+          vx: Math.cos(d) * sp,
+          vy: Math.sin(d) * sp * 0.5,
+          vh: rnd(90, 180),
+          spin: rnd(-10, 10),
+          rest: rnd(0.4, 0.8),
+        });
+      }
+    } else if (e.t === 'step') {
       this.push = -e.vx * 0.15;
       this.dust.explode(this.n(e.heavy ? 7 : 3), e.x, e.y);
     } else if (e.t === 'shot') {
@@ -337,6 +363,8 @@ export class Effects {
   }
 
   clear() {
+    this.scene.tweens.killTweensOf(this);
+    this.zoom = 0;
     for (const c of this.corpses) {
       this.scene.tweens.killTweensOf(c);
       c.on = false;
@@ -395,6 +423,12 @@ function makeTextures(scene: Phaser.Scene) {
       g.fillStyle(0xd8343f, 0.55);
       g.fillEllipse(w * 0.4, h * 0.38, w * 0.45, h * 0.4);
     });
+  tex('fx-dirt', 10, 8, () => {
+    g.fillStyle(0x3b3128, 1);
+    g.fillEllipse(5, 4, 10, 8);
+    g.fillStyle(0x6b5a48, 1);
+    g.fillEllipse(4, 3, 5, 3);
+  });
   tex('fx-drop', 8, 8, () => {
     g.fillStyle(0x9a0f1a, 1);
     g.fillCircle(4, 4, 4);

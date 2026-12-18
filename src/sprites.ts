@@ -108,6 +108,8 @@ const flipFor = (mvx: number | undefined, va: number) =>
           : 1;
 /* Duración de la caída de un zombi abatido y cuánto tarda en fundirse. */
 export const CORPSE_TIME = 0.85;
+/* Lo que tarda un zombi en salir del suelo cuando nace a la vista. */
+export const RISE_TIME = 0.6;
 export function corpseFall(t: number) {
   const k = Math.min(1, t / 0.26);
   return 1 - Math.pow(1 - k, 3); // ease-out: cae rápido y asienta
@@ -141,6 +143,8 @@ export interface ActorSpec {
   alpha: number;
   depth: number;
   flash?: { img: HTMLCanvasElement; a: number };
+  // Parte visible al salir del suelo (0-1); con Phaser recorta el sprite.
+  rise?: number;
   pre: Prim[];
   post: Prim[];
 }
@@ -216,7 +220,9 @@ export function zombieSpec(z: Zombie, col: string, dead = -1): ActorSpec | null 
   const flip = flipFor(z.mvx, va);
   const fall = dead >= 0 ? corpseFall(dead) : 0;
   // Abatido: se funde; los que nacen a la vista (llamada del Capataz) entran fundiéndose.
-  const alpha = dead >= 0 ? corpseAlpha(dead) : (z.born ?? 1) < 0.3 ? Math.max(0, (z.born || 0) / 0.3) : 1;
+  // Los que salen del suelo (con Phaser) no se funden: emergen.
+  const alpha =
+    dead >= 0 ? corpseAlpha(dead) : !z.rise && (z.born ?? 1) < 0.3 ? Math.max(0, (z.born || 0) / 0.3) : 1;
   const fx = z.x,
     fy = z.y + z.r * 0.95;
   const pulse = z.channel ? 1 + 0.02 * Math.sin(G.now * 10) : 1;
@@ -261,6 +267,12 @@ export function zombieSpec(z: Zombie, col: string, dead = -1): ActorSpec | null 
     ],
     post: [],
   };
+  // Saliendo del suelo: fracción visible; arranca y asienta suave,
+  // como quien trepa fuera de la tierra.
+  if (dead < 0 && z.rise && (z.born || 0) < RISE_TIME) {
+    const k = Math.max(0, (z.born || 0) / RISE_TIME);
+    s.rise = Math.max(0.12, k * k * (3 - 2 * k));
+  }
   // Impacto: destello blanco que se funde sobre el sprite, no una
   // silueta blanca plana que borraba al zombi.
   if (hitK > 0 && dead < 0) s.flash = { img: tinted(i, '#ffffff') as HTMLCanvasElement, a: hitK * 0.45 };

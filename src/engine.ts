@@ -134,7 +134,16 @@ export function bootPhaser(): boolean {
       // Misma posición con la que se ha dibujado la capa de efectos,
       // redondeada al píxel físico para que el suelo no tiemble.
       const d = dpr();
-      this.cameras.main.setScroll(Math.round(G.view.x * d) / d, Math.round(G.view.y * d) / d);
+      // Tirón de zoom (golpes fuertes): acerca la cámara sobre el centro
+      // de la vista y desplaza las capas de canvas para que encajen.
+      const k = 1 + this.effects.zoom,
+        sx = (G.VW / 2) * (1 - 1 / k),
+        sy = (G.VH / 2) * (1 - 1 / k);
+      this.cameras.main.setZoom(d * k);
+      if (k === 1) this.cameras.main.setScroll(Math.round(G.view.x * d) / d, Math.round(G.view.y * d) / d);
+      else this.cameras.main.setScroll(G.view.x + sx, G.view.y + sy);
+      this.view.setPosition(-sx, -sy);
+      this.underView.setPosition(-sx, -sy);
       this.fx.refresh();
       this.under.refresh();
     }
@@ -164,6 +173,12 @@ export function bootPhaser(): boolean {
           continue;
         }
         place(slot.sprite.setTexture(key), s, s.alpha, s.depth);
+        // Saliendo del suelo: solo se ve la parte de arriba, hundida.
+        if (s.rise !== undefined && s.rise < 1) {
+          const spr = slot.sprite;
+          spr.setCrop(0, 0, spr.width, spr.height * s.rise);
+          spr.y += s.h * Math.abs(s.sy) * (1 - s.rise);
+        } else slot.sprite.setCrop();
         if (s.flash) {
           const fk = this.texture(s.flash.img, s.pixel);
           place(slot.flash.setTexture(fk), s, s.alpha * s.flash.a, s.depth + 0.0002);

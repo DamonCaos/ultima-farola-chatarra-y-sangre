@@ -6,7 +6,7 @@ import { G, c, loadSave, storeSave } from './state';
 import { confirmHint, hint } from './core';
 import { keyDown, keyUp, pointerDown, pointerMove, pointerUp, releaseAll } from './input';
 import { bootPhaser } from './engine';
-import { fxOn, onFx } from './fxbus';
+import { fx, fxOn, onFx } from './fxbus';
 import { cameraTarget, inView, snapCamera, updateCamera, worldSize } from './camera';
 import { clearLog, installErrorCapture, logEvent, logText, readLog } from './diag';
 import {
@@ -118,6 +118,7 @@ import { pips } from './expedition';
   onFx,
   fxOn,
   tickAnim,
+  fx,
 };
 
 /* Phaser lleva el bucle, la entrada y el escalado (engine.ts). Si no
