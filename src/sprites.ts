@@ -55,7 +55,15 @@ export function zombie(z: Zombie, col: string) {
   x.rotate(pose.roll * .4 + Math.max(-.1, Math.min(.1, (z.mvx || 0) / g.ref * .1)) * flip);
   x.scale(flip * pose.scaleW * (1 + .05 * hitK), pose.scaleH * (1 - .07 * hitK) * (1 - vyK * .035) * (1 + .02 * (z.atkAmt || 0) * Math.max(0, lungePose(z.atkT || 0))));
   x.imageSmoothingEnabled = false;
-  x.drawImage(tinted(i, col), -w / 2, -h, w, h); x.restore();
+  x.drawImage(tinted(i, col), -w / 2, -h, w, h);
+  // Ojos brillantes en furia: dos brasas que se leen en la horda.
+  if (z.boss && z.enraged) {
+    x.shadowColor = '#ff5a2a'; x.shadowBlur = 9; x.fillStyle = '#ffd23b';
+    const ey = -h * .8, ex = w * .1;
+    x.beginPath(); x.arc(ex - 4, ey, 2.6, 0, TAU); x.arc(ex + 5, ey, 2.6, 0, TAU); x.fill();
+    x.shadowBlur = 0;
+  }
+  x.restore();
   if (z.hit > 0) { x.save(); x.globalAlpha = hitK; x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.arc(z.x, z.y, z.r + 7, 0, TAU); x.stroke(); x.restore() }
 }
 /* Dónde está el cañón de verdad: sale del sprite volteado y se
