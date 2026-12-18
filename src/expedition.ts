@@ -8,7 +8,8 @@ import type { Kit, KitId, Difficulty, MenuOption, Meta, Run, ScrapDrop, Vec, Zom
 export const KITS: Record<KitId, Kit> = {
  marks:{name:'Piromante',line:'Los críticos marcan; los marcados revientan al morir.',color:'#ff9c6f',fee:0},
  coil:{name:'Bobina',line:'Esquiva para cargar la farola; al llenarla descarga rayos.',color:'#8ff9f3',fee:4},
- drone:{name:'Chatarrero',line:'El dron recoge chatarra y la convierte en sobrecarga.',color:'#d7a4ff',fee:7}
+ drone:{name:'Chatarrero',line:'El dron recoge chatarra y la convierte en sobrecarga.',color:'#d7a4ff',fee:7},
+ keeper:{name:'Farolero',line:'Su luz llega más lejos; esquivar junto a la horda alimenta la farola.',color:'#fff0a6',fee:10}
 };
 export const CONTRACTS: Record<number, [string, string, string][]> = {
  3:[['blackout','Apagón','Menos alcance y dos relés. Premio: una evolución.'],['swarm','Doble horda','Muchos más cuerpos, menos vida por cabeza. +9 chatarra al ganar.']],
@@ -16,18 +17,18 @@ export const CONTRACTS: Record<number, [string, string, string][]> = {
  9:[['acid','Lluvia ácida','Las zonas verdes estallan tras un aviso. Premio: una evolución.'],['swarm','La avalancha','Una masa de rápidos y blindados. +15 chatarra al ganar.']]
 };
 export function rootMeta(): Meta {
- const base: Meta = {bank:0,best:0,opened:{marks:true,coil:false,drone:false},wins:0};
+ const base: Meta = {bank:0,best:0,opened:{marks:true,coil:false,drone:false,keeper:false},wins:0};
  const d=loadSave<Meta & Record<string, unknown>>('farolaRogue3',null,d=>d&&Number.isFinite(d.bank)&&Number.isFinite(d.best)&&d.opened&&typeof d.opened==='object');
  if(!d)return base;
  return {bank:Math.max(0,Math.floor(d.bank)),best:Math.max(0,Math.min(13,Math.floor(d.best))),
   wins:Number.isFinite(d.wins)?Math.max(0,Math.floor(d.wins)):0,
-  opened:{marks:true,coil:!!d.opened.coil,drone:!!d.opened.drone}};
+  opened:{marks:true,coil:!!d.opened.coil,drone:!!d.opened.drone,keeper:!!d.opened.keeper}};
 }
 export const META: Meta = rootMeta();
 export function saveR(){storeSave('farolaRogue3',META)}
 export function newRun(kit: KitId,practice: boolean,diff: Difficulty | undefined): Run {return {kit,practice,diff:diff||G.diffSel,bursts:[],bossDone:false,scrap:practice?22:0,earned:0,cleared:0,paid:false,
  active:null,waveSize:0,lvl:{},ev:{},drops:[],arcs:[],rings:[],debt:[],motes:[],meter:0,
- bonus:false,cool:0,acid:0,over:0,drone:null,serial:0,invest:0,chain:0,chainTime:0,peak:0,contracts:0}}
+ bonus:false,cool:0,acid:0,over:0,drone:null,serial:0,invest:0,chain:0,chainTime:0,peak:0,contracts:0,burnT:0,caravan:null,caravanRewarded:false}}
 export function rank(k: string){return G.runR?.lvl[k]||0}
 export function fichaMult(){return G.runR&&G.runR.diff==='pesadilla'?1.5:1}
 export function diffF(){return G.runR&&G.runR.diff==='pesadilla'?1.22:1}
@@ -36,6 +37,7 @@ export function configureKit(){
  if(G.runR.kit==='marks'){G.p.crit=.24;G.p.dmg=15}
  if(G.runR.kit==='coil'){G.p.dmg=13;G.p.rate=.39}
  if(G.runR.kit==='drone'){G.p.dmg=13;G.p.sp=172}
+ if(G.runR.kit==='keeper'){G.p.dmg=13;G.p.crit=.10;G.p.sp=170}
  if(G.runR.practice){const e=evolutionList()[0];G.runR.ev[e[0]]=true;}
 }
 export function classicMenu(){G.state='menu';screen('Variantes clásicas','El juego original, como variantes: la campaña de fusibles de seis oleadas, el modo sin final y el banco de pruebas del apagón y el asedio.',[['Variante · Campaña de fusibles',()=>start('mission')],['Variante · Oleadas sin final',()=>start('endless'),'aux'],['Banco de pruebas · oleadas 3 y 6',trialMenu,'aux'],['Tienda clásica',shop,'aux'],['Volver al inicio',home,'aux']])}
@@ -49,7 +51,7 @@ export function pickKit(practice: boolean){
    start('rogue',0,k,practice)
   }]
  });
- screen(practice?'Laboratorio':'Elige build',practice?'Los tres kits están disponibles con una evolución y 22 de chatarra. No se ganan fichas.':'Fichas: '+META.bank+' · Récord: '+META.best+'/13. Desbloqueas formas de jugar, no mejoras de fuerza permanentes. '+(G.diffSel==='pesadilla'?'Pesadilla: más cuerpos, más daño, +50% de fichas.':'Normal ya aprieta; Pesadilla paga +50% de fichas.'),
+ screen(practice?'Laboratorio':'Elige build',practice?'Los cuatro kits están disponibles con una evolución y 22 de chatarra. No se ganan fichas.':'Fichas: '+META.bank+' · Récord: '+META.best+'/13. Desbloqueas formas de jugar, no mejoras de fuerza permanentes. '+(G.diffSel==='pesadilla'?'Pesadilla: más cuerpos, más daño, +50% de fichas.':'Normal ya aprieta; Pesadilla paga +50% de fichas.'),
  [...choices,['Dificultad: '+(G.diffSel==='pesadilla'?'PESADILLA · +50% fichas':'Normal')+' — tocar para cambiar',()=>{G.diffSel=G.diffSel==='pesadilla'?'normal':'pesadilla';pickKit(practice)},'aux'],['Volver al inicio',home,'aux']]);
  keys.forEach((k,i)=>addLock(i,!practice&&!META.opened[k]&&META.bank<KITS[k].fee));
 }
@@ -60,6 +62,9 @@ export function evolutionList(): [string, string, string][] {
  if(G.runR.kit==='coil')return [
  ['loop','Bucle de retorno','Cada baja de una descarga recarga la bobina y acorta la siguiente esquiva.'],
  ['fork','Arco bifurcado','La descarga salta a objetivos fuera del círculo de la farola.']];
+ if(G.runR.kit==='keeper')return [
+ ['burn','Luz que quema','Los zombis dentro del círculo de luz arden poco a poco.'],
+ ['halo','Halo de amanecer','El círculo crece aún más y las esquivas perfectas alimentan el doble.']];
  return [
  ['recycle','Reciclaje bélico','Cada recogida dispara metralla y acelera el dron durante la sobrecarga.'],
  ['swarmDrone','Doble dron','Dos drones barren lados opuestos y la sobrecarga dura más.']];
@@ -75,7 +80,8 @@ export const COMMON: Upgrade[] = [
 export const SPECIAL: Record<KitId, Upgrade[]> = {
  marks:[['crit','Punto débil','+9% crítico',6,3,()=>G.p.crit+=.09],['blast','Mecha larga','Mayor radio y daño de explosión',9,3,()=>{}]],
  coil:[['wire','Condensador','+10 carga por esquiva',6,3,()=>{}],['field','Bobinado ancho','+18 al radio de descarga y más daño',9,3,()=>{}]],
- drone:[['range','Antena de rapiña','Mayor alcance de recogida',6,3,()=>{}],['motor','Rotor rápido','Dron más rápido y preciso',9,3,()=>{}]]
+ drone:[['range','Antena de rapiña','Mayor alcance de recogida',6,3,()=>{}],['motor','Rotor rápido','Dron más rápido y preciso',9,3,()=>{}]],
+ keeper:[['wick','Mecha larga','+7% al radio de luz por rango',6,3,()=>{}],['oil','Aceite bendito','Esquivas perfectas y luz que quema más potentes',9,3,()=>{}]]
 };
 export function evolveCost(){return 24+Object.keys(G.runR.ev).length*8}
 export function evolutionShop(free: boolean=false){
@@ -125,6 +131,12 @@ export function rogueBegin(){
  q.debt=[];q.acid=1.1;q.drops=[];q.rings=[];q.arcs=[];q.motes=[];
  const label=CONTRACTS[G.wave]?.find(c=>c[0]===q.active)?.[1];
  if(label)G.fx.msg={t:2.2,n:label,col:'#ffb980'};
+ if(G.wave===8){
+  q.caravan={x:-56,y:G.H*.72,hp:300,max:300,speed:Math.max(18,G.W/48),dropT:3,hit:0};
+  q.caravanRewarded=false;
+  G.fx.msg={t:2.6,n:'¡Caravana de chatarra!',col:'#ffe08a'};
+  hint('caravan','Protege la caravana: si cruza o sobrevive, premio de chatarra y fichas');
+ }
  if(G.wave===12||G.wave===13)G.fx.msg={t:2,n:G.wave===12?'El capataz':'DOBLE O NADA',col:'#ff9c76'};
 }
 export function rogueEnemy(z: Zombie){
@@ -132,7 +144,9 @@ export function rogueEnemy(z: Zombie){
  if(z.sapper){z.hp=(80+(z.push||0)*18)*diffF();z.sp=82+(z.push||0)*7;z.max=z.hp;return}
  z.hp=(23+G.wave*4.1)*(q.active==='swarm'?.73:1)*diffF();
  z.sp=(54+Math.min(56,G.wave*4.6)+r*14)*(q.diff==='pesadilla'?1.08:1);
- if(q.active==='quick'||(G.wave>=3&&r<.28)){z.r=11;z.hp*=.72;z.sp*=1.38;z.kind='fast';z.shirt='#96814a'}
+ if(q.active==='quick'&&!(G.wave>=6&&r>=.72&&r<.82)){z.r=11;z.hp*=.72;z.sp*=1.38;z.kind='fast';z.shirt='#96814a'}
+ else if(G.wave>=6&&q.active!=='siege'&&r>=.72&&r<.82){z.r=15;z.hp*=1.25;z.sp*=.82;z.kind='dimmer';z.col='#5f6fb8';z.shirt='#232946'}
+ else if(G.wave>=3&&r<.28){z.r=11;z.hp*=.72;z.sp*=1.38;z.kind='fast';z.shirt='#96814a'}
  else if(G.wave>=5&&r>.84){z.r=19;z.hp*=1.85;z.sp*=.72;z.kind='brute'}
  if((G.wave===12||G.wave===13)&&!q.bossDone&&G.left<=(G.wave===13?12:9)){
   q.bossDone=true;
@@ -141,10 +155,21 @@ export function rogueEnemy(z: Zombie){
  }
  z.max=z.hp;
 }
+export function caravanReward(crossed: boolean){return crossed?{scrap:12,fichas:1}:{scrap:8,fichas:1}}
+export function payCaravan(crossed: boolean){
+ const q=G.runR;if(q.caravanRewarded)return;
+ q.caravanRewarded=true;
+ const reward=caravanReward(crossed);
+ q.scrap+=reward.scrap;q.earned+=reward.fichas;
+ G.fx.msg={t:2.4,n:(crossed?'¡La caravana ha cruzado!':'Caravana a salvo')+' +'+reward.scrap+' ⛭ · +1 ficha',col:'#ffe08a'};
+ beep(660,.3,'triangle',.12);
+}
 export function rogueClear(){
  const q=G.runR,active=q.active;
  q.scrap+=Math.floor(q.drops.reduce((sum,d)=>sum+d.val,0)*.15)+1+Math.floor(G.wave/6);
  q.drops=[];q.contracts+=active?1:0;q.active=null;q.cleared=G.wave;
+ if(q.caravan&&q.caravan.hp>0)payCaravan(false);
+ q.caravan=null;
  if(G.wave===13){roguePayout(true);return}
  q.earned+=G.wave%3===0?2:1;
  if(G.wave===12)q.earned+=4;
@@ -188,13 +213,23 @@ export function rogueHit(z: Zombie){
  if(crit&&q.kit==='marks'&&q.motes.length<24)q.motes.push({x:z.x,y:z.y-15,t:.58,label:Math.round(damage)});
  hurt(z,damage);
 }
-export function rogueDash(){
- const q=G.runR;if(q.kit!=='coil')return;
+export function rogueDash(near: number=0){
+ const q=G.runR;
+ if(q.kit==='keeper'){
+  if(near<=0)return;
+  const gain=(12+rank('oil')*4)*(q.ev.halo?2:1);
+  G.lamp.energy=Math.min(100,G.lamp.energy+gain);
+  const c=loc();etaCircle(c.x,c.y,lampRadius(),'#fff0a6',.4);
+  if(q.motes.length<25)q.motes.push({x:c.x,y:c.y-34,t:.7,label:'+'+Math.round(gain)+'% luz',scrap:true});
+  return;
+ }
+ if(q.kit!=='coil')return;
  q.meter=Math.min(100,q.meter+43+rank('wire')*10);
  const c=loc();
  etaCircle(c.x,c.y,43,'#a4ffef',.34);
  if(q.meter>=100)discharge();
 }
+export function keeperBurnDps(){return 10+G.wave*.8+rank('oil')*3}
 export function discharge(){
  const q=G.runR;if(q.kit!=='coil')return;
  q.meter=0;G.lamp.energy=Math.min(100,G.lamp.energy+25);
@@ -209,8 +244,8 @@ export function discharge(){
 }
 export function rogueKill(z: Zombie){
  const q=G.runR;
- if(++q.serial%3===0||z.boss||z.sapper){
-  q.drops.push({x:Math.max(12,Math.min(G.W-12,z.x)),y:Math.max(13,Math.min(G.H-13,z.y)),val:z.boss?12:z.sapper?3:2,t0:G.now});
+ if(++q.serial%3===0||z.boss||z.sapper||z.kind==='dimmer'){
+  q.drops.push({x:Math.max(12,Math.min(G.W-12,z.x)),y:Math.max(13,Math.min(G.H-13,z.y)),val:z.boss?12:z.sapper||z.kind==='dimmer'?3:2,t0:G.now});
  }
  if(q.kit==='coil'){q.meter=Math.min(99,q.meter+3);return}
  if(q.kit!=='marks'||!z.mark)return;
@@ -262,12 +297,42 @@ export function acidRain(dt: number){
   return o.t>-.36
  });
 }
+export const DIMMER_RANGE=230;
+export function dimmerDrain(channeling: number){return Math.min(10,channeling*5)}
 export function tickRogue(dt: number){
  const q=G.runR,isDrone=q.kit==='drone';q.chainTime-=dt;q.over-=dt;
  if(!blackout()&&!siege()){
   const l=loc(),nearLamp=Math.hypot(l.x-G.p.x,l.y-G.p.y)<58;
   G.lamp.energy=Math.max(30,G.lamp.energy-(0.9+G.wave*.11)*(q.diff==='pesadilla'?1.3:1)*(nearLamp?.35:1)*dt);
   if(G.lamp.energy<=34)hint('lampdim','La luz se estrecha: la chatarra que recoges la alimenta');
+  const l2=loc(),channeling=G.Z.filter(z=>z.kind==='dimmer'&&z.hp>0&&Math.hypot(z.x-l2.x,z.y-l2.y)<=DIMMER_RANGE).length;
+  if(channeling>0){
+   G.lamp.energy=Math.max(18,G.lamp.energy-dimmerDrain(channeling)*dt);
+   hint('t-dimmer','Índigo con luna: el Apagador estrecha tu luz, mátalo primero');
+  }
+ }
+ if(q.kit==='keeper'&&q.ev.burn&&!blackout()){
+  q.burnT-=dt;
+  if(q.burnT<=0){
+   q.burnT=.25;
+   for(const z of [...G.Z])if(z.hp>0&&underLamp(z))hurt(z,keeperBurnDps()*.25);
+  }
+ }
+ if(q.caravan){
+  const caravan=q.caravan;
+  caravan.hit=Math.max(0,caravan.hit-dt);
+  caravan.x+=caravan.speed*dt;
+  caravan.dropT-=dt;
+  if(caravan.dropT<=0&&caravan.x>20&&caravan.x<G.W-20){
+   caravan.dropT=6;
+   q.drops.push({x:caravan.x-24,y:caravan.y+18,val:1,t0:G.now});
+  }
+  if(caravan.x>G.W+56){payCaravan(true);q.caravan=null}
+  else if(caravan.hp<=0){
+   blood(caravan.x,caravan.y,'#ffb35c',26);G.shake=Math.max(G.shake,8);
+   G.fx.msg={t:2.2,n:'La caravana ha caído',col:'#ff9c76'};beep(90,.4,'sawtooth',.12);
+   q.caravan=null;
+  }
  }
  const drones=isDrone?dronePoints():[];
  const unclaimed=q.drops;q.drops=[];q.drops.push(...unclaimed.filter(d=>{
@@ -300,6 +365,22 @@ export function paintRogue(){
  if(q.kit==='coil'&&!blackout()){
   const l=loc();x.strokeStyle='#a5ffe9';x.lineWidth=2;x.beginPath();x.arc(l.x,l.y,28,-Math.PI/2,-Math.PI/2+TAU*q.meter/100);x.stroke();
  }
+ if(q.kit==='keeper'&&q.ev.burn&&!blackout()){
+  const l=loc();x.strokeStyle='#ffb35c88';x.lineWidth=2;x.setLineDash([5,7]);x.beginPath();x.arc(l.x,l.y,lampRadius()-3,0,TAU);x.stroke();x.setLineDash([]);
+ }
+ if(q.caravan){
+  const caravan=q.caravan;
+  x.save();x.translate(caravan.x,caravan.y);
+  x.shadowColor='#ffe08a';x.shadowBlur=caravan.hit>0?22:10;
+  x.fillStyle=caravan.hit>0?'#a86a3c':'#7a5a34';x.fillRect(-34,-18,68,36);
+  x.shadowBlur=0;x.fillStyle='#c99a55';x.fillRect(-28,-27,24,18);x.fillRect(2,-24,20,15);
+  x.fillStyle='#2c2118';for(const wx of[-22,22]){x.beginPath();x.arc(wx,21,9,0,TAU);x.fill()}
+  x.fillStyle='#ffe08a';x.beginPath();x.moveTo(42,0);x.lineTo(30,-7);x.lineTo(30,7);x.closePath();x.fill();
+  x.restore();
+  x.fillStyle='#000a';x.fillRect(caravan.x-34,caravan.y-42,68,7);
+  x.fillStyle='#ffe08a';x.fillRect(caravan.x-33,caravan.y-41,66*Math.max(0,caravan.hp/caravan.max),5);
+  x.font='800 10px system-ui';x.textAlign='center';x.fillStyle='#ffe8b0';x.fillText('CARAVANA',caravan.x,caravan.y-48);
+ }
  for(const o of q.arcs){
   x.globalAlpha=Math.min(1,o.t*6);x.strokeStyle=o.violet?'#d8a6ff':'#a2ffe8';x.lineWidth=2;x.beginPath();x.moveTo(o.a.x,o.a.y);x.lineTo((o.a.x+o.b.x)*.5+Math.sin(G.now*65)*14,(o.a.y+o.b.y)*.5+Math.cos(G.now*85)*11);x.lineTo(o.b.x,o.b.y);x.stroke();
  }
@@ -317,14 +398,16 @@ export function paintRogue(){
 }
 export function renderRogueHUD(){
  const q=G.runR,hp=Math.max(0,Math.ceil(G.p.hp)),build=KITS[q.kit];
- let tag=blackout()?'APAGÓN · Relés '+G.lamp.relay.done+'/2 · '+(G.lamp.relay.progress>0?'Mantente quieto':'Sigue la señal cian'):
+ let tag=q.caravan?'CARAVANA · '+Math.ceil(q.caravan.hp)+' vida · premio +12 ⛭ y +1 ficha si cruza':G.Z.some(z=>z.kind==='dimmer'&&z.channel)?'APAGADOR · Está estrechando la luz':blackout()?'APAGÓN · Relés '+G.lamp.relay.done+'/2 · '+(G.lamp.relay.progress>0?'Mantente quieto':'Sigue la señal cian'):
  siege()?'ASEDIO · Farola '+Math.ceil(G.lamp.guard.hp)+'%'+(G.lamp.guard.repair>0?' · Reparando…':G.lamp.guard.spare&&G.lamp.guard.hp<=63?' · Acércate para reparar':'') :
  q.active==='acid'?'LLUVIA ÁCIDA · Sal de los círculos verdes':
  q.active==='bonus'?'DOBLE O NADA · '+q.earned+' fichas en juego':
  q.active==='swarm'?'HORDA · Prioriza las cadenas':
  q.active==='quick'?'CARRERA DE MUERTOS · No dejes que te encierren':'';
  const stat=q.kit==='marks'?(q.chainTime>0?'Cadena ×'+q.chain:Math.round(G.p.crit*100)+'% crítico'):
- q.kit==='coil'?'Carga '+q.meter+'%':q.over>0?'Sobreacelerado '+Math.ceil(q.over)+' s':'Carga '+q.meter+'/8';
+ q.kit==='coil'?'Carga '+q.meter+'%':
+ q.kit==='keeper'?(q.ev.burn?'La luz quema '+Math.round(keeperBurnDps())+'/s':'Esquiva junto a zombis: +luz'):
+ q.over>0?'Sobreacelerado '+Math.ceil(q.over)+' s':'Carga '+q.meter+'/8';
  const labels='<div class="meter" style="color:#ff8b79"><b>Vida '+hp+'</b><span class="track"><i style="width:'+Math.min(100,Math.ceil(100*hp/G.p.max))+'%"></i></span></div>'+
  '<div><b>Oleada '+G.wave+(G.wave===13?' BONUS':'/12')+(q.diff==='pesadilla'?' · PESADILLA':'')+'</b><br><small>'+q.scrap+' ⛭ · Luz '+Math.ceil(G.lamp.energy)+'%</small></div>'+
  '<div class="meter" style="color:'+build.color+'"><b>'+build.name+'</b><br><small>'+stat+'</small></div><div class="goal">'+tag+'</div>';
@@ -333,11 +416,11 @@ export function renderRogueHUD(){
 
 export function home(){
  G.state='menu';G.p=undefined;hud.innerHTML='';G.lastHUD='';G.mode='mission';G.lamp=null;G.runR=null;G.wave=0;ground();x.drawImage(S,0,0);
- screen('Chatarra<br>y sangre','Doce oleadas para montar una build imposible. La horda entra por los flancos y la luz se estrecha si descuidas la farola. Recoge chatarra, invierte en mejoras y decide si te juegas el botín al final. Pesadilla paga +50% de fichas. Disparo automático · dedo o WASD · esquiva con ⚡ o Espacio.',[['Nueva expedición · 12 oleadas',()=>pickKit(false)],['Laboratorio · probar las tres builds',()=>pickKit(true),'aux'],['Variantes clásicas',classicMenu,'aux']]);
+ screen('Chatarra<br>y sangre','Doce oleadas para montar una build imposible. La horda entra por los flancos y la luz se estrecha si descuidas la farola. Recoge chatarra, invierte en mejoras y decide si te juegas el botín al final. Pesadilla paga +50% de fichas. Disparo automático · dedo o WASD · esquiva con ⚡ o Espacio.',[['Nueva expedición · 12 oleadas',()=>pickKit(false)],['Laboratorio · probar las cuatro builds',()=>pickKit(true),'aux'],['Variantes clásicas',classicMenu,'aux']]);
 }
 export function loc(){return {x:G.W*.5,y:G.H*.49}}
 export function fuseLoc(){return G.lamp&&G.lamp.fuse?{x:G.W*G.lamp.fuse[0],y:G.H*G.lamp.fuse[1]}:null}
-export function lampRadius(){return Math.min(163,Math.max(58,Math.min(G.W,G.H)*.24))*(.49+.51*(G.lamp?.energy||0)/100)}
+export function lampRadius(){const keeper=G.runR?.kit==='keeper'?1.25+rank('wick')*.07+(G.runR.ev.halo?.15:0):1;return Math.min(163,Math.max(58,Math.min(G.W,G.H)*.24))*(.49+.51*(G.lamp?.energy||0)/100)*keeper}
 export function underLamp(o: Vec){if(!G.lamp||G.lamp.energy<=.01||blackout())return false;const l=loc();return Math.hypot(o.x-l.x,o.y-l.y)<lampRadius()}
 export function placeFuse(){
  if(G.runR||!G.lamp||G.lamp.fuse||G.lamp.carry||G.lamp.installed>=3||blackout()||G.wave<1+G.lamp.installed*2)return;
