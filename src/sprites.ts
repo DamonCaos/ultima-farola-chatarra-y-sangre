@@ -5,26 +5,36 @@ import { teachWave } from './render';
 import { G, R, S, SAVE_V, SIEGE_COUNT, TAU, c, db, menu, pz, s, storeSave, x } from './state';
 import type { GameMode, KitId, Difficulty, MenuOption, Vec, Zombie } from './types';
 
-/* ===== Sprites (assets/sprites, mismos PNG que iban en base64) ===== */
-export const IMG: Record<string, HTMLImageElement> = {};for(const k of ['gun','mg','zom','road','crate','bush','rock','junk']){IMG[k]=new Image();IMG[k].src='assets/sprites/'+k+'.png'}
-export const MOVE: HTMLImageElement[] =Array.from({length:8},(_,i)=>{const im=new Image();im.src='assets/sprites/move-'+i+'.png';return im});
-export const ATK: HTMLImageElement[] =Array.from({length:5},(_,i)=>{const im=new Image();im.src='assets/sprites/atk-'+i+'.png';return im});
+/* ===== Sprites ilustrados oscuros (assets/sprites) =====
+   Personajes cenitales mirando hacia arriba (-Y): al dibujar se rota
+   el canvas ángulo+PI/2 para orientarlos hacia su objetivo. */
+export const IMG: Record<string, HTMLImageElement> = {};for(const k of ['player','zom','zom-fast','zom-brute','zom-spit','zom-dimmer','lamp','cart','road','crate','bush','rock','junk']){IMG[k]=new Image();IMG[k].src='assets/sprites/'+k+'.png'}
 const TINT = new Map<HTMLImageElement, Record<string, HTMLCanvasElement>>();export function tinted(i: HTMLImageElement,col: string){if(!col)return i;let m=TINT.get(i);if(!m)TINT.set(i,m={});if(!m[col]){const t=document.createElement('canvas');t.width=i.width;t.height=i.height;const g=t.getContext('2d');g.drawImage(i,0,0);g.globalCompositeOperation='source-atop';g.fillStyle=col;g.fillRect(0,0,t.width,t.height);m[col]=t}return m[col]}
-export function zombie(z: Zombie,col: string){const atk=Math.hypot(G.p.x-z.x,G.p.y-z.y)<z.r+34,l=atk?ATK:MOVE,i=l[(G.fx.hielo>0?z.ph|0:G.now*(atk?14:z.sp/7)+z.ph|0)%l.length];if(!i.complete||!i.width)return;const k=z.r/21;x.save();x.translate(z.x,z.y);
- // Sombra de contacto elíptica y balanceo al caminar; el golpe lo aplasta un instante.
- x.fillStyle='rgba(0,0,0,.5)';x.beginPath();x.ellipse(3,z.r*.62,z.r*1.02,z.r*.42,0,0,TAU);x.fill();
- const bob=atk?0:Math.sin(G.now*(z.sp/6)+z.ph)*1.6,squash=z.hit>0?.92:1;
- x.rotate(Math.atan2(G.p.y-z.y,G.p.x-z.x));x.scale(k*squash,k*(2-squash));x.translate(0,bob/k);
- x.drawImage(tinted(i,col),atk?-46:-39,atk?-55:-62);x.restore();
+/* Un sprite por tipo: el Capataz es el blindado a escala mayor (su r manda)
+   y el que va al poste usa el zombi normal con anillo y tinte rojos. */
+export function zombieSprite(z: Zombie){return z.kind==='boss'||z.kind==='brute'?IMG['zom-brute']:z.kind==='fast'?IMG['zom-fast']:z.kind==='dimmer'?IMG['zom-dimmer']:z.kind==='spit'||(z.spit&&z.kind==='normal')?IMG['zom-spit']:IMG.zom}
+export function zombie(z: Zombie,col: string){const i=zombieSprite(z);if(!i.complete||!i.width)return;
+ const atk=Math.hypot(G.p.x-z.x,G.p.y-z.y)<z.r+34;
+ x.save();x.translate(z.x,z.y);
+ // Sombra de contacto elíptica; sin frames, la animación es procedural:
+ // balanceo y bamboleo al caminar, embestida al atacar, aplastamiento al recibir.
+ x.fillStyle='rgba(0,0,0,.5)';x.beginPath();x.ellipse(3,z.r*.95,z.r*1.05,z.r*.42,0,0,TAU);x.fill();
+ const frozen=G.fx.hielo>0,step=frozen?0:Math.sin(G.now*(z.sp/5.5)+z.ph);
+ const bob=atk?0:Math.abs(step)*-2.4,squash=z.hit>0?.9:1,lunge=atk?1+.07*Math.sin(G.now*13+z.ph):1;
+ const h=z.r*4.7*lunge,w=h*i.width/i.height;
+ x.translate(0,bob);x.rotate(Math.atan2(G.p.y-z.y,G.p.x-z.x)+Math.PI/2+step*.07);x.scale(squash,2-squash);
+ x.drawImage(tinted(i,col),-w/2,-h/2,w,h);x.restore();
  if(z.hit>0){x.save();x.globalAlpha=Math.min(1,z.hit*7);x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(z.x,z.y,z.r+7,0,TAU);x.stroke();x.restore()}}
-export function body(o: Vec,a: number,r: number,walk: number){const i=G.fx.mini>0?IMG.mg:IMG.gun;if(!i.width)return;const k=r/18;x.save();x.translate(o.x,o.y);
- x.fillStyle='rgba(0,0,0,.5)';x.beginPath();x.ellipse(3,r*.66,r*1.05,r*.44,0,0,TAU);x.fill();
- const bob=walk?Math.abs(Math.sin(walk))*-2.2:Math.sin(G.now*2.2)*.7;
- x.translate(0,bob);x.rotate(a+Math.sin(walk)*.09);x.scale(k,k);x.drawImage(i,-i.width*.4,-i.height/2);x.restore()}
+export function body(o: Vec,a: number,r: number,walk: number){const i=IMG.player;if(!i.width)return;x.save();x.translate(o.x,o.y);
+ x.fillStyle='rgba(0,0,0,.5)';x.beginPath();x.ellipse(3,r*1.05,r*1.05,r*.44,0,0,TAU);x.fill();
+ const bob=walk?Math.abs(Math.sin(walk))*-2.4:Math.sin(G.now*2.2)*.7;
+ const h=r*4.6*(G.fx.mini>0?1.1:1),w=h*i.width/i.height;
+ x.translate(0,bob);x.rotate(a+Math.PI/2+Math.sin(walk)*.07);
+ x.drawImage(tinted(i,G.fx.mini>0?'rgba(255,177,59,.35)':''),-w/2,-h/2,w,h);x.restore()}
 export function ground(){S.width=G.W;S.height=G.H;if(th()===0){nightRoad();return}if(!IMG.road.width){s.fillStyle='#4a4a4a';s.fillRect(0,0,G.W,G.H)}else{for(let X=0;X<G.W;X+=64)for(let Y=0;Y<G.H;Y+=64)s.drawImage(IMG.road,X,Y)}
 s.fillStyle='#0004';for(let i=0;i<G.W*G.H/120;i++)s.fillRect(R()*G.W,R()*G.H,1+R()*3,1+R()*3);
 if(th()){s.fillStyle=th()==1?'#2f7a3599':'#8a100c77';s.fillRect(0,0,G.W,G.H)}else{s.fillStyle='#d9c27a66';for(let j=0;j<G.H;j+=70)s.fillRect(G.W/2-4,j,8,36)}
-for(const [n,q,z] of [['bush',6,56],['rock',8,34],['junk',8,40]] as [string,number,number][])for(let i=0;i<q;i++){const m=IMG[n];if(!m.width)continue;s.save();s.translate(R()<.5?R()*G.W*.25:G.W-R()*G.W*.25,R()*G.H);s.rotate(R()*6.28);s.shadowColor='#000a';s.shadowBlur=8;s.shadowOffsetY=5;s.drawImage(m,-z/2,-z/2,z,z);s.restore()}}
+for(const [n,q,z] of [['bush',6,64],['rock',8,52],['junk',8,58]] as [string,number,number][])for(let i=0;i<q;i++){const m=IMG[n];if(!m.width)continue;const w=z,h=z*m.height/m.width;s.save();s.translate(R()<.5?R()*G.W*.25:G.W-R()*G.W*.25,R()*G.H);s.rotate((R()-.5)*.24);s.scale(R()<.5?-1:1,1);s.shadowColor='#000a';s.shadowBlur=8;s.shadowOffsetY=5;s.drawImage(m,-w/2,-h/2,w,h);s.restore()}}
 IMG.road.onload=()=>{};Promise.all(Object.values(IMG).map(i=>i.decode())).then(ground).catch(()=>{});
 export function size(){const d=Math.min(2,devicePixelRatio||1),oldW=G.W,oldH=G.H;G.W=innerWidth;G.H=innerHeight;if(oldW&&oldH&&G.p){const seen=new Set;for(const o of [G.p,...G.Z,...G.B,...G.F,...G.D,...(G.fx.acid||[]),G.fx.pos,G.fx.hole,G.runR?.caravan]){if(!o||seen.has(o))continue;seen.add(o);o.x*=G.W/oldW;o.y*=G.H/oldH}}c.width=G.W*d;c.height=G.H*d;c.style.width=G.W+'px';c.style.height=G.H+'px';x.setTransform(d,0,0,d,0,0);ground()}
 addEventListener('resize',size); /* la llamada inicial va en render.js, cuando ya existen th() y home() */
