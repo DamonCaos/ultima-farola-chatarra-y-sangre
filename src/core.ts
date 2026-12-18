@@ -1,16 +1,39 @@
 import { SV, save } from './classic';
 import { home, lampRadius, loc, placeFuse, rogueFail } from './expedition';
 import { beep, best, play, screen, start } from './sprites';
-import { G, R, RELAY_TIME, TAU, hud, x } from './state';
+import { G, R, RELAY_TIME, TAU, hintModal, hintOk, hintText, hintTitle, hud, x } from './state';
 
 // Núcleo: encuentros especiales (apagón y asedio), derrota y dibujo
 // del escenario. El estado vive en state.ts (objeto G).
 export function circle(g: CanvasRenderingContext2D,X: number,Y: number,r: number,col: string | CanvasGradient){g.fillStyle=col;g.beginPath();g.arc(X,Y,r,0,TAU);g.fill()}
-/* Tutorial implícito: avisos breves en cola, una vez por partida. */
-export function hint(key: string,text: string,dur: number=3.4){
+/* Avisos de primera vez: ventana emergente con OK que pausa el
+   juego hasta que el jugador lo lee. Una vez por partida y en cola:
+   si varios se disparan a la vez salen uno tras otro, y si el juego
+   no está en marcha (menú, pausa, taller) esperan a que se reanude. */
+export function hint(key: string,title: string,text: string){
  if(G.taught.has(key))return;G.taught.add(key);
- G.fx.hintQ=G.fx.hintQ||[];G.fx.hintQ.push({text,t:dur,dur});
+ G.modalQ.push({title,text});
+ showNextHint();
 }
+export function showNextHint(){
+ if(G.modal||G.state!=='play'||!G.modalQ.length)return;
+ G.modal=G.modalQ.shift()!;
+ hintTitle.textContent=G.modal.title;
+ hintText.textContent=G.modal.text;
+ hintModal.hidden=false;
+ G.joy=null;G.keys={};
+ hintOk.focus();
+}
+export function confirmHint(){
+ if(!G.modal)return;
+ G.modal=null;
+ hintModal.hidden=true;
+ showNextHint();
+}
+export function clearHints(){
+ G.modalQ=[];G.modal=null;hintModal.hidden=true;
+}
+hintOk.onclick=confirmHint;
 
 
 export function trialMenu(){
