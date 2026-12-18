@@ -129,3 +129,33 @@ test('la caravana paga premio si cruza o sobrevive', () => {
   assert.deepEqual({ ...reward(true) }, { scrap: 12, fichas: 1 });
   assert.deepEqual({ ...reward(false) }, { scrap: 8, fichas: 1 });
 });
+
+test('el aviso inicial encola modal con pausa y el OK reanuda', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  F.G.state = 'play';
+  F.G.wave = 1;
+  F.G.runR = { kit: 'marks' };
+  F.teachWave();
+  // Primer modal: el aviso inicial pedido, con el juego pausado.
+  assert.equal(F.G.modal.title, 'La luz es tu vida');
+  assert.match(F.G.modal.text, /Recoge chatarra para recargar la luz/);
+  assert.equal(F.G.modalQ.length, 1, 'el aviso de movimiento espera en cola');
+  F.confirmHint();
+  assert.equal(F.G.modal.title, 'Muévete y dispara solo');
+  F.confirmHint();
+  assert.equal(F.G.modal, null, 'sin modales, el juego reanuda');
+  // Una vez por partida: repetir la oleada no vuelve a avisar.
+  F.teachWave();
+  assert.equal(F.G.modal, null);
+  assert.equal(F.G.modalQ.length, 0);
+});
+
+test('un aviso durante la pausa espera a que se reanude', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  F.G.state = 'pause';
+  F.hint('prueba', 'Título', 'Texto');
+  assert.equal(F.G.modal, null);
+  assert.equal(F.G.modalQ.length, 1);
+});
