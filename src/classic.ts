@@ -1,3 +1,4 @@
+import { OPTS, sfxBoom, sfxKill } from './settings';
 import { BOSS_FURY } from './boss';
 import { hint, siege, siegeEntry } from './core';
 import { home, rogueEnemy, rogueKill } from './expedition';
@@ -224,6 +225,7 @@ export function take(k: string) {
    (ángulo del impacto) salen en abanico hacia donde iba la bala,
    que es como se lee un balazo. Vida y velocidad con variación. */
 export function blood(X: number, Y: number, col: string, n: number, dir?: number) {
+  if (OPTS.lite) n = Math.ceil(n * 0.4); // efectos reducidos
   const room = Math.max(0, 420 - G.F.length);
   for (let i = 0; i < Math.min(n, room); i++) {
     if (dir === undefined) {
@@ -310,9 +312,11 @@ export function hurt(z: Zombie, d: number) {
     splat(z.x, z.y + z.r * 0.6, z.r * 1.1, z.hitA ?? R() * TAU);
     blood(z.x, z.y - z.r * 1.1, '#8e0f19', 8, z.hitA);
     blood(z.x, z.y - z.r * 1.1, z.col, 3);
-    beep(110, 0.12, 'sawtooth', 0.05);
+    beep(110, 0.12, 'sawtooth', 0.04);
+    sfxKill();
     if (G.p.boom && R() < 0.25 * G.p.boom) {
       blood(z.x, z.y, '#ff9a2e', 25);
+      sfxBoom();
       G.Z.forEach((o) => {
         if (Math.hypot(o.x - z.x, o.y - z.y) < 75) hurt(o, 20 + G.wave * 5);
       });

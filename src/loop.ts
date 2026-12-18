@@ -1,3 +1,4 @@
+import { sfxBoom, sfxShot } from './settings';
 import { tickAnim } from './anim';
 import { tickBoss } from './boss';
 import { PW, UP, block, blood, hurt, los, obs, shoot, spawn, take } from './classic';
@@ -282,7 +283,8 @@ export function update(dt: number) {
           G.p.a + (i - (G.p.shots - 1) / 2) * 0.15,
           G.fx.fuego > 0 || (G.p.gren && ++G.p.n % Math.max(2, 9 - G.p.gren) == 0),
         );
-      beep(220, 0.07, 'square', 0.04);
+      beep(220, 0.07, 'square', 0.025);
+      sfxShot();
     }
   }
   if (G.fx.nova > 0 && (G.fx.nt = (G.fx.nt || 0) - dt) <= 0) {
@@ -476,6 +478,7 @@ export function update(dt: number) {
       }
       if (b.boom) {
         blood(b.x, b.y, '#ff9a2e', 14);
+        sfxBoom();
         G.shake = 4;
         G.Z.forEach((o) => {
           if (Math.hypot(o.x - b.x, o.y - b.y) < 60) hurt(o, G.p.dmg);

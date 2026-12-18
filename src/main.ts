@@ -38,6 +38,8 @@ import {
 } from './anim';
 import { BOSS_FURY, bossChargeDamage, bossMiniHordeSize, tickBoss } from './boss';
 import { frameSteps, loop } from './render';
+import { OPTS, readOpts, saveOpts } from './settings';
+import { settingsScreen, volumeLabel } from './menus';
 
 // Guardado versionado expuesto en window.Farola para los tests de
 // humo, que verifican el build real.
@@ -92,6 +94,11 @@ import { frameSteps, loop } from './render';
   dashAngle,
   targetScore,
   nearestZombie,
+  readOpts,
+  OPTS,
+  saveOpts,
+  settingsScreen,
+  volumeLabel,
 };
 
 addEventListener('keydown', (e) => {

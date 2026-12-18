@@ -1,3 +1,4 @@
+import { settingsScreen } from './menus';
 import { SV, blood, hurt, save, shop } from './classic';
 import { clearLog, formatLogEntry, logText, readLog } from './diag';
 import { blackout, circle, hint, siege, streetDetails, trialMenu, vision } from './core';
@@ -1282,6 +1283,7 @@ export function home() {
       ['Nueva expedición · 12 oleadas', () => pickKit(false)],
       ['Laboratorio · probar las cuatro builds', () => pickKit(true), 'aux'],
       ['Variantes clásicas', classicMenu, 'aux'],
+      ['Ajustes · volumen, sacudida y efectos', () => settingsScreen(home), 'aux'],
       ['Registro de errores', () => logScreen(home), 'aux'],
     ],
   );

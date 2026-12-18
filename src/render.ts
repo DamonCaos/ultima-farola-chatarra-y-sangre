@@ -1,3 +1,4 @@
+import { OPTS } from './settings';
 import { decayShake, depthScale, shakeOffset, spriteScale } from './anim';
 import { PW, obs, th } from './classic';
 import { circle, drawEncounter, drawWeather, hint } from './core';
@@ -375,13 +376,13 @@ function vignette() {
 }
 export function draw(dt: number) {
   x.save();
-  if (G.shake > 0) {
-    const o = shakeOffset(G.now, G.shake);
+  if (G.shake > 0 && OPTS.shake > 0) {
+    const o = shakeOffset(G.now, G.shake * OPTS.shake);
     x.translate(G.W / 2 + o.x, G.H / 2 + o.y);
     x.rotate(o.r);
     x.translate(-G.W / 2, -G.H / 2);
-    G.shake = decayShake(G.shake, dt);
   }
+  if (G.shake > 0) G.shake = decayShake(G.shake, dt);
   x.drawImage(S, 0, 0);
   drawLampFloor();
   const drawObs = (o: { x: number; y: number; r: number }) => {
@@ -696,7 +697,7 @@ export function draw(dt: number) {
   }
   db.style.opacity = String(G.fx.dcd > 0 ? 0.35 : 1);
   if (G.flash > 0) {
-    x.fillStyle = `rgba(255,250,210,${G.flash})`;
+    x.fillStyle = `rgba(255,250,210,${OPTS.lite ? G.flash * 0.25 : G.flash})`;
     x.fillRect(0, 0, G.W, G.H);
     G.flash -= dt;
   }

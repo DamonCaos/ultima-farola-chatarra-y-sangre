@@ -571,3 +571,31 @@ test('torreta y clones apuntan al zombi vivo más cercano', () => {
   F.G.Z = [];
   assert.equal(F.nearestZombie({ x: 0, y: 0 }), undefined);
 });
+
+test('ajustes: valores por defecto, guardado y datos corruptos', () => {
+  const { sandbox, storage } = loadGame();
+  const F = sandbox.window.Farola;
+  assert.deepEqual({ ...F.readOpts() }, { vol: 0.75, shake: 1, lite: false });
+  F.OPTS.vol = 0.25; F.OPTS.shake = 0; F.OPTS.lite = true;
+  F.saveOpts();
+  const saved = JSON.parse(storage.farolaOpts);
+  assert.equal(saved.v, 1);
+  assert.deepEqual({ ...F.readOpts() }, { vol: 0.25, shake: 0, lite: true });
+  const bad = loadGame({ farolaOpts: JSON.stringify({ v: 1, vol: 7, shake: -3 }) });
+  assert.deepEqual({ ...bad.sandbox.Farola.readOpts() }, { vol: 1, shake: 0, lite: false }, 'valores fuera de rango se recortan');
+  assert.equal(F.volumeLabel(0), 'Silencio');
+});
+
+test('ajustes: la pantalla rota el volumen y vuelve atrás', () => {
+  const { sandbox, elements } = loadGame();
+  const F = sandbox.window.Farola;
+  let backed = false;
+  F.settingsScreen(() => { backed = true; });
+  const vol = () => elements.menu.children.findLast((b) => b.children?.[0]?.textContent === 'Volumen');
+  assert.equal(vol().children[1].textContent, '75 %');
+  vol().onclick();
+  assert.equal(F.OPTS.vol, 1);
+  assert.equal(vol().children[1].textContent, '100 %');
+  elements.menu.children.findLast((b) => b.textContent === 'Volver').onclick();
+  assert.ok(backed);
+});

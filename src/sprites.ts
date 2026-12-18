@@ -1,3 +1,5 @@
+import { OPTS, audioOut } from './settings';
+import { settingsScreen } from './menus';
 import { GAIT, frameIndex, lungePose, poseFor, spriteScale } from './anim';
 import { SHOP, SV, blood, th } from './classic';
 import { beginEncounter, circle, clearHints, showEncounter, showNextHint, siege } from './core';
@@ -365,7 +367,8 @@ export function size() {
 }
 addEventListener('resize', size); /* la llamada inicial va en render.js, cuando ya existen th() y home() */
 export function beep(f: number, t: number, type: OscillatorType, v: number) {
-  if (!G.ac) return;
+  const out = audioOut();
+  if (!G.ac || !out || OPTS.vol <= 0) return;
   f *= 0.93 + R() * 0.14;
   const o = G.ac.createOscillator(),
     g = G.ac.createGain();
@@ -374,7 +377,7 @@ export function beep(f: number, t: number, type: OscillatorType, v: number) {
   o.frequency.exponentialRampToValueAtTime(f / 3, G.ac.currentTime + t);
   g.gain.setValueAtTime(v, G.ac.currentTime);
   g.gain.exponentialRampToValueAtTime(0.001, G.ac.currentTime + t);
-  o.connect(g).connect(G.ac.destination);
+  o.connect(g).connect(out);
   o.start();
   o.stop(G.ac.currentTime + t);
 }
@@ -466,6 +469,7 @@ export function pauseScreen() {
           ? start('rogue', 0, G.runR.kit, G.runR.practice, G.runR.diff)
           : start(G.mode, G.trial ? G.wave : 0),
     ],
+    ['Ajustes · volumen, sacudida y efectos', () => settingsScreen(pauseScreen), 'aux'],
     ['Registro de errores', () => logScreen(pauseScreen), 'aux'],
     ['Volver al inicio', home, 'aux'],
   ]);
