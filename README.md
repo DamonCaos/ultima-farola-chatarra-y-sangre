@@ -48,6 +48,7 @@ npm run dev     # servidor de desarrollo con recarga en caliente
 npm run build   # typecheck + build de producción en dist/
 npm run preview # sirve el build localmente
 npm run typecheck
+npm run format  # formatea src/ con Prettier
 npm test        # compila y pasa los tests de humo contra el build
 ```
 
@@ -65,6 +66,8 @@ src/classic.ts        Variantes clásicas: mejoras, powerups y tienda
 src/boss.ts           Segunda fase del Capataz: furia, carga y rugido
 src/loop.ts           Bucle de juego con delta-time y anti-softlock
 src/diag.ts           Registro local de errores y eventos anómalos
+src/settings.ts       Ajustes guardados y bus de audio con efectos
+src/menus.ts          Ajustes, resumen de pausa, confirmación y estadísticas
 src/render.ts         Dibujo y legibilidad en pantalla
 src/style.css         Estilos (importados desde main.ts)
 public/assets/sprites/ Sprites PNG (se sirven tal cual)
@@ -83,6 +86,10 @@ Canvas 2D con luz dinámica y contraste de estilos: escenario, farola, caja, roc
 - **Legibilidad antes que espectáculo:** cada tipo de zombi anuncia lo que es por color e icono; la farola comunica su estado con el halo.
 - **Dificultad por presión y decisiones,** no por números injustos: entradas por flancos con aviso, economía apretada y la luz como recurso.
 - **Sin dependencias en runtime:** canvas 2D y Web Audio; Vite y TypeScript son solo herramientas de desarrollo. El build es un único JS que funciona en cualquier navegador.
+
+## Ajustes y accesibilidad
+
+Desde el inicio o la pausa: volumen (con silencio), intensidad de la sacudida de cámara y efectos reducidos (menos partículas y destellos). Se guardan en el dispositivo. Los menús se recorren con las flechas y Enter o Espacio, abandonar una partida pide confirmación, la pausa resume tu kit, evoluciones y mejoras, y el final de partida muestra bajas, tiempo y mejor cadena. Las animaciones respetan `prefers-reduced-motion`.
 
 ## Registro de errores y anti-softlock
 
