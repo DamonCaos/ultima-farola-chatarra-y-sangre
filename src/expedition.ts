@@ -151,18 +151,23 @@ export function rogueBegin(){
  }
  if(G.wave===12||G.wave===13)G.fx.msg={t:2,n:G.wave===12?'El capataz':'DOBLE O NADA',col:'#ff9c76'};
 }
+/* Vida base de expedición: matar cuesta y las mejoras de daño se
+   notan necesarias. Oleada 1 ~41, oleada 6 ~77, oleada 12 ~120. */
+export function zombieHpFor(wave: number,diff: string='normal',active: string | null=null){
+ return (34+wave*7.2)*(active==='swarm'?.73:1)*(diff==='pesadilla'?1.22:1);
+}
 export function rogueEnemy(z: Zombie){
  const q=G.runR,r=R();
- if(z.sapper){z.hp=(80+(z.push||0)*18)*diffF();z.sp=82+(z.push||0)*7;z.max=z.hp;return}
- z.hp=(26+G.wave*4.6)*(q.active==='swarm'?.73:1)*diffF();
+ if(z.sapper){z.hp=(105+(z.push||0)*24)*diffF();z.sp=82+(z.push||0)*7;z.max=z.hp;return}
+ z.hp=zombieHpFor(G.wave,q.diff,q.active);
  z.sp=(56+Math.min(60,G.wave*5)+r*14)*(q.diff==='pesadilla'?1.08:1);
- if(q.active==='quick'&&!(G.wave>=6&&r>=.72&&r<.82)){z.r=11;z.hp*=.72;z.sp*=1.38;z.kind='fast';z.shirt='#96814a'}
- else if(G.wave>=6&&q.active!=='siege'&&r>=.72&&r<.82){z.r=15;z.hp*=1.25;z.sp*=.82;z.kind='dimmer';z.col='#5f6fb8';z.shirt='#232946'}
- else if(G.wave>=3&&r<.28){z.r=11;z.hp*=.72;z.sp*=1.38;z.kind='fast';z.shirt='#96814a'}
- else if(G.wave>=5&&r>.84){z.r=19;z.hp*=1.85;z.sp*=.72;z.kind='brute'}
+ if(q.active==='quick'&&!(G.wave>=6&&r>=.72&&r<.82)){z.r=11;z.hp*=.68;z.sp*=1.38;z.kind='fast';z.shirt='#96814a'}
+ else if(G.wave>=6&&q.active!=='siege'&&r>=.72&&r<.82){z.r=15;z.hp*=1.18;z.sp*=.82;z.kind='dimmer';z.col='#5f6fb8';z.shirt='#232946'}
+ else if(G.wave>=3&&r<.28){z.r=11;z.hp*=.68;z.sp*=1.38;z.kind='fast';z.shirt='#96814a'}
+ else if(G.wave>=5&&r>.84){z.r=19;z.hp*=1.65;z.sp*=.72;z.kind='brute'}
  if((G.wave===12||G.wave===13)&&!q.bossDone&&G.left<=(G.wave===13?12:9)){
   q.bossDone=true;
-  Object.assign(z,{boss:1,kind:'boss',r:35,hp:(G.wave===13?840:720)*diffF(),sp:72,col:'#e45b52'});z.sapper=false;
+  Object.assign(z,{boss:1,kind:'boss',r:35,hp:(G.wave===13?1150:980)*diffF(),sp:72,col:'#e45b52'});z.sapper=false;
   G.fx.msg={t:2.2,n:'EL CAPATAZ',col:'#ff5d4d'};G.shake=Math.max(G.shake,10);G.fx.stop=Math.max(G.fx.stop||0,.12);beep(55,.7,'sawtooth',.16);
  }
  z.max=z.hp;
@@ -185,7 +190,7 @@ export function rogueClear(){
  if(G.wave===13){roguePayout(true);return}
  q.earned+=G.wave%3===0?2:1;
  if(G.wave===12)q.earned+=4;
- G.p.hp=Math.min(G.p.max,G.p.hp+10);
+ G.p.hp=Math.min(G.p.max,G.p.hp+7);
  if(active==='blackout'||active==='siege'||active==='acid'){evolutionShop(true);return}
  if(active==='swarm'||active==='quick')q.scrap+=G.wave===3?14:G.wave===6?18:22;
  workbench();
@@ -193,7 +198,7 @@ export function rogueClear(){
 export function bonusMenu(){
  G.state='bank';
  screen('Doble o nada','La salida está libre. Puedes guardar '+Math.round(G.runR.earned*fichaMult())+' fichas o jugártelas todas en una última oleada. Si la superas, cobras '+Math.round(G.runR.earned*2*fichaMult())+'. Si caes, no cobras nada.',
- [['Extraer · '+Math.round(G.runR.earned*fichaMult())+' fichas',()=>roguePayout(false)],['Jugar la oleada 13',()=>{G.runR.bonus=true;G.runR.active='bonus';G.p.hp=Math.min(G.p.max,G.p.hp+15);next()}],['Volver al taller',workbench]]);
+ [['Extraer · '+Math.round(G.runR.earned*fichaMult())+' fichas',()=>roguePayout(false)],['Jugar la oleada 13',()=>{G.runR.bonus=true;G.runR.active='bonus';G.p.hp=Math.min(G.p.max,G.p.hp+10);next()}],['Volver al taller',workbench]]);
 }
 export function payRogue(amount: number,won: boolean){
  if(G.runR.paid)return;
