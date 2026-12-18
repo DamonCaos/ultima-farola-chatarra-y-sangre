@@ -8,11 +8,12 @@ import { KITS, caravanReward, dimmerDrain, home, keeperBurnDps, lampDrain, scrap
 import { teachWave } from './render';
 import { classicZombieHpFor, expectedOrbsFor, orbNeedFor } from './classic';
 import { dash, pause, play, size } from './sprites';
+import { GAIT, advanceGait, lungePose, turnToward } from './anim';
 import { loop } from './render';
 
 // Guardado versionado expuesto en window.Farola para los tests de
 // humo, que verifican el build real.
-(window as unknown as { Farola: object }).Farola = { loadSave, storeSave, KITS, keeperBurnDps, dimmerDrain, caravanReward, waveSizeFor, spawnInterval, lampDrain, scrapLightGain, zombieHpFor, classicZombieHpFor, orbNeedFor, expectedOrbsFor, G, hint, confirmHint, teachWave };
+(window as unknown as { Farola: object }).Farola = { loadSave, storeSave, KITS, keeperBurnDps, dimmerDrain, caravanReward, waveSizeFor, spawnInterval, lampDrain, scrapLightGain, zombieHpFor, classicZombieHpFor, orbNeedFor, expectedOrbsFor, G, hint, confirmHint, teachWave, GAIT, advanceGait, lungePose, turnToward };
 
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
