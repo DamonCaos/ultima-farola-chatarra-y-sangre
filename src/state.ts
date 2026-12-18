@@ -5,8 +5,20 @@
 // estado mutable vive en un único objeto tipado, G, y cada módulo lo
 // importa: sin orden de carga y sin globales sueltos.
 import type {
-  Bullet, Corpse, Difficulty, Fx, GameMode, GameState, Hint, Joy, Lamp, Particle,
-  Player, PowerupDrop, Run, Zombie,
+  Bullet,
+  Corpse,
+  Difficulty,
+  Fx,
+  GameMode,
+  GameState,
+  Hint,
+  Joy,
+  Lamp,
+  Particle,
+  Player,
+  PowerupDrop,
+  Run,
+  Zombie,
 } from './types';
 
 const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
@@ -25,7 +37,8 @@ db.id = 'dash';
 db.hidden = true;
 db.textContent = '⚡';
 db.setAttribute('aria-label', 'Esquivar');
-db.style.cssText = 'position:fixed;font-size:22px;right:16px;bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 18px);width:62px;height:62px;border-radius:50%;background:#141a2ecc';
+db.style.cssText =
+  'position:fixed;font-size:22px;right:16px;bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 18px);width:62px;height:62px;border-radius:50%;background:#141a2ecc';
 document.body.insertBefore(db, menu);
 
 // Ventana emergente de avisos de primera vez: oscurece la escena,
@@ -130,19 +143,13 @@ export const G: GameStateShape = {
    original sin envolver. Datos corruptos o de otra versión -> defecto. */
 export const SAVE_V = 1;
 
-export function loadSave<T>(
-  key: string,
-  fallback: T,
-  check: (data: Record<string, unknown>) => boolean,
-): T {
+export function loadSave<T>(key: string, fallback: T, check: (data: Record<string, unknown>) => boolean): T {
   try {
     const raw = localStorage.getItem(key);
     if (raw == null) return fallback;
     const parsed: unknown = JSON.parse(raw);
-    if (
-      parsed && typeof parsed === 'object' && 'v' in parsed &&
-      (parsed as { v: unknown }).v !== SAVE_V
-    ) return fallback;
+    if (parsed && typeof parsed === 'object' && 'v' in parsed && (parsed as { v: unknown }).v !== SAVE_V)
+      return fallback;
     return check(parsed as Record<string, unknown>) ? (parsed as T) : fallback;
   } catch {
     return fallback;

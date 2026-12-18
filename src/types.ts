@@ -11,8 +11,18 @@ export type KitId = 'marks' | 'coil' | 'drone' | 'keeper';
 export type Difficulty = 'normal' | 'pesadilla';
 export type GameMode = 'mission' | 'rogue' | 'endless';
 export type GameState =
-  | 'menu' | 'brief' | 'play' | 'pause' | 'over' | 'win' | 'up'
-  | 'evoMenu' | 'work' | 'contract' | 'bank' | 'royal';
+  | 'menu'
+  | 'brief'
+  | 'play'
+  | 'pause'
+  | 'over'
+  | 'win'
+  | 'up'
+  | 'evoMenu'
+  | 'work'
+  | 'contract'
+  | 'bank'
+  | 'royal';
 
 /* Estado de animación procedural (ver anim.ts): ángulo visual con
    inercia, fase y amplitud del ciclo de paso, posición anterior

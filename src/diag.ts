@@ -8,7 +8,7 @@
 // desde el menú. No se envía nada a ningún servidor.
 
 export interface LogEntry {
-  t: string;    // fecha ISO
+  t: string; // fecha ISO
   kind: string; // 'error' | 'softlock' | 'rescate' | 'nan' | ...
   msg: string;
 }
@@ -22,13 +22,16 @@ export function readLog(): LogEntry[] {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (e): e is LogEntry =>
-        !!e && typeof e === 'object' &&
-        typeof (e as LogEntry).t === 'string' &&
-        typeof (e as LogEntry).kind === 'string' &&
-        typeof (e as LogEntry).msg === 'string',
-    ).slice(-MAX_LOG);
+    return parsed
+      .filter(
+        (e): e is LogEntry =>
+          !!e &&
+          typeof e === 'object' &&
+          typeof (e as LogEntry).t === 'string' &&
+          typeof (e as LogEntry).kind === 'string' &&
+          typeof (e as LogEntry).msg === 'string',
+      )
+      .slice(-MAX_LOG);
   } catch {
     return [];
   }
@@ -48,7 +51,9 @@ export function clearLog(): void {
   try {
     if (typeof localStorage.removeItem === 'function') localStorage.removeItem(LOG_KEY);
     else localStorage.setItem(LOG_KEY, '[]');
-  } catch { /* sin almacenamiento */ }
+  } catch {
+    /* sin almacenamiento */
+  }
 }
 
 export function formatLogEntry(e: LogEntry): string {
@@ -70,8 +75,11 @@ export function installErrorCapture(): void {
   if (installed || typeof addEventListener !== 'function') return;
   installed = true;
   addEventListener('error', (e: ErrorEvent) => {
-    logEvent('error', (e.message || 'Error sin mensaje') +
-      (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''));
+    logEvent(
+      'error',
+      (e.message || 'Error sin mensaje') +
+        (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''),
+    );
   });
   addEventListener('unhandledrejection', (e: PromiseRejectionEvent) => {
     const r: unknown = e.reason;

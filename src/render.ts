@@ -2,255 +2,806 @@ import { decayShake, depthScale, shakeOffset, spriteScale } from './anim';
 import { PW, obs, th } from './classic';
 import { circle, drawEncounter, drawWeather, hint } from './core';
 import { logEvent } from './diag';
-import { drawLampFloor, drawLampGlow, drawLampSigns, home, loc, logScreen, paintRogue, renderHUD } from './expedition';
+import {
+  drawLampFloor,
+  drawLampGlow,
+  drawLampSigns,
+  home,
+  loc,
+  logScreen,
+  paintRogue,
+  renderHUD,
+} from './expedition';
 import { update } from './loop';
 import { CORPSE_TIME, IMG, body, play, playerMuzzle, screen, zombie } from './sprites';
 import { G, R, S, TAU, db, x } from './state';
 import type { Zombie } from './types';
 
 /* ===== Legibilidad: qué es cada zombi, qué amenaza y qué toca aprender ===== */
-export const KIND: Record<string, { c: string; w: number }> = {fast:{c:'#ffd23b',w:2.5},brute:{c:'#b388ff',w:4},spit:{c:'#69f06e',w:2.5},sapper:{c:'#ff5a3c',w:3},boss:{c:'#ff3b30',w:5},dimmer:{c:'#7f8fff',w:3}};
+export const KIND: Record<string, { c: string; w: number }> = {
+  fast: { c: '#ffd23b', w: 2.5 },
+  brute: { c: '#b388ff', w: 4 },
+  spit: { c: '#69f06e', w: 2.5 },
+  sapper: { c: '#ff5a3c', w: 3 },
+  boss: { c: '#ff3b30', w: 5 },
+  dimmer: { c: '#7f8fff', w: 3 },
+};
 /* Radio de la gota del escupidor: 4 en reposo, 8 justo antes de
    escupir. Con tope duro: si sc llegara negativo (el bug de la
    mancha verde creciente), el radio no pasa de 8. */
-export function spitMarkerRadius(sc: number | undefined){
- const s=sc??1;
- return 4+Math.min(4,Math.max(0,(.45-s)*9));
+export function spitMarkerRadius(sc: number | undefined) {
+  const s = sc ?? 1;
+  return 4 + Math.min(4, Math.max(0, (0.45 - s) * 9));
 }
-export function kindMarker(z: Zombie){
- const k=KIND[z.kind];if(!k&&!z.spit)return;
- x.save();
- if(k){
-  // Anillo a los pies: los sprites pixel van de pie, el círculo
-  // marca dónde pisa cada amenaza sin cruzarle el cuerpo.
-  const rr=z.r+4+(z.kind==='sapper'?Math.sin(G.now*9)*1.5:0),fy=z.y+z.r*.95;
-  x.strokeStyle='rgba(2,5,12,.72)';x.lineWidth=k.w+3;x.beginPath();x.ellipse(z.x,fy,rr,rr*.42,0,0,TAU);x.stroke();
-  x.globalAlpha=z.kind==='sapper'?.65+.35*Math.sin(G.now*9):.95;
-  x.strokeStyle=k.c;x.lineWidth=k.w;x.shadowColor=k.c;x.shadowBlur=z.kind==='boss'||z.kind==='dimmer'?10:5;x.beginPath();
-  x.ellipse(z.x,fy,rr,rr*.42,0,0,TAU);x.stroke();x.shadowBlur=0;
-  x.globalAlpha=1;
- }
- const iy=z.y+z.r*.95-z.r*4.5*spriteScale(z.y)-12; // sobre la cabeza, con la escala de profundidad
- if(z.kind==='fast'){ // galones hacia ti: viene rápido
-  const a=Math.atan2(G.p.y-z.y,G.p.x-z.x);
-  x.translate(z.x,iy);x.rotate(a);x.strokeStyle='#ffd23b';x.lineWidth=2.5;x.lineCap='round';
-  for(const o of[-5,1]){x.beginPath();x.moveTo(o,-5);x.lineTo(o+5,0);x.lineTo(o,5);x.stroke()}
- }else if(z.kind==='brute'){ // barra de vida: lo que queda por tumbar
-  const w=40;x.fillStyle='rgba(2,5,12,.82)';x.fillRect(z.x-w/2-1,iy-4,w+2,8);
-  x.fillStyle='#5e3a99';x.fillRect(z.x-w/2,iy-3,w,6);
-  x.fillStyle='#c4a6ff';x.fillRect(z.x-w/2,iy-3,w*Math.max(0,z.hp/(z.max||z.hp)),6);
-  x.fillStyle='rgba(255,255,255,.35)';x.fillRect(z.x-w/2,iy-3,w*Math.max(0,z.hp/(z.max||z.hp)),2);
- }else if(z.kind==='sapper'){ // aviso: va a por el poste
-  x.fillStyle='#ff5a3c';x.beginPath();x.moveTo(z.x,iy-9);x.lineTo(z.x+9,iy+6);x.lineTo(z.x-9,iy+6);x.closePath();x.fill();
-  x.fillStyle='#fff';x.font='900 11px system-ui';x.textAlign='center';x.fillText('!',z.x,iy+4);
- }else if(z.kind==='dimmer'){ // luna índigo; si canaliza, haz hacia la farola
-  if(z.channel){
-   const l=loc();x.save();x.globalAlpha=.35+.25*Math.sin(G.now*10);x.strokeStyle='#7f8fff';x.lineWidth=2;x.setLineDash([6,8]);
-   x.beginPath();x.moveTo(z.x,z.y);x.lineTo(l.x,l.y-78);x.stroke();x.setLineDash([]);x.restore();
+export function kindMarker(z: Zombie) {
+  const k = KIND[z.kind];
+  if (!k && !z.spit) return;
+  x.save();
+  if (k) {
+    // Anillo a los pies: los sprites pixel van de pie, el círculo
+    // marca dónde pisa cada amenaza sin cruzarle el cuerpo.
+    const rr = z.r + 4 + (z.kind === 'sapper' ? Math.sin(G.now * 9) * 1.5 : 0),
+      fy = z.y + z.r * 0.95;
+    x.strokeStyle = 'rgba(2,5,12,.72)';
+    x.lineWidth = k.w + 3;
+    x.beginPath();
+    x.ellipse(z.x, fy, rr, rr * 0.42, 0, 0, TAU);
+    x.stroke();
+    x.globalAlpha = z.kind === 'sapper' ? 0.65 + 0.35 * Math.sin(G.now * 9) : 0.95;
+    x.strokeStyle = k.c;
+    x.lineWidth = k.w;
+    x.shadowColor = k.c;
+    x.shadowBlur = z.kind === 'boss' || z.kind === 'dimmer' ? 10 : 5;
+    x.beginPath();
+    x.ellipse(z.x, fy, rr, rr * 0.42, 0, 0, TAU);
+    x.stroke();
+    x.shadowBlur = 0;
+    x.globalAlpha = 1;
   }
-  x.fillStyle='#aebaff';x.beginPath();x.arc(z.x,iy+1,7,0,TAU);x.fill();
-  x.fillStyle='#141a2e';x.beginPath();x.arc(z.x+3.5,iy-1,6,0,TAU);x.fill();
- }else if(z.kind==='boss'){ // corona de púas girando, más rápida y caliente en furia
-  if(z.bossState==='exposed'){x.font='900 12px system-ui';x.textAlign='center';x.fillStyle='#ffd23b';x.shadowColor='#ffd23b';x.shadowBlur=8;x.fillText('¡EXPUESTO!',z.x,iy-4);x.shadowBlur=0}
-  else if(z.bossState==='windup'||z.bossState==='roar'){x.font='900 20px system-ui';x.textAlign='center';x.fillStyle='#ff4a3d';x.shadowColor='#ff4a3d';x.shadowBlur=10;x.fillText('!',z.x,iy-2);x.shadowBlur=0}
-  x.translate(z.x,z.y+z.r*.95);x.scale(1,.42);x.rotate(G.now*(z.enraged?2.6:1.2));x.fillStyle=z.enraged?'#ff6a2a':'#ff3b30';x.globalAlpha=.85;
-  for(let i=0;i<8;i++){x.rotate(TAU/8);x.beginPath();x.moveTo(z.r+7,-5);x.lineTo(z.r+16,0);x.lineTo(z.r+7,5);x.closePath();x.fill()}
-  x.globalAlpha=1;
- }
- if(z.spit){ // gota verde; crece justo antes de escupir, con tope
-  const r=spitMarkerRadius(z.sc),dx=z.kind==='spit'?0:13;
-  x.fillStyle='#69f06e';x.beginPath();x.arc(z.x+dx,iy+2,r,0,TAU);x.fill();
-  x.beginPath();x.moveTo(z.x+dx-r*.7,iy+1);x.lineTo(z.x+dx,iy-r-4);x.lineTo(z.x+dx+r*.7,iy+1);x.closePath();x.fill();
- }
- x.restore();
+  const iy = z.y + z.r * 0.95 - z.r * 4.5 * spriteScale(z.y) - 12; // sobre la cabeza, con la escala de profundidad
+  if (z.kind === 'fast') {
+    // galones hacia ti: viene rápido
+    const a = Math.atan2(G.p.y - z.y, G.p.x - z.x);
+    x.translate(z.x, iy);
+    x.rotate(a);
+    x.strokeStyle = '#ffd23b';
+    x.lineWidth = 2.5;
+    x.lineCap = 'round';
+    for (const o of [-5, 1]) {
+      x.beginPath();
+      x.moveTo(o, -5);
+      x.lineTo(o + 5, 0);
+      x.lineTo(o, 5);
+      x.stroke();
+    }
+  } else if (z.kind === 'brute') {
+    // barra de vida: lo que queda por tumbar
+    const w = 40;
+    x.fillStyle = 'rgba(2,5,12,.82)';
+    x.fillRect(z.x - w / 2 - 1, iy - 4, w + 2, 8);
+    x.fillStyle = '#5e3a99';
+    x.fillRect(z.x - w / 2, iy - 3, w, 6);
+    x.fillStyle = '#c4a6ff';
+    x.fillRect(z.x - w / 2, iy - 3, w * Math.max(0, z.hp / (z.max || z.hp)), 6);
+    x.fillStyle = 'rgba(255,255,255,.35)';
+    x.fillRect(z.x - w / 2, iy - 3, w * Math.max(0, z.hp / (z.max || z.hp)), 2);
+  } else if (z.kind === 'sapper') {
+    // aviso: va a por el poste
+    x.fillStyle = '#ff5a3c';
+    x.beginPath();
+    x.moveTo(z.x, iy - 9);
+    x.lineTo(z.x + 9, iy + 6);
+    x.lineTo(z.x - 9, iy + 6);
+    x.closePath();
+    x.fill();
+    x.fillStyle = '#fff';
+    x.font = '900 11px system-ui';
+    x.textAlign = 'center';
+    x.fillText('!', z.x, iy + 4);
+  } else if (z.kind === 'dimmer') {
+    // luna índigo; si canaliza, haz hacia la farola
+    if (z.channel) {
+      const l = loc();
+      x.save();
+      x.globalAlpha = 0.35 + 0.25 * Math.sin(G.now * 10);
+      x.strokeStyle = '#7f8fff';
+      x.lineWidth = 2;
+      x.setLineDash([6, 8]);
+      x.beginPath();
+      x.moveTo(z.x, z.y);
+      x.lineTo(l.x, l.y - 78);
+      x.stroke();
+      x.setLineDash([]);
+      x.restore();
+    }
+    x.fillStyle = '#aebaff';
+    x.beginPath();
+    x.arc(z.x, iy + 1, 7, 0, TAU);
+    x.fill();
+    x.fillStyle = '#141a2e';
+    x.beginPath();
+    x.arc(z.x + 3.5, iy - 1, 6, 0, TAU);
+    x.fill();
+  } else if (z.kind === 'boss') {
+    // corona de púas girando, más rápida y caliente en furia
+    if (z.bossState === 'exposed') {
+      x.font = '900 12px system-ui';
+      x.textAlign = 'center';
+      x.fillStyle = '#ffd23b';
+      x.shadowColor = '#ffd23b';
+      x.shadowBlur = 8;
+      x.fillText('¡EXPUESTO!', z.x, iy - 4);
+      x.shadowBlur = 0;
+    } else if (z.bossState === 'windup' || z.bossState === 'roar') {
+      x.font = '900 20px system-ui';
+      x.textAlign = 'center';
+      x.fillStyle = '#ff4a3d';
+      x.shadowColor = '#ff4a3d';
+      x.shadowBlur = 10;
+      x.fillText('!', z.x, iy - 2);
+      x.shadowBlur = 0;
+    }
+    x.translate(z.x, z.y + z.r * 0.95);
+    x.scale(1, 0.42);
+    x.rotate(G.now * (z.enraged ? 2.6 : 1.2));
+    x.fillStyle = z.enraged ? '#ff6a2a' : '#ff3b30';
+    x.globalAlpha = 0.85;
+    for (let i = 0; i < 8; i++) {
+      x.rotate(TAU / 8);
+      x.beginPath();
+      x.moveTo(z.r + 7, -5);
+      x.lineTo(z.r + 16, 0);
+      x.lineTo(z.r + 7, 5);
+      x.closePath();
+      x.fill();
+    }
+    x.globalAlpha = 1;
+  }
+  if (z.spit) {
+    // gota verde; crece justo antes de escupir, con tope
+    const r = spitMarkerRadius(z.sc),
+      dx = z.kind === 'spit' ? 0 : 13;
+    x.fillStyle = '#69f06e';
+    x.beginPath();
+    x.arc(z.x + dx, iy + 2, r, 0, TAU);
+    x.fill();
+    x.beginPath();
+    x.moveTo(z.x + dx - r * 0.7, iy + 1);
+    x.lineTo(z.x + dx, iy - r - 4);
+    x.lineTo(z.x + dx + r * 0.7, iy + 1);
+    x.closePath();
+    x.fill();
+  }
+  x.restore();
 }
-export function teachWave(){
- if(G.wave===1){
-  if(G.runR)hint('scrap','La luz es tu vida','Recoge chatarra para recargar la luz y mejorar tus habilidades.');
-  else if(G.lamp)hint('fuse','El fusible','Sigue el indicador azul, recoge el fusible y tráelo a la farola para encenderla.');
-  hint('move','Muévete y dispara solo','Muévete con el dedo o con WASD. Tu arma dispara sola al zombi más cercano: tu trabajo es posicionarte y esquivar.');
-  if(!G.runR&&!G.lamp)hint('dash','Esquiva','Pulsa ⚡ o Espacio para esquivar. Si esquivas rozando a un zombi, es esquiva perfecta y tiene premio.');
- }
- if(G.wave===2){
-  if(G.runR&&G.runR.kit==='coil')hint('kit','Bobina','Cada esquiva carga la farola. Al llenarla, descarga rayos sobre la horda.');
-  else{
-   hint('dash','Esquiva','Pulsa ⚡ o Espacio para esquivar. Si esquivas rozando a un zombi, es esquiva perfecta y tiene premio.');
-   if(G.runR&&G.runR.kit==='marks')hint('kit','Piromante','Tus críticos marcan al zombi: el marcado explota al morir y daña a los de alrededor.');
-   if(G.runR&&G.runR.kit==='drone')hint('kit','Chatarrero','Tu dron recoge la chatarra por ti y entra en sobrecarga con ella.');
-   if(G.runR&&G.runR.kit==='keeper')hint('kit','Farolero','Tu luz llega más lejos que la de nadie. Esquiva junto a los zombis para alimentar la farola.');
+export function teachWave() {
+  if (G.wave === 1) {
+    if (G.runR)
+      hint('scrap', 'La luz es tu vida', 'Recoge chatarra para recargar la luz y mejorar tus habilidades.');
+    else if (G.lamp)
+      hint(
+        'fuse',
+        'El fusible',
+        'Sigue el indicador azul, recoge el fusible y tráelo a la farola para encenderla.',
+      );
+    hint(
+      'move',
+      'Muévete y dispara solo',
+      'Muévete con el dedo o con WASD. Tu arma dispara sola al zombi más cercano: tu trabajo es posicionarte y esquivar.',
+    );
+    if (!G.runR && !G.lamp)
+      hint(
+        'dash',
+        'Esquiva',
+        'Pulsa ⚡ o Espacio para esquivar. Si esquivas rozando a un zombi, es esquiva perfecta y tiene premio.',
+      );
   }
- }
+  if (G.wave === 2) {
+    if (G.runR && G.runR.kit === 'coil')
+      hint('kit', 'Bobina', 'Cada esquiva carga la farola. Al llenarla, descarga rayos sobre la horda.');
+    else {
+      hint(
+        'dash',
+        'Esquiva',
+        'Pulsa ⚡ o Espacio para esquivar. Si esquivas rozando a un zombi, es esquiva perfecta y tiene premio.',
+      );
+      if (G.runR && G.runR.kit === 'marks')
+        hint(
+          'kit',
+          'Piromante',
+          'Tus críticos marcan al zombi: el marcado explota al morir y daña a los de alrededor.',
+        );
+      if (G.runR && G.runR.kit === 'drone')
+        hint('kit', 'Chatarrero', 'Tu dron recoge la chatarra por ti y entra en sobrecarga con ella.');
+      if (G.runR && G.runR.kit === 'keeper')
+        hint(
+          'kit',
+          'Farolero',
+          'Tu luz llega más lejos que la de nadie. Esquiva junto a los zombis para alimentar la farola.',
+        );
+    }
+  }
 }
 /* Texto con contorno oscuro: se lee sobre la luz de la farola y
    sobre el asfalto sin depender del color de fondo. */
-export function outlinedText(t: string,X: number,Y: number,fill: string,font: string,w: number=3.5){
- x.font=font;x.textAlign='center';x.lineJoin='round';x.lineWidth=w;x.strokeStyle='rgba(2,5,12,.85)';x.strokeText(t,X,Y);x.fillStyle=fill;x.fillText(t,X,Y);
+export function outlinedText(t: string, X: number, Y: number, fill: string, font: string, w: number = 3.5) {
+  x.font = font;
+  x.textAlign = 'center';
+  x.lineJoin = 'round';
+  x.lineWidth = w;
+  x.strokeStyle = 'rgba(2,5,12,.85)';
+  x.strokeText(t, X, Y);
+  x.fillStyle = fill;
+  x.fillText(t, X, Y);
 }
 /* Escala de entrada con rebote corto: el texto aparece un pelo
    grande y se asienta en ~0,15 s. age = segundos desde que salió. */
-export function popScale(age: number){
- const k=Math.max(0,1-age/.16);return 1+.42*k*k;
+export function popScale(age: number) {
+  const k = Math.max(0, 1 - age / 0.16);
+  return 1 + 0.42 * k * k;
 }
 /* Powerups: se dibujaban antes de la capa de noche (quedaban
    apagados) y debajo de la chatarra, que a menudo cae en el mismo
    sitio. Ahora brillan por encima y la etiqueta no se sale del borde. */
-export function drawPowerups(){
- for(const d of G.D){const[n,col]=PW[d.k];const pr=11+Math.sin(G.now*6)*2;
-  x.save();x.globalCompositeOperation='lighter';const halo=x.createRadialGradient(d.x,d.y,0,d.x,d.y,34);halo.addColorStop(0,col+'88');halo.addColorStop(1,col+'00');circle(x,d.x,d.y,34,halo);x.restore();
-  x.shadowBlur=16;x.shadowColor=col;circle(x,d.x,d.y,pr,col);x.shadowBlur=0;circle(x,d.x-3,d.y-3,pr*.38,'#ffffffcc');
-  x.strokeStyle=col;x.globalAlpha=.55+.35*Math.sin(G.now*6);x.lineWidth=1.5;x.beginPath();x.arc(d.x,d.y,pr+6,0,TAU);x.stroke();x.globalAlpha=1;
-  x.font='700 12px system-ui';const tw=x.measureText(n).width/2+6;outlinedText(n,Math.max(tw,Math.min(G.W-tw,d.x)),d.y-24,'#fff','700 12px system-ui');
- }
-}
-export function drawOverlays(){
- // Amenaza a la farola fuera de pantalla: indicador en el borde.
- for(const z of G.Z){
-  const threat=z.sapper||z.kind==='dimmer';
-  if(!threat||(z.x>-10&&z.x<G.W+10&&z.y>-10&&z.y<G.H+10))continue;
-  const cx=Math.max(20,Math.min(G.W-20,z.x)),cy=Math.max(76,Math.min(G.H-20,z.y));
-  x.save();x.globalAlpha=.7+.3*Math.sin(G.now*9);
-  circle(x,cx,cy,13,z.kind==='dimmer'?'#7f8fff':'#ff5a3c');x.fillStyle='#fff';x.font='900 14px system-ui';x.textAlign='center';x.fillText(z.kind==='dimmer'?'☾':'!',cx,cy+5);
-  x.restore();
- }
- if(G.fx.flank){
-  x.save();x.globalAlpha=.55+.45*Math.sin(G.now*12);x.fillStyle='#ff5a3c';
-  const cx=G.W/2,cy=G.H/2;
-  for(const [tx,ty,a] of [[cx,26,Math.PI/2],[cx,G.H-26,-Math.PI/2],[22,cy,0],[G.W-22,cy,Math.PI]]){
-   x.save();x.translate(tx,ty);x.rotate(a);x.beginPath();x.moveTo(12,0);x.lineTo(-8,-10);x.lineTo(-8,10);x.closePath();x.fill();x.restore();
+export function drawPowerups() {
+  for (const d of G.D) {
+    const [n, col] = PW[d.k];
+    const pr = 11 + Math.sin(G.now * 6) * 2;
+    x.save();
+    x.globalCompositeOperation = 'lighter';
+    const halo = x.createRadialGradient(d.x, d.y, 0, d.x, d.y, 34);
+    halo.addColorStop(0, col + '88');
+    halo.addColorStop(1, col + '00');
+    circle(x, d.x, d.y, 34, halo);
+    x.restore();
+    x.shadowBlur = 16;
+    x.shadowColor = col;
+    circle(x, d.x, d.y, pr, col);
+    x.shadowBlur = 0;
+    circle(x, d.x - 3, d.y - 3, pr * 0.38, '#ffffffcc');
+    x.strokeStyle = col;
+    x.globalAlpha = 0.55 + 0.35 * Math.sin(G.now * 6);
+    x.lineWidth = 1.5;
+    x.beginPath();
+    x.arc(d.x, d.y, pr + 6, 0, TAU);
+    x.stroke();
+    x.globalAlpha = 1;
+    x.font = '700 12px system-ui';
+    const tw = x.measureText(n).width / 2 + 6;
+    outlinedText(n, Math.max(tw, Math.min(G.W - tw, d.x)), d.y - 24, '#fff', '700 12px system-ui');
   }
-  x.restore();
- }
- // Recarga de esquiva alrededor del jugador.
- if(G.fx.dcd>0){
-  x.save();x.strokeStyle='#9fd0ffb8';x.lineWidth=3;x.beginPath();
-  x.arc(G.p.x,G.p.y,21,-Math.PI/2,-Math.PI/2+TAU*Math.max(0,1-G.fx.dcd/(G.fx.dmax||3)));x.stroke();x.restore();
- }
- // Vida baja: viñeta roja que respira.
- const ratio=G.p.hp/G.p.max;
- if(ratio<.3){
-  const a=(.3-ratio)*1.5*(.72+.28*Math.sin(G.now*6));
-  const g=x.createRadialGradient(G.W/2,G.H/2,Math.min(G.W,G.H)*.34,G.W/2,G.H/2,Math.max(G.W,G.H)*.72);
-  g.addColorStop(0,'rgba(200,20,20,0)');g.addColorStop(1,'rgba(200,20,20,'+a+')');
-  x.fillStyle=g;x.fillRect(0,0,G.W,G.H);
- }
-
+}
+export function drawOverlays() {
+  // Amenaza a la farola fuera de pantalla: indicador en el borde.
+  for (const z of G.Z) {
+    const threat = z.sapper || z.kind === 'dimmer';
+    if (!threat || (z.x > -10 && z.x < G.W + 10 && z.y > -10 && z.y < G.H + 10)) continue;
+    const cx = Math.max(20, Math.min(G.W - 20, z.x)),
+      cy = Math.max(76, Math.min(G.H - 20, z.y));
+    x.save();
+    x.globalAlpha = 0.7 + 0.3 * Math.sin(G.now * 9);
+    circle(x, cx, cy, 13, z.kind === 'dimmer' ? '#7f8fff' : '#ff5a3c');
+    x.fillStyle = '#fff';
+    x.font = '900 14px system-ui';
+    x.textAlign = 'center';
+    x.fillText(z.kind === 'dimmer' ? '☾' : '!', cx, cy + 5);
+    x.restore();
+  }
+  if (G.fx.flank) {
+    x.save();
+    x.globalAlpha = 0.55 + 0.45 * Math.sin(G.now * 12);
+    x.fillStyle = '#ff5a3c';
+    const cx = G.W / 2,
+      cy = G.H / 2;
+    for (const [tx, ty, a] of [
+      [cx, 26, Math.PI / 2],
+      [cx, G.H - 26, -Math.PI / 2],
+      [22, cy, 0],
+      [G.W - 22, cy, Math.PI],
+    ]) {
+      x.save();
+      x.translate(tx, ty);
+      x.rotate(a);
+      x.beginPath();
+      x.moveTo(12, 0);
+      x.lineTo(-8, -10);
+      x.lineTo(-8, 10);
+      x.closePath();
+      x.fill();
+      x.restore();
+    }
+    x.restore();
+  }
+  // Recarga de esquiva alrededor del jugador.
+  if (G.fx.dcd > 0) {
+    x.save();
+    x.strokeStyle = '#9fd0ffb8';
+    x.lineWidth = 3;
+    x.beginPath();
+    x.arc(G.p.x, G.p.y, 21, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0, 1 - G.fx.dcd / (G.fx.dmax || 3)));
+    x.stroke();
+    x.restore();
+  }
+  // Vida baja: viñeta roja que respira.
+  const ratio = G.p.hp / G.p.max;
+  if (ratio < 0.3) {
+    const a = (0.3 - ratio) * 1.5 * (0.72 + 0.28 * Math.sin(G.now * 6));
+    const g = x.createRadialGradient(
+      G.W / 2,
+      G.H / 2,
+      Math.min(G.W, G.H) * 0.34,
+      G.W / 2,
+      G.H / 2,
+      Math.max(G.W, G.H) * 0.72,
+    );
+    g.addColorStop(0, 'rgba(200,20,20,0)');
+    g.addColorStop(1, 'rgba(200,20,20,' + a + ')');
+    x.fillStyle = g;
+    x.fillRect(0, 0, G.W, G.H);
+  }
 }
 /* Fundido desde negro al empezar partida, por reloj real: así sigue
    aunque el primer aviso emergente congele el tiempo de juego. */
-let fadeStart=-1;
-export function fadeFromBlack(){fadeStart=typeof performance!=='undefined'?performance.now():-1}
-function drawFade(){
- if(fadeStart<0)return;const a=1-(performance.now()-fadeStart)/520;
- if(a<=0){fadeStart=-1;return}
- x.fillStyle='rgba(4,7,14,'+(a*a)+')';x.fillRect(0,0,G.W,G.H);
+let fadeStart = -1;
+export function fadeFromBlack() {
+  fadeStart = typeof performance !== 'undefined' ? performance.now() : -1;
+}
+function drawFade() {
+  if (fadeStart < 0) return;
+  const a = 1 - (performance.now() - fadeStart) / 520;
+  if (a <= 0) {
+    fadeStart = -1;
+    return;
+  }
+  x.fillStyle = 'rgba(4,7,14,' + a * a + ')';
+  x.fillRect(0, 0, G.W, G.H);
 }
 let vigCache: { w: number; h: number; g: CanvasGradient } | null = null;
-function vignette(){
- if(vigCache&&vigCache.w===G.W&&vigCache.h===G.H)return vigCache.g;
- const g=x.createRadialGradient(G.W/2,G.H/2,Math.min(G.W,G.H)*.42,G.W/2,G.H/2,Math.max(G.W,G.H)*.78);
- g.addColorStop(0,'rgba(2,4,10,0)');g.addColorStop(.72,'rgba(2,4,10,.14)');g.addColorStop(1,'rgba(1,2,7,.52)');
- vigCache={w:G.W,h:G.H,g};return g;
+function vignette() {
+  if (vigCache && vigCache.w === G.W && vigCache.h === G.H) return vigCache.g;
+  const g = x.createRadialGradient(
+    G.W / 2,
+    G.H / 2,
+    Math.min(G.W, G.H) * 0.42,
+    G.W / 2,
+    G.H / 2,
+    Math.max(G.W, G.H) * 0.78,
+  );
+  g.addColorStop(0, 'rgba(2,4,10,0)');
+  g.addColorStop(0.72, 'rgba(2,4,10,.14)');
+  g.addColorStop(1, 'rgba(1,2,7,.52)');
+  vigCache = { w: G.W, h: G.H, g };
+  return g;
 }
-export function draw(dt: number){
-x.save();if(G.shake>0){const o=shakeOffset(G.now,G.shake);x.translate(G.W/2+o.x,G.H/2+o.y);x.rotate(o.r);x.translate(-G.W/2,-G.H/2);G.shake=decayShake(G.shake,dt)}
-x.drawImage(S,0,0);drawLampFloor();
-const drawObs=(o:{x:number,y:number,r:number})=>{const m=[IMG.crate,IMG.bush,IMG.rock][th()];if(m.width){const k=o.r/24,h=66*k*depthScale(o.y,G.H),w=h*m.width/m.height;x.save();x.fillStyle='rgba(0,0,0,.48)';x.beginPath();x.ellipse(o.x+5*k,o.y+24*k,Math.max(24*k,w*.42),10*k,0,0,TAU);x.fill();x.drawImage(m,o.x-w/2,o.y-h/2-4*k,w,h);x.fillStyle='rgba(255,214,150,.10)';x.beginPath();x.ellipse(o.x-6*k,o.y-16*k,17*k,8*k,-.5,0,TAU);x.fill();x.restore()}};
-for(const q of G.fx.acid||[])circle(x,q.x,q.y,7,'#9dff3b');
-for(const z of G.Z)if(z.rush>.6){x.strokeStyle='#ff3b30';x.lineWidth=4;x.setLineDash([10,8]);x.beginPath();x.moveTo(z.x,z.y);x.lineTo(G.p.x,G.p.y);x.stroke();x.setLineDash([])}
-// Furia del Capataz: carril rojo de la carga telegrafiada (la
-// dirección se bloquea al final del aviso) y anillo del rugido.
-for(const z of G.Z)if(z.boss&&z.bossState==='windup'){
- const a=z.chargeA||0,len=300,w=z.r*2,pulse=.16+.1*Math.sin(G.now*16);
- x.save();x.translate(z.x,z.y);x.rotate(a);
- x.fillStyle='rgba(255,58,40,'+pulse+')';x.fillRect(0,-w/2,len,w);
- x.strokeStyle='rgba(255,90,60,.85)';x.lineWidth=2;x.setLineDash([12,8]);x.strokeRect(0,-w/2,len,w);x.setLineDash([]);
- x.fillStyle='#ff6a4d';x.beginPath();x.moveTo(len+16,0);x.lineTo(len-8,-13);x.lineTo(len-8,13);x.closePath();x.fill();
- x.restore();
-}else if(z.boss&&z.bossState==='roar'){
- const k=Math.min(1,Math.max(0,1-Math.max(0,(z.bossT||0)/.95)));
- x.save();x.globalAlpha=.75*(1-k)+.2;x.strokeStyle='#ff8a5c';x.lineWidth=4;
- x.beginPath();x.ellipse(z.x,z.y+z.r*.6,40+k*190,(40+k*190)*.45,0,0,TAU);x.stroke();x.restore();
+export function draw(dt: number) {
+  x.save();
+  if (G.shake > 0) {
+    const o = shakeOffset(G.now, G.shake);
+    x.translate(G.W / 2 + o.x, G.H / 2 + o.y);
+    x.rotate(o.r);
+    x.translate(-G.W / 2, -G.H / 2);
+    G.shake = decayShake(G.shake, dt);
+  }
+  x.drawImage(S, 0, 0);
+  drawLampFloor();
+  const drawObs = (o: { x: number; y: number; r: number }) => {
+    const m = [IMG.crate, IMG.bush, IMG.rock][th()];
+    if (m.width) {
+      const k = o.r / 24,
+        h = 66 * k * depthScale(o.y, G.H),
+        w = (h * m.width) / m.height;
+      x.save();
+      x.fillStyle = 'rgba(0,0,0,.48)';
+      x.beginPath();
+      x.ellipse(o.x + 5 * k, o.y + 24 * k, Math.max(24 * k, w * 0.42), 10 * k, 0, 0, TAU);
+      x.fill();
+      x.drawImage(m, o.x - w / 2, o.y - h / 2 - 4 * k, w, h);
+      x.fillStyle = 'rgba(255,214,150,.10)';
+      x.beginPath();
+      x.ellipse(o.x - 6 * k, o.y - 16 * k, 17 * k, 8 * k, -0.5, 0, TAU);
+      x.fill();
+      x.restore();
+    }
+  };
+  for (const q of G.fx.acid || []) circle(x, q.x, q.y, 7, '#9dff3b');
+  for (const z of G.Z)
+    if (z.rush > 0.6) {
+      x.strokeStyle = '#ff3b30';
+      x.lineWidth = 4;
+      x.setLineDash([10, 8]);
+      x.beginPath();
+      x.moveTo(z.x, z.y);
+      x.lineTo(G.p.x, G.p.y);
+      x.stroke();
+      x.setLineDash([]);
+    }
+  // Furia del Capataz: carril rojo de la carga telegrafiada (la
+  // dirección se bloquea al final del aviso) y anillo del rugido.
+  for (const z of G.Z)
+    if (z.boss && z.bossState === 'windup') {
+      const a = z.chargeA || 0,
+        len = 300,
+        w = z.r * 2,
+        pulse = 0.16 + 0.1 * Math.sin(G.now * 16);
+      x.save();
+      x.translate(z.x, z.y);
+      x.rotate(a);
+      x.fillStyle = 'rgba(255,58,40,' + pulse + ')';
+      x.fillRect(0, -w / 2, len, w);
+      x.strokeStyle = 'rgba(255,90,60,.85)';
+      x.lineWidth = 2;
+      x.setLineDash([12, 8]);
+      x.strokeRect(0, -w / 2, len, w);
+      x.setLineDash([]);
+      x.fillStyle = '#ff6a4d';
+      x.beginPath();
+      x.moveTo(len + 16, 0);
+      x.lineTo(len - 8, -13);
+      x.lineTo(len - 8, 13);
+      x.closePath();
+      x.fill();
+      x.restore();
+    } else if (z.boss && z.bossState === 'roar') {
+      const k = Math.min(1, Math.max(0, 1 - Math.max(0, (z.bossT || 0) / 0.95)));
+      x.save();
+      x.globalAlpha = 0.75 * (1 - k) + 0.2;
+      x.strokeStyle = '#ff8a5c';
+      x.lineWidth = 4;
+      x.beginPath();
+      x.ellipse(z.x, z.y + z.r * 0.6, 40 + k * 190, (40 + k * 190) * 0.45, 0, 0, TAU);
+      x.stroke();
+      x.restore();
+    }
+  // Los powerups se pintan más abajo, por encima de la noche y de la chatarra.
+  // Arena 2.5D: todo lo que pisa el suelo se dibuja ordenado por
+  // la y de los pies; quien está delante tapa a quien está detrás.
+  // Abatidos en la capa del suelo: por debajo de vivos y obstáculos.
+  for (const c of G.dead) zombie(c.z, '', c.t);
+  type Actor = { y: number; draw: () => void };
+  const actors: Actor[] = [];
+  for (const o of obs()) actors.push({ y: o.y + o.r, draw: () => drawObs(o) });
+  for (const z of G.Z)
+    actors.push({
+      y: z.y + z.r * 0.95,
+      draw: () => {
+        kindMarker(z);
+        zombie(
+          z,
+          G.fx.hielo > 0
+            ? 'rgba(140,220,255,.35)'
+            : z.boss && z.bossState === 'exposed'
+              ? 'rgba(255,196,80,.38)'
+              : z.boss && z.enraged
+                ? 'rgba(255,45,30,.36)'
+                : z.kind === 'sapper'
+                  ? 'rgba(253,104,57,.45)'
+                  : '',
+        );
+      },
+    });
+  if (G.fx.clon > 0)
+    for (const k of [-60, 60])
+      actors.push({
+        y: G.p.y + 14,
+        draw: () => {
+          x.globalAlpha = 0.6;
+          body({ x: G.p.x + k, y: G.p.y }, G.p.va ?? G.p.a, 14);
+          x.globalAlpha = 1;
+        },
+      });
+  actors.push({
+    y: G.p.y + 15,
+    draw: () => {
+      x.globalAlpha = G.fx.inv > 0 && Math.sin(G.now * 30) > 0 ? 0.55 : 1;
+      body(G.p, G.p.a, G.fx.gigante > 0 ? 38 : 15);
+      x.globalAlpha = 1;
+    },
+  });
+  actors.sort((a, b) => a.y - b.y);
+  for (const a of actors) a.draw();
+  for (const c of G.dead) c.t += dt;
+  G.dead = G.dead.filter((c) => c.t < CORPSE_TIME);
+  if (G.fx.laser > 0) {
+    const a = G.now * 3.5,
+      L = G.W + G.H;
+    x.lineWidth = 14;
+    x.strokeStyle = '#ff202088';
+    x.beginPath();
+    x.moveTo(G.p.x - Math.cos(a) * L, G.p.y - Math.sin(a) * L);
+    x.lineTo(G.p.x + Math.cos(a) * L, G.p.y + Math.sin(a) * L);
+    x.stroke();
+    x.lineWidth = 4;
+    x.strokeStyle = '#fff';
+    x.stroke();
+  }
+  if (G.fx.trail)
+    for (const tr of G.fx.trail) {
+      x.globalAlpha = Math.max(0, tr.t * 1.6);
+      circle(x, tr.x, tr.y, 5 + tr.t * 24, '#9fd0ff');
+    }
+  const g = x.createRadialGradient(G.p.x, G.p.y, 40, G.p.x, G.p.y, Math.max(260, Math.min(G.W, G.H) * 0.68));
+  g.addColorStop(0, '#ffd27a14');
+  g.addColorStop(0.55, '#0a122600');
+  g.addColorStop(0.82, G.lamp ? '#04081266' : '#04060eb8');
+  g.addColorStop(1, G.lamp ? '#02050dcc' : '#02040af2');
+  x.fillStyle = g;
+  x.fillRect(-20, -20, G.W + 40, G.H + 40);
+  x.fillStyle = vignette();
+  x.fillRect(-20, -20, G.W + 40, G.H + 40);
+  x.globalCompositeOperation = 'lighter';
+  drawLampGlow();
+  const muz = playerMuzzle(G.fx.gigante > 0 ? 38 : 15); // Linterna con bordes difuminados: cuñas apiladas de anchura
+  // creciente (el centro suma más luz que los bordes) y caída suave
+  // con la distancia. Antes era una sola cuña de bordes duros.
+  const cone = x.createRadialGradient(muz.x, muz.y, 6, muz.x, muz.y, 280);
+  cone.addColorStop(0, 'rgba(255,233,176,.034)');
+  cone.addColorStop(0.45, 'rgba(255,233,176,.019)');
+  cone.addColorStop(1, 'rgba(255,233,176,0)');
+  x.fillStyle = cone;
+  for (let i = 0; i < 10; i++) {
+    const half = 0.1 + i * 0.042;
+    x.beginPath();
+    x.moveTo(muz.x, muz.y);
+    x.arc(muz.x, muz.y, 280, muz.va - half, muz.va + half);
+    x.closePath();
+    x.fill();
+  }
+  if (G.p.cd > G.p.rate * 0.7) {
+    const va = muz.va,
+      mx = muz.x + Math.cos(va) * 6,
+      my = muz.y + Math.sin(va) * 6;
+    const mg = x.createRadialGradient(mx, my, 0, mx, my, 20);
+    mg.addColorStop(0, 'rgba(255,246,214,.95)');
+    mg.addColorStop(0.4, 'rgba(255,177,59,.55)');
+    mg.addColorStop(1, 'rgba(255,177,59,0)');
+    circle(x, mx, my, 20, mg);
+    x.save();
+    x.translate(mx, my);
+    x.rotate(va);
+    x.fillStyle = '#fff3cf';
+    x.beginPath();
+    x.moveTo(13, 0);
+    x.lineTo(0, -4);
+    x.lineTo(-7, 0);
+    x.lineTo(0, 4);
+    x.closePath();
+    x.fill();
+    x.restore();
+  }
+  for (const b of G.B) {
+    x.lineCap = 'round';
+    x.strokeStyle = b.boom ? '#ff6a2a55' : '#ffe7a044';
+    x.lineWidth = b.boom ? 9 : 6;
+    x.beginPath();
+    x.moveTo(b.x, b.y);
+    x.lineTo(b.x - b.vx * 0.04, b.y - b.vy * 0.04);
+    x.stroke();
+    x.strokeStyle = b.boom ? '#ff8a3c' : '#fff0bc';
+    x.lineWidth = b.boom ? 4.5 : 2.4;
+    x.beginPath();
+    x.moveTo(b.x, b.y);
+    x.lineTo(b.x - b.vx * 0.028, b.y - b.vy * 0.028);
+    x.stroke();
+  }
+  x.globalCompositeOperation = 'source-over';
+  drawLampSigns();
+  if (G.fx.sierra > 0)
+    for (let i = 0; i < 3; i++) {
+      const a = G.now * 5 + (i * TAU) / 3,
+        X = G.p.x + Math.cos(a) * 55,
+        Y = G.p.y + Math.sin(a) * 55;
+      x.fillStyle = '#dfe6ff';
+      x.beginPath();
+      for (let j = 0; j < 16; j++) {
+        const q = (j * TAU) / 16 + G.now * 20,
+          r = j % 2 ? 8 : 14;
+        x.lineTo(X + Math.cos(q) * r, Y + Math.sin(q) * r);
+      }
+      x.fill();
+      circle(x, X, Y, 3, '#555');
+    }
+  if (G.fx.trail) G.fx.trail = G.fx.trail.filter((tr) => (tr.t -= dt) > 0);
+  // Partículas como estelas a lo largo de su velocidad (con caída por
+  // gravedad y rozamiento independientes del framerate); las lentas,
+  // gota redonda. Antes eran puntos redondos iguales.
+  x.lineCap = 'round';
+  const drag = Math.pow(0.92, dt * 60);
+  for (const f of G.F) {
+    f.x += f.vx * dt;
+    f.y += f.vy * dt;
+    f.vx *= drag;
+    f.vy = f.vy * drag + 140 * dt;
+    f.t -= dt;
+    const life = Math.max(0, f.t),
+      sz = 1.1 + 2.3 * life;
+    x.globalAlpha = Math.max(0, Math.min(1, f.t * 2.6));
+    const sp = Math.hypot(f.vx, f.vy);
+    if (sp > 45) {
+      x.strokeStyle = f.col;
+      x.lineWidth = sz;
+      x.beginPath();
+      x.moveTo(f.x, f.y);
+      x.lineTo(f.x - f.vx * 0.022, f.y - f.vy * 0.022);
+      x.stroke();
+    } else circle(x, f.x, f.y, sz * 0.6, f.col);
+  }
+  x.globalAlpha = 1;
+  G.F = G.F.filter((f) => f.t > 0);
+  x.restore();
+  if (G.fx.hielo > 0) {
+    x.fillStyle = '#6fd8ff22';
+    x.fillRect(0, 0, G.W, G.H);
+  }
+  if (G.fx.agujero > 0) {
+    const h = G.fx.hole;
+    circle(x, h.x, h.y, 60, '#9b5cff44');
+    circle(x, h.x, h.y, 24 + Math.sin(G.now * 12) * 4, '#05020c');
+  }
+  if (G.fx.dios > 0) {
+    x.strokeStyle = `hsl(${(G.now * 400) % 360},100%,60%)`;
+    x.lineWidth = 6;
+    x.beginPath();
+    x.arc(G.p.x, G.p.y, 32, 0, TAU);
+    x.stroke();
+  }
+  if (G.fx.escudo > 0) {
+    x.strokeStyle = '#4d8dff';
+    x.lineWidth = 4;
+    x.beginPath();
+    x.arc(G.p.x, G.p.y, 26, 0, TAU);
+    x.stroke();
+  }
+  if (G.fx.torreta > 0) {
+    circle(x, G.fx.pos.x, G.fx.pos.y, 14, '#555b66');
+    circle(x, G.fx.pos.x, G.fx.pos.y, 7, '#c9a27a');
+  }
+  if (G.fx.al > 0) {
+    G.fx.al -= dt;
+    x.strokeStyle = '#b9f2ff';
+    x.lineWidth = 3;
+    x.beginPath();
+    G.fx.arc.forEach((o, i) => (i ? x.lineTo(o.x + R() * 8 - 4, o.y + R() * 8 - 4) : x.moveTo(o.x, o.y)));
+    x.stroke();
+  }
+  if (G.runR) paintRogue();
+  else drawWeather();
+  drawEncounter();
+  drawPowerups();
+  const bz = G.Z.find((z) => z.boss);
+  if (bz) {
+    const bw = G.W * 0.7,
+      bx = G.W * 0.15,
+      frac = Math.max(0, bz.hp) / (bz.max || (bz.max = bz.hp)),
+      fury = !!bz.enraged;
+    x.fillStyle = 'rgba(2,5,12,.78)';
+    x.fillRect(bx - 2, 104, bw + 4, 13);
+    x.fillStyle = fury ? '#6e0d06' : '#57150f';
+    x.fillRect(bx, 106, bw, 9);
+    const bg = x.createLinearGradient(bx, 0, bx + bw, 0);
+    bg.addColorStop(0, fury ? '#ff2d1e' : '#ff3b30');
+    bg.addColorStop(1, fury ? '#ffb02e' : '#ff8a5c');
+    x.fillStyle = bg;
+    x.fillRect(bx, 106, bw * frac, 9);
+    x.fillStyle = 'rgba(255,255,255,.3)';
+    x.fillRect(bx, 106, bw * frac, 3);
+    x.fillStyle = '#fff';
+    x.fillRect(bx + bw / 2 - 1, 104, 2, 13);
+    x.strokeStyle = fury ? '#ff8a3d' : '#ff5d5d88';
+    x.lineWidth = fury ? 2 : 1;
+    x.strokeRect(bx - 2, 104, bw + 4, 13);
+    x.font = '900 11px system-ui';
+    x.textAlign = 'center';
+    x.fillStyle = fury ? '#ffc46b' : '#ffb0a0';
+    x.fillText(fury ? 'EL CAPATAZ · FURIA' : 'EL CAPATAZ', G.W / 2, 100);
+  }
+  db.style.opacity = String(G.fx.dcd > 0 ? 0.35 : 1);
+  if (G.flash > 0) {
+    x.fillStyle = `rgba(255,250,210,${G.flash})`;
+    x.fillRect(0, 0, G.W, G.H);
+    G.flash -= dt;
+  }
+  if (G.fx.msg && G.fx.msg.t > 0) {
+    const m = G.fx.msg;
+    if (m.m === undefined || m.m < m.t) m.m = m.t;
+    m.t -= dt;
+    const age = m.m - m.t;
+    // Entra con un pequeño rebote y sale fundiéndose y subiendo, en vez de aparecer y cortarse en seco.
+    let fs = 30;
+    x.font = '800 ' + fs + 'px system-ui';
+    while (x.measureText(m.n).width > G.W - 24 && fs > 15) {
+      fs -= 2;
+      x.font = '800 ' + fs + 'px system-ui';
+    }
+    const out = Math.max(0, Math.min(1, m.t / 0.3)),
+      k = popScale(age);
+    x.save();
+    x.globalAlpha = Math.min(1, age / 0.1) * out;
+    x.translate(G.W / 2, G.H * 0.25 - (1 - out) * 10);
+    x.scale(k, k);
+    x.shadowColor = m.col;
+    x.shadowBlur = 18;
+    outlinedText(m.n, 0, 0, m.col, '800 ' + fs + 'px system-ui', 6);
+    x.restore();
+  }
+  if (G.joy) {
+    circle(x, G.joy.ox, G.joy.oy, 40, '#ffffff22');
+    circle(x, G.joy.x, G.joy.y, 18, '#ffffff55');
+  }
+  drawOverlays();
+  drawFade();
+  renderHUD();
 }
-// Los powerups se pintan más abajo, por encima de la noche y de la chatarra.
-// Arena 2.5D: todo lo que pisa el suelo se dibuja ordenado por
-// la y de los pies; quien está delante tapa a quien está detrás.
-// Abatidos en la capa del suelo: por debajo de vivos y obstáculos.
-for(const c of G.dead)zombie(c.z,'',c.t);
-type Actor={y:number,draw:()=>void};
-const actors:Actor[]=[];
-for(const o of obs())actors.push({y:o.y+o.r,draw:()=>drawObs(o)});
-for(const z of G.Z)actors.push({y:z.y+z.r*.95,draw:()=>{kindMarker(z);zombie(z,G.fx.hielo>0?'rgba(140,220,255,.35)':z.boss&&z.bossState==='exposed'?'rgba(255,196,80,.38)':z.boss&&z.enraged?'rgba(255,45,30,.36)':z.kind==='sapper'?'rgba(253,104,57,.45)':'')}});
-if(G.fx.clon>0)for(const k of[-60,60])actors.push({y:G.p.y+14,draw:()=>{x.globalAlpha=.6;body({x:G.p.x+k,y:G.p.y},G.p.va??G.p.a,14);x.globalAlpha=1}});
-actors.push({y:G.p.y+15,draw:()=>{x.globalAlpha=G.fx.inv>0&&Math.sin(G.now*30)>0?.55:1;body(G.p,G.p.a,G.fx.gigante>0?38:15);x.globalAlpha=1}});
-actors.sort((a,b)=>a.y-b.y);for(const a of actors)a.draw();
-for(const c of G.dead)c.t+=dt;G.dead=G.dead.filter(c=>c.t<CORPSE_TIME);
-if(G.fx.laser>0){const a=G.now*3.5,L=G.W+G.H;x.lineWidth=14;x.strokeStyle='#ff202088';x.beginPath();x.moveTo(G.p.x-Math.cos(a)*L,G.p.y-Math.sin(a)*L);x.lineTo(G.p.x+Math.cos(a)*L,G.p.y+Math.sin(a)*L);x.stroke();x.lineWidth=4;x.strokeStyle='#fff';x.stroke()}
-if(G.fx.trail)for(const tr of G.fx.trail){x.globalAlpha=Math.max(0,tr.t*1.6);circle(x,tr.x,tr.y,5+tr.t*24,'#9fd0ff')}
-const g=x.createRadialGradient(G.p.x,G.p.y,40,G.p.x,G.p.y,Math.max(260,Math.min(G.W,G.H)*.68));g.addColorStop(0,'#ffd27a14');g.addColorStop(.55,'#0a122600');g.addColorStop(.82,G.lamp?'#04081266':'#04060eb8');g.addColorStop(1,G.lamp?'#02050dcc':'#02040af2');x.fillStyle=g;x.fillRect(-20,-20,G.W+40,G.H+40);x.fillStyle=vignette();x.fillRect(-20,-20,G.W+40,G.H+40);
-x.globalCompositeOperation='lighter';drawLampGlow();
-const muz=playerMuzzle(G.fx.gigante>0?38:15);// Linterna con bordes difuminados: cuñas apiladas de anchura
-// creciente (el centro suma más luz que los bordes) y caída suave
-// con la distancia. Antes era una sola cuña de bordes duros.
-const cone=x.createRadialGradient(muz.x,muz.y,6,muz.x,muz.y,280);cone.addColorStop(0,'rgba(255,233,176,.034)');cone.addColorStop(.45,'rgba(255,233,176,.019)');cone.addColorStop(1,'rgba(255,233,176,0)');x.fillStyle=cone;
-for(let i=0;i<10;i++){const half=.1+i*.042;x.beginPath();x.moveTo(muz.x,muz.y);x.arc(muz.x,muz.y,280,muz.va-half,muz.va+half);x.closePath();x.fill()}
-if(G.p.cd>G.p.rate*.7){const va=muz.va,mx=muz.x+Math.cos(va)*6,my=muz.y+Math.sin(va)*6;const mg=x.createRadialGradient(mx,my,0,mx,my,20);mg.addColorStop(0,'rgba(255,246,214,.95)');mg.addColorStop(.4,'rgba(255,177,59,.55)');mg.addColorStop(1,'rgba(255,177,59,0)');circle(x,mx,my,20,mg);x.save();x.translate(mx,my);x.rotate(va);x.fillStyle='#fff3cf';x.beginPath();x.moveTo(13,0);x.lineTo(0,-4);x.lineTo(-7,0);x.lineTo(0,4);x.closePath();x.fill();x.restore()}
-for(const b of G.B){x.lineCap='round';x.strokeStyle=b.boom?'#ff6a2a55':'#ffe7a044';x.lineWidth=b.boom?9:6;x.beginPath();x.moveTo(b.x,b.y);x.lineTo(b.x-b.vx*.04,b.y-b.vy*.04);x.stroke();x.strokeStyle=b.boom?'#ff8a3c':'#fff0bc';x.lineWidth=b.boom?4.5:2.4;x.beginPath();x.moveTo(b.x,b.y);x.lineTo(b.x-b.vx*.028,b.y-b.vy*.028);x.stroke()}
-x.globalCompositeOperation='source-over';drawLampSigns();
-if(G.fx.sierra>0)for(let i=0;i<3;i++){const a=G.now*5+i*TAU/3,X=G.p.x+Math.cos(a)*55,Y=G.p.y+Math.sin(a)*55;x.fillStyle='#dfe6ff';x.beginPath();for(let j=0;j<16;j++){const q=j*TAU/16+G.now*20,r=j%2?8:14;x.lineTo(X+Math.cos(q)*r,Y+Math.sin(q)*r)}x.fill();circle(x,X,Y,3,'#555')}
-if(G.fx.trail)G.fx.trail=G.fx.trail.filter(tr=>(tr.t-=dt)>0);
-// Partículas como estelas a lo largo de su velocidad (con caída por
-// gravedad y rozamiento independientes del framerate); las lentas,
-// gota redonda. Antes eran puntos redondos iguales.
-x.lineCap='round';const drag=Math.pow(.92,dt*60);
-for(const f of G.F){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=drag;f.vy=f.vy*drag+140*dt;f.t-=dt;const life=Math.max(0,f.t),sz=1.1+2.3*life;x.globalAlpha=Math.max(0,Math.min(1,f.t*2.6));const sp=Math.hypot(f.vx,f.vy);
- if(sp>45){x.strokeStyle=f.col;x.lineWidth=sz;x.beginPath();x.moveTo(f.x,f.y);x.lineTo(f.x-f.vx*.022,f.y-f.vy*.022);x.stroke()}else circle(x,f.x,f.y,sz*.6,f.col)}x.globalAlpha=1;G.F=G.F.filter(f=>f.t>0);
-x.restore();
-if(G.fx.hielo>0){x.fillStyle='#6fd8ff22';x.fillRect(0,0,G.W,G.H)}
-if(G.fx.agujero>0){const h=G.fx.hole;circle(x,h.x,h.y,60,'#9b5cff44');circle(x,h.x,h.y,24+Math.sin(G.now*12)*4,'#05020c')}
-if(G.fx.dios>0){x.strokeStyle=`hsl(${G.now*400%360},100%,60%)`;x.lineWidth=6;x.beginPath();x.arc(G.p.x,G.p.y,32,0,TAU);x.stroke()}
-if(G.fx.escudo>0){x.strokeStyle='#4d8dff';x.lineWidth=4;x.beginPath();x.arc(G.p.x,G.p.y,26,0,TAU);x.stroke()}
-if(G.fx.torreta>0){circle(x,G.fx.pos.x,G.fx.pos.y,14,'#555b66');circle(x,G.fx.pos.x,G.fx.pos.y,7,'#c9a27a')}
-if(G.fx.al>0){G.fx.al-=dt;x.strokeStyle='#b9f2ff';x.lineWidth=3;x.beginPath();G.fx.arc.forEach((o,i)=>i?x.lineTo(o.x+R()*8-4,o.y+R()*8-4):x.moveTo(o.x,o.y));x.stroke()}
-if(G.runR)paintRogue();else drawWeather();drawEncounter();drawPowerups();
-const bz=G.Z.find(z=>z.boss);if(bz){const bw=G.W*.7,bx=G.W*.15,frac=Math.max(0,bz.hp)/(bz.max||(bz.max=bz.hp)),fury=!!bz.enraged;x.fillStyle='rgba(2,5,12,.78)';x.fillRect(bx-2,104,bw+4,13);x.fillStyle=fury?'#6e0d06':'#57150f';x.fillRect(bx,106,bw,9);const bg=x.createLinearGradient(bx,0,bx+bw,0);bg.addColorStop(0,fury?'#ff2d1e':'#ff3b30');bg.addColorStop(1,fury?'#ffb02e':'#ff8a5c');x.fillStyle=bg;x.fillRect(bx,106,bw*frac,9);x.fillStyle='rgba(255,255,255,.3)';x.fillRect(bx,106,bw*frac,3);x.fillStyle='#fff';x.fillRect(bx+bw/2-1,104,2,13);x.strokeStyle=fury?'#ff8a3d':'#ff5d5d88';x.lineWidth=fury?2:1;x.strokeRect(bx-2,104,bw+4,13);x.font='900 11px system-ui';x.textAlign='center';x.fillStyle=fury?'#ffc46b':'#ffb0a0';x.fillText(fury?'EL CAPATAZ · FURIA':'EL CAPATAZ',G.W/2,100)}
-db.style.opacity=String(G.fx.dcd>0?.35:1);
-if(G.flash>0){x.fillStyle=`rgba(255,250,210,${G.flash})`;x.fillRect(0,0,G.W,G.H);G.flash-=dt}
-if(G.fx.msg&&G.fx.msg.t>0){const m=G.fx.msg;if(m.m===undefined||m.m<m.t)m.m=m.t;m.t-=dt;const age=m.m-m.t;
- // Entra con un pequeño rebote y sale fundiéndose y subiendo, en vez de aparecer y cortarse en seco.
- let fs=30;x.font='800 '+fs+'px system-ui';while(x.measureText(m.n).width>G.W-24&&fs>15){fs-=2;x.font='800 '+fs+'px system-ui'}
- const out=Math.max(0,Math.min(1,m.t/.3)),k=popScale(age);x.save();x.globalAlpha=Math.min(1,age/.1)*out;x.translate(G.W/2,G.H*.25-(1-out)*10);x.scale(k,k);
- x.shadowColor=m.col;x.shadowBlur=18;outlinedText(m.n,0,0,m.col,'800 '+fs+'px system-ui',6);x.restore()}
-if(G.joy){circle(x,G.joy.ox,G.joy.oy,40,'#ffffff22');circle(x,G.joy.x,G.joy.y,18,'#ffffff55')}
-drawOverlays();drawFade();renderHUD()}
 /* Bucle a prueba de un frame malo: el siguiente frame se pide
    SIEMPRE primero y update/draw van en try/catch. Antes, si algo
    lanzaba, requestAnimationFrame nunca se llamaba y el juego se
    quedaba en standby sin mensaje. Ahora el error queda en el
    registro y el juego sigue; si se repite 3 veces seguidas, pausa
    con aviso y salida al registro o al inicio. */
-let frameErrors=0,goodFrames=0,lastFrameError='';
-export function loop(t: number){
- requestAnimationFrame(loop);
- const dt=Math.min(.033,(t-G.last)/1000||0);G.last=t;
- try{
-  let frozen=false;
-  if(G.state=='play'&&!G.modal){
-   if(G.fx&&G.fx.stop>0){G.fx.stop-=dt;frozen=true}
-   else{G.now+=dt;update(dt)}
+let frameErrors = 0,
+  goodFrames = 0,
+  lastFrameError = '';
+export function loop(t: number) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.033, (t - G.last) / 1000 || 0);
+  G.last = t;
+  try {
+    let frozen = false;
+    if (G.state == 'play' && !G.modal) {
+      if (G.fx && G.fx.stop > 0) {
+        G.fx.stop -= dt;
+        frozen = true;
+      } else {
+        G.now += dt;
+        update(dt);
+      }
+    }
+    if (G.p) draw(G.state == 'pause' || G.modal || frozen ? 0 : dt);
+    if (++goodFrames > 120) {
+      goodFrames = 0;
+      frameErrors = 0;
+    }
+  } catch (e) {
+    goodFrames = 0;
+    frameErrors++;
+    const msg = e instanceof Error ? e.message : String(e);
+    if (msg !== lastFrameError) {
+      lastFrameError = msg;
+      logEvent('error', 'Frame fallido en oleada ' + G.wave + ': ' + msg);
+    }
+    try {
+      const d = Math.min(2, devicePixelRatio || 1);
+      x.setTransform(d, 0, 0, d, 0, 0);
+      x.globalAlpha = 1;
+      x.globalCompositeOperation = 'source-over';
+    } catch {
+      /* canvas tocado */
+    }
+    if (frameErrors >= 3 && G.state == 'play') {
+      frameErrors = 0;
+      G.state = 'pause';
+      screen(
+        'Algo ha fallado',
+        'Un error se ha repetido y el juego se ha pausado para no quedarse colgado. Ha quedado apuntado en el registro.',
+        [
+          [
+            'Seguir jugando',
+            () => {
+              lastFrameError = '';
+              play();
+            },
+          ],
+          [
+            'Ver registro de errores',
+            () =>
+              logScreen(() => {
+                lastFrameError = '';
+                play();
+              }),
+            'aux',
+          ],
+          ['Volver al inicio', home, 'aux'],
+        ],
+      );
+    }
   }
-  if(G.p)draw(G.state=='pause'||G.modal||frozen?0:dt);
-  if(++goodFrames>120){goodFrames=0;frameErrors=0}
- }catch(e){
-  goodFrames=0;frameErrors++;
-  const msg=e instanceof Error?e.message:String(e);
-  if(msg!==lastFrameError){lastFrameError=msg;logEvent('error','Frame fallido en oleada '+G.wave+': '+msg)}
-  try{const d=Math.min(2,devicePixelRatio||1);x.setTransform(d,0,0,d,0,0);x.globalAlpha=1;x.globalCompositeOperation='source-over'}catch{/* canvas tocado */}
-  if(frameErrors>=3&&G.state=='play'){
-   frameErrors=0;G.state='pause';
-   screen('Algo ha fallado','Un error se ha repetido y el juego se ha pausado para no quedarse colgado. Ha quedado apuntado en el registro.',
-    [['Seguir jugando',()=>{lastFrameError='';play()}],
-     ['Ver registro de errores',()=>logScreen(()=>{lastFrameError='';play()}) ,'aux'],
-     ['Volver al inicio',home,'aux']]);
-  }
- }
 }

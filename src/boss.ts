@@ -12,22 +12,22 @@ import type { Zombie } from './types';
    Una sola acción cada vez: la presión viene del patrón, no de
    solapar tres amenazas imposibles de leer. */
 export const BOSS_FURY = {
-  threshold: .5,          // entra en furia al bajar de media vida
-  speedMult: 1.32,        // 72 -> ~95 px/s en expedición
+  threshold: 0.5, // entra en furia al bajar de media vida
+  speedMult: 1.32, // 72 -> ~95 px/s en expedición
   speedMultNightmare: 1.42,
-  windup: .8,             // aviso de la carga, dirección bloqueada al final
-  windupNightmare: .68,
+  windup: 0.8, // aviso de la carga, dirección bloqueada al final
+  windupNightmare: 0.68,
   chargeSpeed: 470,
-  chargeTime: .95,        // techo; la duración real sale de la distancia al arrancar
+  chargeTime: 0.95, // techo; la duración real sale de la distancia al arrancar
   chargeCd: 4.2,
   chargeCdNightmare: 3.6,
-  exposed: 2.4,           // tras fallar la carga: quieto y vulnerable
-  exposedCrash: 2.8,      // si se estrella contra el borde, más castigo
+  exposed: 2.4, // tras fallar la carga: quieto y vulnerable
+  exposedCrash: 2.8, // si se estrella contra el borde, más castigo
   exposedDamageMult: 1.5, // daño extra mientras está expuesto
-  roarTime: .95,          // aviso antes de que entre la mini-horda
+  roarTime: 0.95, // aviso antes de que entre la mini-horda
   roarCd: 9,
   roarCdNightmare: 7.5,
-  roarLampDrain: 8,       // puntos de energía que el rugido le quita a la farola
+  roarLampDrain: 8, // puntos de energía que el rugido le quita a la farola
 };
 
 const nightmare = () => G.runR?.diff === 'pesadilla';
@@ -36,7 +36,7 @@ const nightmare = () => G.runR?.diff === 'pesadilla';
    golpe telegrafiado, no un fundido de vida por contacto. */
 export function bossChargeDamage() {
   if (G.runR) return (G.wave >= 13 ? 28 : 24) * (nightmare() ? 1.25 : 1);
-  return 18 + Math.min(12, G.wave * .8);
+  return 18 + Math.min(12, G.wave * 0.8);
 }
 
 /* Mini-horda del rugido: 5 cuerpos (3 normales y 2 rápidos),
@@ -49,8 +49,12 @@ function steam(z: Zombie, n: number, col: string) {
   const room = Math.max(0, 420 - G.F.length);
   for (let i = 0; i < Math.min(n, room); i++) {
     G.F.push({
-      x: z.x + (R() - .5) * z.r * 1.4, y: z.y - z.r * (1.6 + R()),
-      vx: (R() - .5) * 36, vy: -34 - R() * 46, t: .55 + R() * .4, col,
+      x: z.x + (R() - 0.5) * z.r * 1.4,
+      y: z.y - z.r * (1.6 + R()),
+      vx: (R() - 0.5) * 36,
+      vy: -34 - R() * 46,
+      t: 0.55 + R() * 0.4,
+      col,
     });
   }
 }
@@ -62,47 +66,61 @@ export function enterBossFury(z: Zombie) {
   z.bossBaseSp = z.sp;
   z.sp = z.sp * (nightmare() ? BOSS_FURY.speedMultNightmare : BOSS_FURY.speedMult);
   z.bossState = 'enrage';
-  z.bossT = .9;
+  z.bossT = 0.9;
   z.chargeCd = 1.4;
   z.roarCd = 4.5;
   z.rush = 0;
   z.at = 999; // el ciclo de fase 1 ya no manda
   G.shake = Math.max(G.shake, 13);
-  G.flash = Math.max(G.flash, .22);
-  G.fx.stop = Math.max(G.fx.stop || 0, .1);
+  G.flash = Math.max(G.flash, 0.22);
+  G.fx.stop = Math.max(G.fx.stop || 0, 0.1);
   G.fx.msg = { t: 2.2, n: '¡EL CAPATAZ SE ENFURECE!', col: '#ff4a3d' };
   steam(z, 26, '#ff7a5c88');
-  beep(48, .9, 'sawtooth', .2);
-  hint('boss-fury', 'El Capataz se enfurece',
+  beep(48, 0.9, 'sawtooth', 0.2);
+  hint(
+    'boss-fury',
+    'El Capataz se enfurece',
     'A media vida entra en furia: corre más, se para y brilla antes de cargar en línea recta, y ruge para llamar a la horda' +
-    (G.runR ? ' haciendo temblar la farola y estrechando la luz' : '') +
-    '. Si esquivas la carga, queda expuesto unos segundos y recibe daño extra: ese es tu momento.');
+      (G.runR ? ' haciendo temblar la farola y estrechando la luz' : '') +
+      '. Si esquivas la carga, queda expuesto unos segundos y recibe daño extra: ese es tu momento.',
+  );
   return true;
 }
 
 function summonMiniHorde(z: Zombie) {
   const total = bossMiniHordeSize();
-  const fast = Math.round(total * .4);
+  const fast = Math.round(total * 0.4);
   // Vida algo por debajo de la base de la oleada: presión que se
   // puede limpiar, no una segunda oleada entera.
   const base = (34 + G.wave * 7.2) * (nightmare() ? 1.22 : 1);
   for (let i = 0; i < total; i++) {
     const isFast = i < fast;
-    const edge = R() * 4 | 0, f = .12 + R() * .76;
+    const edge = (R() * 4) | 0,
+      f = 0.12 + R() * 0.76;
     let sx = edge === 1 ? G.W + 26 : edge === 3 ? -26 : f * G.W;
     let sy = edge === 0 ? -26 : edge === 2 ? G.H + 26 : f * G.H;
     // Que no nazcan encima del jugador: si caen cerca, al borde opuesto.
-    if (Math.hypot(sx - G.p.x, sy - G.p.y) < 200) { sx = G.W - sx; sy = G.H - sy; }
-    const hp = base * (isFast ? .5 : .72);
+    if (Math.hypot(sx - G.p.x, sy - G.p.y) < 200) {
+      sx = G.W - sx;
+      sy = G.H - sy;
+    }
+    const hp = base * (isFast ? 0.5 : 0.72);
     G.Z.push({
-      x: sx, y: sy, r: isFast ? 11 : 13, kind: isFast ? 'fast' : 'normal',
-      hp, max: hp, sp: (isFast ? 122 : 78) * (nightmare() ? 1.08 : 1),
-      col: isFast ? '#b8b86a' : '#7f9e66', shirt: isFast ? '#96814a' : '#4a5568',
-      hit: 0, ph: R() * 9,
+      x: sx,
+      y: sy,
+      r: isFast ? 11 : 13,
+      kind: isFast ? 'fast' : 'normal',
+      hp,
+      max: hp,
+      sp: (isFast ? 122 : 78) * (nightmare() ? 1.08 : 1),
+      col: isFast ? '#b8b86a' : '#7f9e66',
+      shirt: isFast ? '#96814a' : '#4a5568',
+      hit: 0,
+      ph: R() * 9,
     });
   }
   G.shake = Math.max(G.shake, 7);
-  beep(82, .55, 'sawtooth', .14);
+  beep(82, 0.55, 'sawtooth', 0.14);
   // El rugido hace temblar la farola: la luz se estrecha un punto,
   // recuperable recogiendo chatarra. Suelo como el del Apagador.
   if (G.runR && G.lamp && G.lamp.installed === 3) {
@@ -114,13 +132,13 @@ function summonMiniHorde(z: Zombie) {
 function endCharge(z: Zombie, crashed: boolean) {
   if (z.chargeHit) {
     z.bossState = 'recover';
-    z.bossT = .8;
+    z.bossT = 0.8;
   } else {
     z.bossState = 'exposed';
     z.bossT = crashed ? BOSS_FURY.exposedCrash : BOSS_FURY.exposed;
     G.fx.msg = { t: 1.6, n: '¡CAPATAZ EXPUESTO!', col: '#ffd23b' };
     steam(z, 14, '#cfd6e688');
-    beep(190, .3, 'triangle', .12);
+    beep(190, 0.3, 'triangle', 0.12);
   }
   z.chargeCd = nightmare() ? BOSS_FURY.chargeCdNightmare : BOSS_FURY.chargeCd;
 }
@@ -144,7 +162,10 @@ export function tickBoss(dt: number) {
 
   // Vapor de furia constante: se le lee el estado sin mirar la barra.
   z.steamT = (z.steamT || 0) - dt;
-  if (z.steamT <= 0) { z.steamT = .09; steam(z, 2, z.bossState === 'exposed' ? '#cfd6e677' : '#ff6a4d77'); }
+  if (z.steamT <= 0) {
+    z.steamT = 0.09;
+    steam(z, 2, z.bossState === 'exposed' ? '#cfd6e677' : '#ff6a4d77');
+  }
 
   switch (z.bossState) {
     case 'enrage':
@@ -155,16 +176,16 @@ export function tickBoss(dt: number) {
       // Persigue la dirección solo el primer cuarto de segundo y
       // luego la bloquea: quedan ~0,55 s de carril fijo para
       // apartarse andando, y el aviso rojo dice la verdad.
-      if (z.bossT > (nightmare() ? BOSS_FURY.windupNightmare : BOSS_FURY.windup) - .25) z.chargeA = toPlayer;
+      if (z.bossT > (nightmare() ? BOSS_FURY.windupNightmare : BOSS_FURY.windup) - 0.25) z.chargeA = toPlayer;
       z.face = z.chargeA;
       if ((z.bossT -= dt) <= 0) {
         z.bossState = 'charge';
         // Llega hasta donde estabas y un poco más: si te quedas
         // quieto te pilla, si te apartas pasa de largo y se expone.
-        z.bossT = Math.max(.45, Math.min(BOSS_FURY.chargeTime, (dist + 90) / BOSS_FURY.chargeSpeed));
+        z.bossT = Math.max(0.45, Math.min(BOSS_FURY.chargeTime, (dist + 90) / BOSS_FURY.chargeSpeed));
         z.chargeHit = false;
         G.shake = Math.max(G.shake, 5);
-        beep(64, .4, 'sawtooth', .16);
+        beep(64, 0.4, 'sawtooth', 0.16);
       }
       break;
     }
@@ -173,7 +194,15 @@ export function tickBoss(dt: number) {
       z.face = a;
       z.x += Math.cos(a) * BOSS_FURY.chargeSpeed * dt;
       z.y += Math.sin(a) * BOSS_FURY.chargeSpeed * dt;
-      if (G.F.length < 420) G.F.push({ x: z.x - Math.cos(a) * z.r, y: z.y + z.r * .8, vx: -Math.cos(a) * 60, vy: 16, t: .4, col: '#9a866388' });
+      if (G.F.length < 420)
+        G.F.push({
+          x: z.x - Math.cos(a) * z.r,
+          y: z.y + z.r * 0.8,
+          vx: -Math.cos(a) * 60,
+          vy: 16,
+          t: 0.4,
+          col: '#9a866388',
+        });
       const hitWall = z.x < z.r || z.x > G.W - z.r || z.y < z.r || z.y > G.H - z.r;
       z.x = Math.max(z.r, Math.min(G.W - z.r, z.x));
       z.y = Math.max(z.r, Math.min(G.H - z.r, z.y));
@@ -182,18 +211,18 @@ export function tickBoss(dt: number) {
         G.p.hp -= bossChargeDamage() * G.p.arm;
         G.p.x = Math.max(14, Math.min(G.W - 14, G.p.x + Math.cos(a) * 170));
         G.p.y = Math.max(14, Math.min(G.H - 14, G.p.y + Math.sin(a) * 170));
-        G.fx.inv = Math.max(G.fx.inv || 0, .85);
+        G.fx.inv = Math.max(G.fx.inv || 0, 0.85);
         G.shake = Math.max(G.shake, 13);
-        G.flash = Math.max(G.flash, .18);
+        G.flash = Math.max(G.flash, 0.18);
         steam(z, 12, '#ff9a7a99');
-        beep(58, .5, 'sawtooth', .2);
+        beep(58, 0.5, 'sawtooth', 0.2);
         endCharge(z, false);
         break;
       }
       if (hitWall) {
         G.shake = Math.max(G.shake, 11);
         steam(z, 18, '#cfd6e699');
-        beep(52, .45, 'sawtooth', .18);
+        beep(52, 0.45, 'sawtooth', 0.18);
         endCharge(z, true);
       } else if ((z.bossT -= dt) <= 0) {
         endCharge(z, false);
@@ -213,25 +242,29 @@ export function tickBoss(dt: number) {
         z.bossState = 'idle';
       }
       break;
-    default: { // idle: persigue (lo mueve el bucle) y decide patrón
+    default: {
+      // idle: persigue (lo mueve el bucle) y decide patrón
       z.face = toPlayer;
       z.chargeCd -= dt;
       z.roarCd -= dt;
       if (z.roarCd <= 0) {
-        if (G.Z.length >= 36) { z.roarCd = 2; break; } // ya hay horda de sobra
+        if (G.Z.length >= 36) {
+          z.roarCd = 2;
+          break;
+        } // ya hay horda de sobra
         z.bossState = 'roar';
         z.bossT = BOSS_FURY.roarTime;
         G.fx.msg = { t: 1.4, n: '¡EL CAPATAZ RUGE!', col: '#ff8a5c' };
         G.shake = Math.max(G.shake, 6);
-        beep(70, .7, 'sawtooth', .17);
+        beep(70, 0.7, 'sawtooth', 0.17);
       } else if (z.chargeCd <= 0) {
         if (dist >= 150 && dist <= 520) {
           z.bossState = 'windup';
           z.bossT = nightmare() ? BOSS_FURY.windupNightmare : BOSS_FURY.windup;
           z.chargeA = toPlayer;
-          beep(120, .35, 'square', .09);
+          beep(120, 0.35, 'square', 0.09);
         } else {
-          z.chargeCd = .35; // demasiado cerca o lejos: reintenta al recolocarse
+          z.chargeCd = 0.35; // demasiado cerca o lejos: reintenta al recolocarse
         }
       }
     }
