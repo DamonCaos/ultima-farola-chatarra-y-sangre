@@ -242,3 +242,16 @@ test('animación: giro con inercia y embestida con anticipación', () => {
   assert.ok(F.GAIT.boss.stride > F.GAIT.brute.stride);
   assert.ok(F.GAIT.brute.bob < F.GAIT.fast.bob, 'el blindado rebota menos');
 });
+
+test('arena 2.5D: profundidad ±8% y frames del ciclo de paso', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  assert.ok(Math.abs(F.depthScale(0, 800) - .92) < 1e-9, 'arriba mengua');
+  assert.ok(Math.abs(F.depthScale(800, 800) - 1.08) < 1e-9, 'abajo crece');
+  assert.ok(F.depthScale(600, 800) > F.depthScale(200, 800), 'monótona con la y');
+  assert.equal(F.frameIndex(0, 4, 0), 0, 'en reposo, pose de guardia');
+  const seen = new Set();
+  for (let i = 0; i < 40; i++) seen.add(F.frameIndex(i / 40 * Math.PI * 2, 4, 1));
+  assert.equal(seen.size, 4, 'un ciclo recorre los 4 frames');
+  assert.equal(F.frameIndex(Math.PI * 2, 4, 1), 0, 'el ciclo se repite');
+});
