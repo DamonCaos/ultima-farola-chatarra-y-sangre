@@ -87,10 +87,19 @@ npm run format        # prettier sobre src/ (format:check para comprobar)
   - Noches (`NIGHTS`, `MAX_NIGHT`, `G.runR.night`): reglas acumulativas consultadas con `lightFloor`, `nightDrain`, `dimmerWave`, `nightHorde`, `nightHp` y `nightBombCut`; con la noche 0 todas devuelven el valor base. `META.nights` sube al ganar en la noche más alta.
   - Potenciadores eternos: los de inicio en `applyPerms` (al final de `configureKit`); el resto donde ocurren (`rogueBegin`, `rerollCost`, `shopOffers`, `secondWick` desde `lose()`). La segunda mecha gastada va en `Run.revived` y `markRevived` la marca también en la partida guardada.
   - Legados: `rogueFail` ofrece tres (no en el laboratorio); `takeLegacy` lo gasta en `start()` solo si no es continuar; `Run.legacy` guarda el de la partida para sus efectos (`takeScrap`, `fichaMult`, `rerollCost`).
+- Campaña (`campaign.ts`, sin importaciones): 30 oleadas en tres actos de 10 (calle, parque, infierno) con jefe en la 10, la 20 y la 30 (`bossWave`); `actOf` y `actWave` dan el acto y la oleada dentro del acto, que es lo que consultan contratos (3, 6, 9), caravana (8) y respiro de inicio de acto (`actRespite`).
+  - Tras los jefes 1 y 2, `extractMenu`: extraer cobra `extractValue()` (×`ACT_PAYOUT` del acto) y seguir guarda en `Run.onward` la oleada del jefe; caer después paga la mitad (`stakeNow`). Solo `roguePayout('win')` al superar la 30 es victoria (récord, `wins`, noches).
+  - Lo que crecía sin fin se acota: drenaje y luz por chatarra se paran en la oleada 16 (`LIGHT_CAP_WAVE`), los flancos en la 15, y el daño tardío (`lateHit`) sube lineal, un 2,5 % por oleada desde la 10, en vez de exponencial. La presión del acto III viene de la horda y el jefe.
+- Jefes: `z.boss` es el acto. El Capataz (1) va en `boss.ts`; el Jardinero (2) y el Devorador (3), en `bosses.ts`, con estado en `z.bossState`, `z.phase` y la memoria `z.bx`.
+  - Sus peligros (orbes en pool, espinos, raíces, llamas) viven en el módulo y se vacían con `clearBossFx` en `start()` y `rogueBegin()`. `bossFxState()` los resume para tests y diagnóstico (no usarlo por fotograma).
+  - `bossHolds(z)`: su patrón lo mueve o lo planta; el bucle no lo mueve ni lo gira y la red anti-atascos no se lo lleva. Al morir el Devorador, `dawnPending()` retiene el cierre de la oleada hasta que amanece.
+  - El arte (`bossart.ts`) es un lienzo propio como el soldado, redibujado a 30 Hz (`ART_HZ`). Brillos, fuego, orbes y rayos son lienzos de `bake()` estampados con drawImage: nada de degradados ni objetos nuevos por fotograma.
+- Escenario: `th()` da el tema del acto. `ground()` se repinta al empezar cada acto (oleada 11 y 21) y al continuar una partida; el parque y el infierno salen de `scenery.ts` con su propia semilla (no consumen `R()`).
 - `bomb.ts`: la bomba de la oleada 4. Nunca se guarda: `rogueClear` la anula antes del taller.
 - `classic.ts`: variantes clásicas (fusibles, asedio, sin final, tienda), además de `hurt()` y `shoot()`.
-- `core.ts`: encuentros y derrota. `boss.ts`: furia del Capataz.
+- `core.ts`: encuentros y derrota.
 - Para comprobaciones visuales rápidas: menú «Variantes clásicas» → «Banco de pruebas» → «Asedio» → «Aguantar».
+- Para ver un jefe de acto en el navegador: `Farola.start('rogue', 0, 'marks', false, 'normal')`; luego `G.wave = 10` (o 20) y `next()` para pintar el suelo del acto, `G.wave = 19` (o 29) y `next()` otra vez, y `G.left = 9` para que salga el jefe.
 
 ### Tests
 

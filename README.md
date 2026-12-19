@@ -6,7 +6,7 @@
 
 **▶ [Jugar ahora](https://damoncaos.github.io/ultima-farola-chatarra-y-sangre/)** · sin instalación, en móvil o en PC
 
-Juego de supervivencia contra zombis visto desde arriba, en TypeScript con Vite y Phaser 3. El mapa es más grande que la pantalla y la cámara te sigue. Defiendes la última farola de la calle: te mueves, disparas automáticamente, recoges chatarra y eliges mejoras entre oleadas.
+Juego de supervivencia contra zombis visto desde arriba, en TypeScript con Vite y Phaser 3. El mapa es más grande que la pantalla y la cámara te sigue. Defiendes la última farola durante una campaña de 30 oleadas en tres actos (la calle, el parque y el infierno), cada uno con su jefe: te mueves, disparas automáticamente, recoges chatarra y eliges mejoras entre oleadas.
 
 ## Kits
 
@@ -19,7 +19,23 @@ Juego de supervivencia contra zombis visto desde arriba, en TypeScript con Vite 
 
 Desde la oleada 6 aparece el **Apagador** (anillo índigo y luna): se planta a distancia de la farola y canaliza un pulso que estrecha la luz mientras vive. No es el más duro, pero si lo ignoras juegas casi a oscuras: hay que priorizarlo.
 
-En la oleada 12 (y en la 13, doble o nada) manda **El Capataz**, y a media vida entra en **furia**: corre más, se para y brilla con un carril rojo antes de cargar en línea recta, y ruge para llamar una mini-horda desde los bordes haciendo temblar la farola y estrechando la luz. La carga se esquiva: si falla, queda expuesto unos segundos recibiendo daño extra. Tumbarlo tras la furia paga 16 de chatarra y +1 ficha.
+Al final del primer acto, en la oleada 10, manda **El Capataz**, y a media vida entra en **furia**: corre más, se para y brilla con un carril rojo antes de cargar en línea recta, y ruge para llamar una mini-horda desde los bordes haciendo temblar la farola y estrechando la luz. La carga se esquiva: si falla, queda expuesto unos segundos recibiendo daño extra. Tumbarlo tras la furia paga 16 de chatarra y +1 ficha.
+
+## Campaña: tres actos y tres jefes
+
+| Acto | Oleadas | Escenario   | Jefe                |
+| ---- | ------- | ----------- | ------------------- |
+| I    | 1-10    | La calle    | El Capataz          |
+| II   | 11-20   | El parque   | El Jardinero        |
+| III  | 21-30   | El infierno | El Devorador de luz |
+
+Cada acto tiene contratos en sus oleadas 3, 6 y 9 y la caravana en la 8; la bomba sale una sola vez, en la oleada 4. Las dos primeras oleadas de los actos II y III dan un respiro (un 20 % y un 10 % menos de zombis) para que cambiar de escenario no sea un muro. Los jefes van de menos a más: 960, 2.200 y 3.600 de vida.
+
+**Extraer o seguir.** Tras tumbar al Capataz y al Jardinero eliges: **extraer** y cobrar tus fichas (×1 tras el primer acto, ×1,25 tras el segundo) o **seguir** al acto siguiente recuperando 10 de vida. Seguir es arriesgar: si caes después, cobras la mitad. Solo superar la oleada 30 cuenta como victoria: paga ×1,5, sube tu récord y desbloquea la siguiente noche.
+
+**El Jardinero** (oleada 20) es un guarda de parque muerto con sombrero de paja y unas tijeras de podar enormes. Avisa antes de cada tijeretazo, que pega en un cono delante de él, y siembra espinos que frenan y pinchan. A media vida **florece**: hace brotar tres hileras de raíces marcadas en el suelo, y al brotar se queda **enraizado** unos segundos recibiendo un 50 % más de daño. También llama plantones desde los espinos.
+
+**El Devorador de luz** (oleada 30) se presenta con cartel de cine y va directo a la farola **a comérsela**: la luz baja mientras come (nunca del todo) hasta que le haces daño suficiente, momento en que la suelta, retrocede y queda expuesto. A dos tercios **arde**: te persigue, llueve fuego en círculos avisados, gira espirales de sombra con huecos y saca un coro de muertos de la lava. A un tercio llega el **eclipse**: oscurece la noche y se traga parte de la luz, gira espirales de cuatro brazos y abre unas **fauces** que te arrastran y muerden; después del mordisco queda expuesto. Al caer estalla en luz, la horda arde con él y amanece.
 
 ## Evento: la bomba (oleada 4)
 
@@ -27,22 +43,22 @@ En la oleada 4 aparece una bomba junto a la farola con 60 s de cuenta atrás (48
 
 ## Evento: caravana de chatarra
 
-En la oleada 8 una caravana cruza la arena soltando chatarra. Los zombis cercanos la atacan: si llega al otro lado ganas 12 de chatarra y 1 ficha; si sobrevive hasta limpiar la oleada, 8 de chatarra y 1 ficha. Si cae, no hay premio.
+En la oleada 8 de cada acto (8, 18 y 28) una caravana cruza la arena soltando chatarra. Los zombis cercanos la atacan: si llega al otro lado ganas 12 de chatarra y 1 ficha; si sobrevive hasta limpiar la oleada, 8 de chatarra y 1 ficha. Si cae, no hay premio.
 
 ## Cómo se juega
 
 - **Móvil:** joystick táctil para moverte y botón ⚡ para esquivar.
 - **Teclado:** WASD o flechas para moverte, Espacio para esquivar.
 - Esquivar cerca de los enemigos carga la farola; al llenarla, descarga rayos.
-- La luz de la farola se estrecha con el tiempo (drena ~1,7 %/s al principio y ~3,2 %/s al final si te alejas) y se alimenta de la chatarra que recoges (+8 % por recogida normal en la oleada 1, que crece hasta ~+11,5 % en la 12 para que el drenaje no la deje atrás): salir a por ella compite con quedarse a salvo. Las oleadas duran de ~45 s a ~85 s, con entradas por los flancos como picos de presión.
-- Entre oleadas gastas la chatarra en mejoras o ahorras para evolucionar tu kit. Los zombis aguantan mucho (la vida base pasa de ~41 en la oleada 1 a ~120 en la 12) y los orbes de mejora son escasos, unos 3-5 por oleada: cada uno cuenta y las mejoras de daño se notan necesarias.
+- La luz de la farola se estrecha con el tiempo (drena ~1,7 %/s al principio y ~3,8 %/s desde la oleada 16 si te alejas) y se alimenta de la chatarra que recoges (+8 % por recogida normal en la oleada 1, que crece hasta ~+12,8 % en la 16 para que el drenaje no la deje atrás): salir a por ella compite con quedarse a salvo. Desde la oleada 16 ni el drenaje ni la luz por chatarra suben más: el reto del tercer acto son la horda y el jefe. Las oleadas duran de ~45 s a ~80 s, con entradas por los flancos como picos de presión.
+- Entre oleadas gastas la chatarra en mejoras o ahorras para evolucionar tu kit. Los zombis aguantan mucho (la vida base pasa de ~41 en la oleada 1 a ~106 en la 10, ~166 en la 20 y ~226 en la 30) y los orbes de mejora son escasos, unos 3-5 por oleada: cada uno cuenta y las mejoras de daño se notan necesarias.
 - La primera vez que aparece algo nuevo, un aviso emergente pausa el juego y espera tu OK: así no se te escapa ninguna mecánica.
 
-Modos: expedición de 12 oleadas como modo principal, variantes clásicas (fusibles, asedio y oleadas sin final) y selector de dificultad Normal/Pesadilla.
+Modos: expedición de 30 oleadas en tres actos como modo principal, variantes clásicas (fusibles, asedio y oleadas sin final) y selector de dificultad Normal/Pesadilla.
 
 ## Guardar y continuar
 
-La expedición (y el laboratorio) se guarda sola en cada parada entre oleadas: el taller, la tienda de evoluciones y la decisión de la oleada 12 (extraer o doble o nada). Si cierras la pestaña o el móvil mata el navegador, al volver el inicio ofrece **Continuar expedición** con el kit, la oleada, la dificultad y la noche, y retomas en el mismo punto, con la misma tirada del taller. Desde la pausa puedes **salir y continuar luego** (repetirás la oleada en curso desde su comienzo) o **abandonar la expedición**, que borra la partida guardada. Empezar una expedición nueva con una guardada pide confirmación. Al cobrar o caer se borra la partida guardada. No se guardan los powerups activos ni los orbes del suelo, y la bomba de la oleada 4 nunca llega a guardarse porque la oleada no termina hasta resolverla.
+La expedición (y el laboratorio) se guarda sola en cada parada entre oleadas: el taller, la tienda de evoluciones y la decisión tras cada jefe (extraer o seguir). Haber elegido seguir también se guarda: salir y continuar no lo deshace. Si cierras la pestaña o el móvil mata el navegador, al volver el inicio ofrece **Continuar expedición** con el kit, la oleada, la dificultad y la noche, y retomas en el mismo punto, con la misma tirada del taller. Desde la pausa puedes **salir y continuar luego** (repetirás la oleada en curso desde su comienzo) o **abandonar la expedición**, que borra la partida guardada. Empezar una expedición nueva con una guardada pide confirmación. Al cobrar o caer se borra la partida guardada. No se guardan los powerups activos ni los orbes del suelo, y la bomba de la oleada 4 nunca llega a guardarse porque la oleada no termina hasta resolverla.
 
 ## Taller aleatorio
 
@@ -65,7 +81,7 @@ Siete mejoras comunes nuevas para que el taller tenga de dónde elegir:
 
 ## Noches
 
-Escalones de dificultad para la expedición, al estilo de los niveles de ascensión. Sobrevivir a las 12 oleadas en tu noche más alta desbloquea la siguiente, hasta la Noche 5. Cada noche suma su regla a las anteriores y da un 20 % más de fichas (se multiplica con el ×1,5 de Pesadilla). Se elige en la pantalla de kits; el laboratorio siempre es sin noche.
+Escalones de dificultad para la expedición, al estilo de los niveles de ascensión. Sobrevivir a las 30 oleadas en tu noche más alta desbloquea la siguiente, hasta la Noche 5. Cada noche suma su regla a las anteriores y da un 20 % más de fichas (se multiplica con el ×1,5 de Pesadilla). Se elige en la pantalla de kits; el laboratorio siempre es sin noche.
 
 1. **Mecha corta:** la luz drena un 20 % más y puede bajar hasta el 10 % (en vez del 16 %).
 2. **Apagadores tempranos:** el Apagador aparece desde la oleada 3.
@@ -75,7 +91,7 @@ Escalones de dificultad para la expedición, al estilo de los niveles de ascensi
 
 ## Potenciadores eternos y legados
 
-Las fichas que cobras (al extraer o al caer) sirven para dos cosas: desbloquear kits y comprar **potenciadores eternos** desde el inicio. Valen para todas tus expediciones, también en el laboratorio. Son pequeños y caros a propósito (todo junto cuesta 223 fichas; una expedición completa en Normal paga unas 22): cada partida sigue siendo un reto y la fuerza llega poco a poco. Las Noches siguen ahí para cuando ya seas fuerte.
+Las fichas que cobras (al extraer o al caer) sirven para dos cosas: desbloquear kits y comprar **potenciadores eternos** desde el inicio. Valen para todas tus expediciones, también en el laboratorio. Son pequeños y caros a propósito (todo junto cuesta 223 fichas; extraer tras el primer jefe paga unas 17 en Normal y una expedición completa, unas 85): cada partida sigue siendo un reto y la fuerza llega poco a poco. Las Noches siguen ahí para cuando ya seas fuerte.
 
 | Potenciador       | Efecto                                                          | Fichas por rango |
 | ----------------- | --------------------------------------------------------------- | ---------------- |
@@ -123,6 +139,7 @@ src/state.ts          Estado compartido tipado (objeto G), DOM y guardado
 src/types.ts          Tipos de entidades: jugador, zombi, farola, run...
 src/core.ts           Encuentros especiales, derrota y escenario
 src/expedition.ts     Modo principal: kits, contratos, taller y oleadas
+src/campaign.ts       Estructura de la campaña: actos, oleadas de jefe y pagos (sin importaciones)
 src/runsave.ts        Guardado de la expedición entre oleadas: foto, validación y restauración
 src/eternal.ts        Datos de los potenciadores eternos y los legados (sin importaciones)
 src/sprites.ts        Actores como datos (ActorSpec), menús y flujo de partida
@@ -131,6 +148,9 @@ src/fxbus.ts          Bus de eventos de efectos (muerte, disparo, paso, aparici�
 src/phaserfx.ts       Efectos con Phaser: partículas, muerte en secuencia, vísceras, zoom
 src/classic.ts        Variantes clásicas: mejoras, powerups y tienda
 src/boss.ts           Segunda fase del Capataz: furia, carga y rugido
+src/bosses.ts         El Jardinero y el Devorador de luz: patrones, peligros y su dibujo
+src/bossart.ts        Arte procedural de esos dos jefes y brillos precocinados
+src/scenery.ts        Suelos procedurales del parque y del infierno
 src/loop.ts           Bucle de juego con delta-time y anti-softlock
 src/diag.ts           Registro local de errores y eventos anómalos
 src/settings.ts       Ajustes guardados y bus de audio con efectos
@@ -145,7 +165,7 @@ El progreso (fichas, tienda, récords, noches desbloqueadas, potenciadores etern
 
 ## Aspecto
 
-Canvas 2D con luz dinámica y contraste de estilos: escenario, farola, caja, roca, arbusto, montón de chatarra y carrito de la caravana en ilustrado oscuro tipo cómic, y zombis (normal, rápido, blindado/Capataz, escupidor y Apagador con su luna) en pixel art lateral estilo arcade, con frames de verdad recortados de una hoja (avance, escupitajo). Un sprite lateral solo mira a izquierda/derecha, así que la dirección en la arena se lee en tres vías: volteo horizontal según la componente x del movimiento u objetivo, inclinación y escala según la componente y (profundidad ±8 %: hacia la cámara crece y se aplasta un pelo, alejándose mengua y se estira) y orden de dibujo por la y de los pies, para que quien está delante tape a quien está detrás, como en un beat'em up. El soldado no es una hoja de sprites sino un esqueleto 3D procedimental (`soldier.ts`) proyectado en la misma vista inclinada: gira entero hacia el objetivo, sus pies siguen la distancia recorrida sin patinar, retrocede un poco al disparar, y las balas, el fogonazo y el cono de linterna salen de la boca del rifle. Animación: los frames avanzan con la distancia recorrida (ciclo de paso por desplazamiento, no por reloj), con squash & stretch sutil, embestida con anticipación, sacudida al impacto y ritmo y semilla por tipo e individuo; dibujo sin suavizado para que el píxel se lea nítido. Halo cálido de la farola con núcleo y polvo en el haz, noche con viñeta y borde suave, calle con aceras, farolas apagadas y asfalto con manchas, sombras de contacto y anillos de color a los pies por tipo de zombi para leer la amenaza de un vistazo. Pulido visual: el arte se reduce en pantallas pequeñas (por debajo de ~620 px de lado corto, con suelo del 78 %) y las cajas se dibujan a la medida de su colisión; sacudida de cámara suave y acotada; los zombis abatidos se desploman hacia donde iba la bala y se funden; destello de impacto aditivo; sangre en abanico, partículas en estela y manchas de suelo irregulares; linterna de bordes difuminados; textos flotantes con contorno y entrada con rebote; powerups por encima de la noche; menús con transiciones escalonadas, botones con nombre y descripción y fundido desde negro al empezar. Todo respeta `prefers-reduced-motion`. Los sprites anteriores del personaje ya no están en el repo; siguen en el historial de git.
+Canvas 2D con luz dinámica y contraste de estilos: escenario, farola, caja, roca, arbusto, montón de chatarra y carrito de la caravana en ilustrado oscuro tipo cómic, y zombis (normal, rápido, blindado/Capataz, escupidor y Apagador con su luna) en pixel art lateral estilo arcade, con frames de verdad recortados de una hoja (avance, escupitajo). Un sprite lateral solo mira a izquierda/derecha, así que la dirección en la arena se lee en tres vías: volteo horizontal según la componente x del movimiento u objetivo, inclinación y escala según la componente y (profundidad ±8 %: hacia la cámara crece y se aplasta un pelo, alejándose mengua y se estira) y orden de dibujo por la y de los pies, para que quien está delante tape a quien está detrás, como en un beat'em up. El soldado no es una hoja de sprites sino un esqueleto 3D procedimental (`soldier.ts`) proyectado en la misma vista inclinada: gira entero hacia el objetivo, sus pies siguen la distancia recorrida sin patinar, retrocede un poco al disparar, y las balas, el fogonazo y el cono de linterna salen de la boca del rifle. Animación: los frames avanzan con la distancia recorrida (ciclo de paso por desplazamiento, no por reloj), con squash & stretch sutil, embestida con anticipación, sacudida al impacto y ritmo y semilla por tipo e individuo; dibujo sin suavizado para que el píxel se lea nítido. Halo cálido de la farola con núcleo y polvo en el haz, noche con viñeta y borde suave, calle con aceras, farolas apagadas y asfalto con manchas; el parque (césped segado, caminos de grava, plazoleta, bancos, setos y parterres) y el infierno (roca quemada, grietas de brasa, círculo de runas, huesos y ríos de lava en el borde) son suelos procedurales (`scenery.ts`) con su propia semilla, sin tocar el azar del juego. El Jardinero y el Devorador tampoco son hojas de sprites: se dibujan en código como el soldado (`bossart.ts`), a 30 Hz para no castigar el móvil, y sus brillos, fuego y rayos son lienzos que se pintan una vez y se reutilizan; sombras de contacto y anillos de color a los pies por tipo de zombi para leer la amenaza de un vistazo. Pulido visual: el arte se reduce en pantallas pequeñas (por debajo de ~620 px de lado corto, con suelo del 78 %) y las cajas se dibujan a la medida de su colisión; sacudida de cámara suave y acotada; los zombis abatidos se desploman hacia donde iba la bala y se funden; destello de impacto aditivo; sangre en abanico, partículas en estela y manchas de suelo irregulares; linterna de bordes difuminados; textos flotantes con contorno y entrada con rebote; powerups por encima de la noche; menús con transiciones escalonadas, botones con nombre y descripción y fundido desde negro al empezar. Todo respeta `prefers-reduced-motion`. Los sprites anteriores del personaje ya no están en el repo; siguen en el historial de git.
 
 ## Decisiones de diseño
 
@@ -163,11 +183,11 @@ Desde el inicio o la pausa: volumen (con silencio), intensidad de la sacudida de
 
 Si algo falla jugando, queda apuntado: captura global de errores y promesas rechazadas, enemigos rescatados y valores no válidos se guardan en un registro local (máximo 60 entradas, solo en tu dispositivo, sin enviar nada a ningún servidor) que puedes ver, copiar y borrar desde **Registro de errores** en el menú principal o en la pausa. Un frame que falle no congela el juego: el bucle sigue, y si el error se repite, pausa con aviso.
 
-Además hay una red anti-softlock: ningún enemigo puede quedar inalcanzable para siempre. El Apagador solo canaliza ya dentro de la arena visible (su alcance se adapta a pantallas estrechas), el disparo automático puede apuntar al último enemigo aunque esté en un lateral, y si un zombi lleva demasiado tiempo sin avanzar ni recibir daño (4 s fuera de pantalla, 6 s si es de los últimos de la oleada, 12 s en general), el juego lo trae a un borde visible, lo marca objetivo prioritario y lo apunta en el registro.
+Además hay una red anti-softlock: ningún enemigo puede quedar inalcanzable para siempre. El Apagador solo canaliza ya dentro de la arena visible (su alcance se adapta a pantallas estrechas), el disparo automático puede apuntar al último enemigo aunque esté en un lateral, y si un zombi lleva demasiado tiempo sin avanzar ni recibir daño (4 s fuera de pantalla, 6 s si es de los últimos de la oleada, 12 s en general), el juego lo trae a un borde visible, lo marca objetivo prioritario y lo apunta en el registro. Los jefes de acto quietos a propósito (comiendo la farola, enraizados, con las fauces abiertas) no cuentan como atascados.
 
 ## Tests
 
-Tests de humo con el runner nativo de Node contra el build real: cargan el bundle de `dist/` con un DOM simulado, comprueban que el menú se construye, que el guardado versionado migra y resiste datos corruptos, que la expedición se guarda y se retoma en cada parada, el taller aleatorio (tirada, reserva, precio de volver a tirar), las reglas y el desbloqueo de las noches, y la compra, los efectos y el guardado de los potenciadores eternos y los legados. GitHub Actions ejecuta typecheck, tests y build en cada push, y despliega `dist/` en GitHub Pages.
+Tests de humo con el runner nativo de Node contra el build real: cargan el bundle de `dist/` con un DOM simulado, comprueban que el menú se construye, que el guardado versionado migra y resiste datos corruptos, que la expedición se guarda y se retoma en cada parada, el taller aleatorio (tirada, reserva, precio de volver a tirar), las reglas y el desbloqueo de las noches, la compra, los efectos y el guardado de los potenciadores eternos y los legados, la campaña de tres actos (extraer o seguir, pagos y victoria en la 30) y los patrones del Jardinero y el Devorador (avisos, esquivas, fases, muerte y amanecer). GitHub Actions ejecuta typecheck, tests y build en cada push, y despliega `dist/` en GitHub Pages.
 
 ```bash
 npm test
