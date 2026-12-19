@@ -1,4 +1,5 @@
 import { BOMB_WAVE, hideBombPanel, spawnBomb, tickBomb } from './bomb';
+import { actBossDown, bossTag, clearBossFx, initActBoss } from './bosses';
 import {
   ACT_NAMES,
   ACT_PAYOUT,
@@ -828,6 +829,7 @@ export function rogueBegin() {
   q.waveSize = Math.round(waveSizeFor(G.wave, q.active, q.diff) * nightHorde());
   q.bursts = [Math.ceil(q.waveSize * 0.75), Math.ceil(q.waveSize * 0.5), Math.ceil(q.waveSize * 0.25)];
   q.bossDone = false;
+  clearBossFx();
   G.lamp.energy = Math.max(G.lamp.energy, 80 + 5 * perm('thick'));
   q.debt = [];
   q.acid = 1.1;
@@ -932,7 +934,10 @@ export function spawnBoss(z: Zombie, act: number) {
     col: '#e45b52',
   });
   z.sapper = false;
-  G.fx.msg = { t: 2.2, n: BOSS_NAMES[act - 1].toUpperCase(), col: '#ff5d4d' };
+  // El Jardinero y el Devorador tienen patrón y dibujo propios (bosses.ts).
+  if (act >= 2) initActBoss(z, act);
+  // El Devorador se presenta con su cartel, no con el mensaje.
+  if (act < 3) G.fx.msg = { t: 2.2, n: BOSS_NAMES[act - 1].toUpperCase(), col: '#ff5d4d' };
   G.shake = Math.max(G.shake, 10);
   G.fx.stop = Math.max(G.fx.stop || 0, 0.12);
   beep(55, 0.7, 'sawtooth', 0.16);
@@ -1227,6 +1232,7 @@ export function rogueKill(z: Zombie) {
       t0: G.now,
     });
   }
+  if ((z.boss || 0) >= 2) actBossDown(z);
   if (z.boss && z.enraged) {
     q.earned += 1;
     if (q.motes.length < 25)
@@ -1719,42 +1725,44 @@ export function renderRogueHUD() {
   const q = G.runR,
     hp = Math.max(0, Math.ceil(G.p.hp)),
     build = KITS[q.kit];
-  let tag = G.Z.some((z) => z.boss && z.bossState === 'exposed')
-    ? 'CAPATAZ EXPUESTO · Daño +50%: castígalo ahora'
-    : G.Z.some((z) => z.boss && z.enraged)
-      ? 'CAPATAZ EN FURIA · Esquiva la carga roja y castiga la exposición'
-      : q.bomb
-        ? '💣 BOMBA · ' +
-          Math.max(0, Math.ceil(q.bomb.t)) +
-          ' s · ' +
-          (q.bomb.open
-            ? 'corta los cables: el reloj no para'
-            : 'la oleada no termina hasta desactivarla (' + q.bomb.cut + '/4)')
-        : q.caravan
-          ? 'CARAVANA · ' + Math.ceil(q.caravan.hp) + ' vida · premio +12 ⚙ y +1 ficha si cruza'
-          : G.Z.some((z) => z.kind === 'dimmer' && z.channel)
-            ? 'APAGADOR · Está estrechando la luz'
-            : blackout()
-              ? 'APAGÓN · Relés ' +
-                G.lamp.relay.done +
-                '/2 · ' +
-                (G.lamp.relay.progress > 0 ? 'Mantente quieto' : 'Sigue la señal cian')
-              : siege()
-                ? 'ASEDIO · Farola ' +
-                  Math.ceil(G.lamp.guard.hp) +
-                  '%' +
-                  (G.lamp.guard.repair > 0
-                    ? ' · Reparando…'
-                    : G.lamp.guard.spare && G.lamp.guard.hp <= 63
-                      ? ' · Acércate para reparar'
-                      : '')
-                : q.active === 'acid'
-                  ? 'LLUVIA ÁCIDA · Sal de los círculos verdes'
-                  : q.active === 'swarm'
-                    ? 'HORDA · Prioriza las cadenas'
-                    : q.active === 'quick'
-                      ? 'CARRERA DE MUERTOS · No dejes que te encierren'
-                      : '';
+  let tag =
+    bossTag() ??
+    (G.Z.some((z) => z.boss && z.bossState === 'exposed')
+      ? 'CAPATAZ EXPUESTO · Daño +50%: castígalo ahora'
+      : G.Z.some((z) => z.boss && z.enraged)
+        ? 'CAPATAZ EN FURIA · Esquiva la carga roja y castiga la exposición'
+        : q.bomb
+          ? '💣 BOMBA · ' +
+            Math.max(0, Math.ceil(q.bomb.t)) +
+            ' s · ' +
+            (q.bomb.open
+              ? 'corta los cables: el reloj no para'
+              : 'la oleada no termina hasta desactivarla (' + q.bomb.cut + '/4)')
+          : q.caravan
+            ? 'CARAVANA · ' + Math.ceil(q.caravan.hp) + ' vida · premio +12 ⚙ y +1 ficha si cruza'
+            : G.Z.some((z) => z.kind === 'dimmer' && z.channel)
+              ? 'APAGADOR · Está estrechando la luz'
+              : blackout()
+                ? 'APAGÓN · Relés ' +
+                  G.lamp.relay.done +
+                  '/2 · ' +
+                  (G.lamp.relay.progress > 0 ? 'Mantente quieto' : 'Sigue la señal cian')
+                : siege()
+                  ? 'ASEDIO · Farola ' +
+                    Math.ceil(G.lamp.guard.hp) +
+                    '%' +
+                    (G.lamp.guard.repair > 0
+                      ? ' · Reparando…'
+                      : G.lamp.guard.spare && G.lamp.guard.hp <= 63
+                        ? ' · Acércate para reparar'
+                        : '')
+                  : q.active === 'acid'
+                    ? 'LLUVIA ÁCIDA · Sal de los círculos verdes'
+                    : q.active === 'swarm'
+                      ? 'HORDA · Prioriza las cadenas'
+                      : q.active === 'quick'
+                        ? 'CARRERA DE MUERTOS · No dejes que te encierren'
+                        : '');
   const stat =
     q.kit === 'marks'
       ? q.chainTime > 0

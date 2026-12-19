@@ -146,7 +146,7 @@ function endCharge(z: Zombie, crashed: boolean) {
 /* Un paso de la segunda fase. Devuelve true si el Capataz ya está
    en furia, para que el bucle apague su patrón de fase 1. */
 export function tickBoss(dt: number) {
-  const z = G.Z.find((o) => o.boss && o.hp > 0);
+  const z = G.Z.find((o) => o.boss === 1 && o.hp > 0);
   if (!z) return false;
   if (!z.max) z.max = z.hp;
   if (!z.enraged && z.hp <= z.max * BOSS_FURY.threshold) enterBossFury(z);

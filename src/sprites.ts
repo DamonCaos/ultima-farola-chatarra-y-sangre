@@ -30,6 +30,8 @@ import {
 } from './expedition';
 import { ACT_NAMES, actOf, romanAct } from './campaign';
 import { HELL_ROCK, hellGround, parkGround } from './scenery';
+import { artSize, drawDevourer, drawGardener } from './bossart';
+import { clearBossFx, eclipseLevel } from './bosses';
 import { dropRun, loadRun, type RunSave } from './runsave';
 import { fadeFromBlack, teachWave } from './render';
 import { CU, G, R, S, SAVE_V, SIEGE_COUNT, TAU, c, db, menu, pz, s, storeSave, xo, xu } from './state';
@@ -220,6 +222,7 @@ function local(s: ActorSpec, lx: number, ly: number) {
   return { x: s.x + ax * c - ay * n, y: s.y + ax * n + ay * c };
 }
 export function zombieSpec(z: Zombie, col: string, dead = -1): ActorSpec | null {
+  if ((z.boss || 0) >= 2) return actBossSpec(z, col, dead);
   const i = zombieFrame(z);
   if (!i || !i.complete || !i.width) return null;
   const g = GAIT[z.kind],
@@ -301,6 +304,89 @@ export function zombieSpec(z: Zombie, col: string, dead = -1): ActorSpec | null 
     s.post.push({ t: 'ring', x: z.x, y: z.y, r: z.r + 7, c: 0xffffff, a: hitK * 0.35, w: 2 });
   return s;
 }
+/* Jefes de acto (bosses.ts): lienzo procedural de bossart.ts por
+   fotograma, como el soldado. Los tintes (impacto, expuesto, hielo)
+   se pintan encima en el propio lienzo. */
+function actBossSpec(z: Zombie, col: string, dead: number): ActorSpec | null {
+  // El Devorador no deja cadáver: estalla en luz (bosses.ts).
+  if (dead >= 0 && z.boss === 3) return null;
+  const hitK = dead < 0 ? Math.max(0, Math.min(1, z.hit / 0.13)) : 0,
+    overlay =
+      hitK > 0
+        ? 'rgba(255,255,255,' + (hitK * 0.2).toFixed(2) + ')'
+        : dead >= 0
+          ? 'rgba(20,10,14,.3)'
+          : col || (z.bossState === 'exposed' ? 'rgba(255,196,80,.32)' : ''),
+    face = z.face ?? Math.atan2(G.p.y - z.y, G.p.x - z.x),
+    st = z.bossState,
+    T = Math.max(0, z.bossT || 0);
+  let img: HTMLCanvasElement | null;
+  // Poses reutilizadas: nada de objetos nuevos por fotograma.
+  if (z.boss === 2) {
+    if (dead >= 0) img = drawGardener(GARDENER_REST, overlay);
+    else {
+      const p = GARDENER_POSE;
+      p.face = face;
+      p.gait = z.gait || 0;
+      p.amt = z.gaitAmt || 0;
+      p.open = st === 'snipwind' ? 1 : st === 'recover' ? 0 : 0.15 + 0.1 * Math.sin(G.now * 3);
+      p.glow = st === 'snipwind' || st === 'rootwind' ? 0.5 + 0.5 * Math.sin(G.now * 18) : 0;
+      p.bloom = z.phase === 2 ? (st === 'bloom' ? 1 - T / 1.2 : 1) : 0;
+      p.rooted = z.phase === 2 && (st === 'exposed' || st === 'roots') ? 1 : 0;
+      img = drawGardener(p, overlay);
+    }
+  } else {
+    const p = DEVOURER_POSE;
+    p.face = face;
+    p.feed = st === 'feed' ? 1 : 0;
+    p.maw = st === 'maw' ? 1 - T / 1.5 : st === 'exposed' && z.phase === 3 ? 0.4 : 0;
+    p.reach = st === 'maw' ? 1 : 0.3 + 0.3 * Math.sin(G.now * 2.2);
+    p.eclipse = z.phase === 3 ? eclipseLevel() : 0;
+    p.rage = (z.phase || 1) >= 2 ? 1 : 0;
+    img = drawDevourer(p, overlay);
+  }
+  if (!img) return null;
+  if (!KEY.has(img)) KEY.set(img, z.boss === 3 ? 'boss-devourer' : 'boss-gardener');
+  const size = artSize(z.boss || 2),
+    k = spriteScale(z.y),
+    fy = z.y + z.r * 0.95,
+    fall = dead >= 0 ? corpseFall(dead) : 0;
+  const s: ActorSpec = {
+    img,
+    pixel: false,
+    dynamic: dead < 0,
+    x: z.x,
+    y: fy + size.foot * k,
+    w: size.w * k,
+    h: size.h * k,
+    rot: fall * 1.3,
+    sx: 1,
+    sy: 1,
+    alpha: dead >= 0 ? corpseAlpha(dead) : 1,
+    depth: dead >= 0 ? -1e6 + fy : fy,
+    pre: [
+      {
+        t: 'ellipse',
+        x: z.x + 3,
+        y: fy,
+        rx: z.r * (z.boss === 3 ? 1.5 : 1.3) * k,
+        ry: z.r * 0.5,
+        c: z.boss === 3 ? 0x0a0414 : 0,
+        a: z.boss === 3 ? 0.6 : 0.45,
+      },
+    ],
+    post: [],
+  };
+  // El Devorador sale del suelo despacio en su presentación.
+  if (dead < 0 && z.boss === 3 && z.rise && (z.born || 0) < 2.2) {
+    const r = Math.max(0, (z.born || 0) / 2.2);
+    s.rise = Math.max(0.08, r * r * (3 - 2 * r));
+  }
+  return s;
+}
+const GARDENER_REST = { face: 0, gait: 0, amt: 0, open: 0, glow: 0, bloom: 1, rooted: 0 };
+const GARDENER_POSE = { ...GARDENER_REST };
+const DEVOURER_POSE = { face: 0, feed: 0, maw: 0, reach: 0, eclipse: 0, rage: 0 };
 /* El soldado (soldier.ts) se dibuja cada fotograma desde su
    esqueleto: entrada común para el sprite y para la punta del rifle. */
 function soldierInput(va: number): SoldierInput {
@@ -643,6 +729,7 @@ export function start(
   // Empezar otra expedición (o reiniciarla) descarta la guardada;
   // continuar la guardada la vuelca al final, en vez de la oleada 1.
   if (kind === 'rogue' && !resume) dropRun();
+  clearBossFx();
   G.mode = kind;
   G.trial = !!scene;
   G.runR = kind === 'rogue' ? newRun(kit, practice, diff, nightN) : null;

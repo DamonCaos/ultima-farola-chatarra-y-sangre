@@ -105,16 +105,51 @@ export interface Zombie extends Vec, AnimState {
   anchorHp?: number;
   rescueT?: number;
   // Segunda fase del Capataz (ver boss.ts).
-  phase?: 1 | 2;
+  phase?: 1 | 2 | 3;
   enraged?: boolean;
   bossBaseSp?: number;
-  bossState?: 'idle' | 'enrage' | 'windup' | 'charge' | 'exposed' | 'roar' | 'recover';
+  bossState?:
+    | 'idle'
+    | 'enrage'
+    | 'windup'
+    | 'charge'
+    | 'exposed'
+    | 'roar'
+    | 'recover'
+    // Jefes de acto (bosses.ts): el Jardinero y el Devorador.
+    | 'snipwind'
+    | 'sow'
+    | 'rootwind'
+    | 'roots'
+    | 'bloom'
+    | 'intro'
+    | 'stalk'
+    | 'feed'
+    | 'stagger'
+    | 'howl'
+    | 'eclipse'
+    | 'spiral'
+    | 'maw';
   bossT?: number;
   chargeCd?: number;
   roarCd?: number;
   chargeA?: number;
   chargeHit?: boolean;
   steamT?: number;
+  // Memoria de los jefes de acto (bosses.ts): enfriamientos a-e, daño
+  // recibido mientras come, vida del fotograma anterior y giro.
+  bx?: {
+    a: number;
+    b: number;
+    c: number;
+    d: number;
+    e: number;
+    fed: number;
+    last: number;
+    spin: number;
+    dir: number;
+    burst: number;
+  };
   // Goteo de la bomba (loop.ts): no da chatarra ni cuenta para orbes.
   drip?: boolean;
 }

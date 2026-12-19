@@ -4,6 +4,7 @@ import { fx, fxOn } from './fxbus';
 import { sfxBoom, sfxShot } from './settings';
 import { tickAnim } from './anim';
 import { tickBoss } from './boss';
+import { bossHolds, dawnPending, playerSpeedMult, tickActBoss } from './bosses';
 import { PW, UP, block, blood, hurt, los, obs, shoot, spawn, take } from './classic';
 import { blackout, lose, siege, tickEncounter, vision, wrapEncounter } from './core';
 import { logEvent } from './diag';
@@ -138,10 +139,11 @@ export function tickRescue(dt: number) {
       z.stuckT = 0;
       continue;
     }
-    const legitStill =
-      onScreen(z) &&
-      (z.channel || (z.spit && z.sp === 0) || (z.boss && z.enraged && z.bossState !== 'idle') || z.atk);
-    if (legitStill && !cleanup) {
+    const legitStill = onScreen(z) && (z.channel || (z.spit && z.sp === 0) || bossHolds(z) || z.atk);
+    // Los jefes de acto se quedan quietos a propósito (comiendo la
+    // farola, enraizados, abriendo las fauces) también al final de la
+    // oleada: traerlos a un borde les rompería el ataque.
+    if (legitStill && (!cleanup || (z.boss || 0) >= 2)) {
       z.stuckT = 0;
       continue;
     }
@@ -248,8 +250,10 @@ export function update(dt: number) {
     G.fx.st = 4 / G.p.storm;
     for (let i = 0; i < 14; i++) shoot((i * TAU) / 14);
   }
-  G.p.x = Math.max(14, Math.min(G.W - 14, G.p.x + (dx / m) * G.p.sp * (G.fx.turbo > 0 ? 1.6 : 1) * dt));
-  G.p.y = Math.max(14, Math.min(G.H - 14, G.p.y + (dy / m) * G.p.sp * (G.fx.turbo > 0 ? 1.6 : 1) * dt));
+  // Los espinos del Jardinero frenan (bosses.ts).
+  const sp = G.p.sp * (G.fx.turbo > 0 ? 1.6 : 1) * playerSpeedMult();
+  G.p.x = Math.max(14, Math.min(G.W - 14, G.p.x + (dx / m) * sp * dt));
+  G.p.y = Math.max(14, Math.min(G.H - 14, G.p.y + (dy / m) * sp * dt));
   tickEncounter(dt);
   if (G.fx.flank) {
     G.fx.flank.t -= dt;
@@ -424,9 +428,11 @@ export function update(dt: number) {
     bounceOff(b, o);
     return true;
   });
-  const bs = G.Z.find((z) => z.boss);
+  // Ciclo de fase 1 del Capataz (jefe 1); los jefes de acto tienen el suyo.
+  const bs = G.Z.find((z) => z.boss === 1);
   G.fx.acid = G.fx.acid || [];
   const bossFury = tickBoss(dt);
+  if (G.runR) tickActBoss(dt);
   if (bs && !bossFury && !(G.fx.hielo > 0)) {
     bs.at = (bs.at ?? 2) - dt;
     if (bs.at <= 0) {
@@ -597,12 +603,12 @@ export function update(dt: number) {
     z.channel = channeling;
     const hitCaravan =
       !!caravan && target === caravan && Math.hypot(z.x - caravan.x, z.y - caravan.y) < z.r + 34;
-    z.face = z.boss && z.enraged && z.bossState !== 'idle' ? z.face : a;
+    z.face = bossHolds(z) ? z.face : a;
     z.atk =
       channeling ||
       hitCaravan ||
       hitLamp ||
-      (z.boss && z.enraged && z.bossState !== 'idle' && z.bossState !== 'exposed') ||
+      (bossHolds(z) && z.bossState !== 'exposed') ||
       Math.hypot(G.p.x - z.x, G.p.y - z.y) < z.r + 16 ||
       (!!z.spit && z.sp === 0);
     if (channeling) {
@@ -613,8 +619,8 @@ export function update(dt: number) {
     } else if (hitLamp) {
       G.lamp.guard.hp = Math.max(0, G.lamp.guard.hp - 8 * dt);
       G.lamp.guard.hit = 0.18;
-    } else if (z.boss && z.enraged && z.bossState !== 'idle') {
-      /* furia: lo mueve boss.ts (carga) o está plantado (aviso, rugido, expuesto) */
+    } else if (bossHolds(z)) {
+      /* lo mueve su patrón (boss.ts, bosses.ts) o está plantado (aviso, rugido, expuesto) */
     } else {
       z.x += Math.cos(a + w) * z.sp * dt * slow;
       z.y += Math.sin(a + w) * z.sp * dt * slow;
@@ -651,6 +657,8 @@ export function update(dt: number) {
     // o explota. Sin esto, limpiar los zombis pausaría el reloj en
     // el taller y rompería la premisa de que nunca se pausa.
     G.fx.msg = G.fx.msg || { t: 1.6, n: '💣 La oleada no termina hasta desactivar la bomba', col: '#ff9c76' };
+  } else if (!G.left && !G.Z.length && dawnPending()) {
+    // Amanece tras el Devorador: la oleada se cierra al terminar.
   } else if (!G.left && !G.Z.length) {
     if (G.runR) {
       rogueClear();

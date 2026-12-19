@@ -122,6 +122,18 @@ import {
   turnToward,
 } from './anim';
 import { BOSS_FURY, bossChargeDamage, bossMiniHordeSize, tickBoss } from './boss';
+import {
+  DEVOURER,
+  GARDENER,
+  actBossDown,
+  bossFxState,
+  bossHolds,
+  clearBossFx,
+  dawnPending,
+  initActBoss,
+  playerSpeedMult,
+  tickActBoss,
+} from './bosses';
 import { frameSteps, loop } from './render';
 import { OPTS, readOpts, saveOpts } from './settings';
 import { confirmLeave, formatTime, runSummary, settingsScreen, statsLine, volumeLabel } from './menus';
@@ -282,6 +294,16 @@ import { pips } from './expedition';
   actOf,
   actWave,
   bossWave,
+  DEVOURER,
+  GARDENER,
+  actBossDown,
+  bossFxState,
+  bossHolds,
+  clearBossFx,
+  dawnPending,
+  initActBoss,
+  playerSpeedMult,
+  tickActBoss,
 };
 
 /* Phaser lleva el bucle, la entrada y el escalado (engine.ts). Si no

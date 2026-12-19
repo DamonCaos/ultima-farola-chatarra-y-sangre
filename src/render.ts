@@ -30,6 +30,7 @@ import {
   zombieSpec,
 } from './sprites';
 import { HELL_ROCK } from './scenery';
+import { BOSS_RING, bossBarInfo, drawBossAir, drawBossCard, drawBossGround, drawBossSky } from './bosses';
 import type { ActorSpec } from './sprites';
 import { G, R, S, TAU, db, useLayer, x, xo, xu } from './state';
 import type { Zombie } from './types';
@@ -51,7 +52,7 @@ export function spitMarkerRadius(sc: number | undefined) {
   return 4 + Math.min(4, Math.max(0, (0.45 - s) * 9));
 }
 export function kindMarker(z: Zombie, part: 'ring' | 'icon') {
-  const k = KIND[z.kind];
+  const k = (z.boss || 0) >= 2 ? { c: BOSS_RING[z.boss!], w: 5 } : KIND[z.kind];
   if (!k && !z.spit) return;
   x.save();
   if (k && part === 'ring') {
@@ -583,6 +584,8 @@ export function draw(dt: number) {
       x.stroke();
       x.restore();
     }
+  // Avisos y charcos de los jefes de acto (bosses.ts).
+  drawBossGround();
   // Anillos de tipo a los pies: a ras de suelo, bajo los actores.
   for (const z of G.Z) kindMarker(z, 'ring');
   // Los powerups se pintan más abajo, por encima de la noche y de la chatarra.
@@ -600,9 +603,9 @@ export function draw(dt: number) {
         z,
         G.fx.hielo > 0
           ? 'rgba(140,220,255,.35)'
-          : z.boss && z.bossState === 'exposed'
+          : z.boss === 1 && z.bossState === 'exposed'
             ? 'rgba(255,196,80,.38)'
-            : z.boss && z.enraged
+            : z.boss === 1 && z.enraged
               ? 'rgba(255,45,30,.36)'
               : z.kind === 'sapper'
                 ? 'rgba(253,104,57,.45)'
@@ -661,8 +664,10 @@ export function draw(dt: number) {
     x.fillStyle = vignette();
     x.fillRect(-20, -20, G.VW + 40, G.VH + 40);
   });
+  drawBossSky('dark');
   x.globalCompositeOperation = 'lighter';
   drawLampGlow();
+  drawBossSky('light');
   const muz = playerMuzzle(G.fx.gigante > 0 ? 38 : 15); // Linterna con bordes difuminados: cuñas apiladas de anchura
   // creciente (el centro suma más luz que los bordes) y caída suave
   // con la distancia. Antes era una sola cuña de bordes duros.
@@ -732,6 +737,7 @@ export function draw(dt: number) {
   }
   x.globalCompositeOperation = 'source-over';
   drawLampSigns();
+  drawBossAir();
   if (G.fx.sierra > 0)
     for (let i = 0; i < 3; i++) {
       const a = G.now * 5 + (i * TAU) / 3,
@@ -822,29 +828,34 @@ export function draw(dt: number) {
     const bw = G.VW * 0.7,
       bx = G.VW * 0.15,
       frac = Math.max(0, bz.hp) / (bz.max || (bz.max = bz.hp)),
-      fury = !!bz.enraged;
+      fury = !!bz.enraged,
+      info = bossBarInfo(bz);
     x.fillStyle = 'rgba(2,5,12,.78)';
     x.fillRect(bx - 2, 104, bw + 4, 13);
     x.fillStyle = fury ? '#6e0d06' : '#57150f';
     x.fillRect(bx, 106, bw, 9);
     const bg = x.createLinearGradient(bx, 0, bx + bw, 0);
-    bg.addColorStop(0, fury ? '#ff2d1e' : '#ff3b30');
-    bg.addColorStop(1, fury ? '#ffb02e' : '#ff8a5c');
+    bg.addColorStop(0, info ? info.from : fury ? '#ff2d1e' : '#ff3b30');
+    bg.addColorStop(1, info ? info.to : fury ? '#ffb02e' : '#ff8a5c');
     x.fillStyle = bg;
     x.fillRect(bx, 106, bw * frac, 9);
     x.fillStyle = 'rgba(255,255,255,.3)';
     x.fillRect(bx, 106, bw * frac, 3);
+    // Marcas de fase: media vida en el Capataz y el Jardinero; dos
+    // tercios y un tercio en el Devorador.
     x.fillStyle = '#fff';
-    x.fillRect(bx + bw / 2 - 1, 104, 2, 13);
+    for (const mk of info ? info.marks : [0.5]) x.fillRect(bx + bw * mk - 1, 104, 2, 13);
     x.strokeStyle = fury ? '#ff8a3d' : '#ff5d5d88';
     x.lineWidth = fury ? 2 : 1;
     x.strokeRect(bx - 2, 104, bw + 4, 13);
     x.font = '900 11px system-ui';
     x.textAlign = 'center';
     x.fillStyle = fury ? '#ffc46b' : '#ffb0a0';
-    const name = (BOSS_NAMES[(bz.boss || 1) - 1] || BOSS_NAMES[0]).toUpperCase();
-    x.fillText(fury ? name + ' · FURIA' : name, G.VW / 2, 100);
+    const name = (BOSS_NAMES[(bz.boss || 1) - 1] || BOSS_NAMES[0]).toUpperCase(),
+      state = info ? info.state : fury ? 'FURIA' : '';
+    x.fillText(state ? name + ' · ' + state : name, G.VW / 2, 100);
   }
+  drawBossCard();
   db.style.opacity = String(G.fx.dcd > 0 ? 0.35 : 1);
   if (G.flash > 0) {
     x.fillStyle = `rgba(255,250,210,${OPTS.lite ? G.flash * 0.25 : G.flash})`;

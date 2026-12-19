@@ -1762,3 +1762,274 @@ test('campaña: el récord admite hasta la oleada 30', () => {
   const capped = loadGame({ farolaRogue3: metaWith({ best: 99 }) }).sandbox.Farola;
   assert.equal(capped.META.best, 30);
 });
+
+/* ===== Jefes de acto: el Jardinero y el Devorador de luz ===== */
+
+// Partida en la oleada del jefe del acto con el jefe ya en el campo
+// y solo él: el jugador aguanta y no hay más horda que la que llame.
+function actBossScene(F, act) {
+  F.start('rogue', 0, 'marks', false, 'normal');
+  F.G.wave = act * 10;
+  F.G.runR.bossDone = false;
+  F.G.left = 9;
+  const z = { x: 300, y: 500, r: 13, kind: 'normal', hp: 1, max: 1, sp: 1, col: '#fff', hit: 0, ph: 0 };
+  F.rogueEnemy(z);
+  F.G.Z = [z];
+  F.G.left = 0;
+  F.G.F = [];
+  F.G.p.hp = F.G.p.max = 1000;
+  F.G.p.arm = 1;
+  F.G.fx.inv = 0;
+  // Fuera los consejos de inicio de partida que sigan en cola.
+  for (let i = 0; i < 20 && F.G.modal; i++) F.confirmHint();
+  return z;
+}
+function tickFor(F, s, until = () => false) {
+  for (let t = 0; t < s && !until(); t += 0.05) F.tickActBoss(0.05);
+}
+
+test('jefes de acto: el tijeretazo del Jardinero pega en su cono y se esquiva saliendo', () => {
+  const F = loadGame().sandbox.Farola;
+  const z = actBossScene(F, 2);
+  assert.equal(z.boss, 2);
+  assert.equal(z.hp, F.BOSS_HP[1]);
+  const m = z.bx;
+  z.x = 500; z.y = 500;
+  F.G.p.x = 620; F.G.p.y = 500;
+  m.b = 99;
+  m.a = 0;
+  z.bossState = 'idle';
+  F.tickActBoss(0.016);
+  assert.equal(z.bossState, 'snipwind', 'primero el aviso, no el golpe');
+  assert.ok(F.bossHolds(z), 'quieto mientras avisa');
+  tickFor(F, 2, () => z.bossState !== 'snipwind');
+  assert.equal(F.G.p.hp, 1000 - F.GARDENER.snipDamage, 'dentro del cono: golpe');
+  // Con la dirección ya fijada, ponerse detrás lo libra.
+  F.G.fx.inv = 0;
+  F.G.p.hp = 1000;
+  F.G.p.x = 620; F.G.p.y = 500;
+  z.bossState = 'idle';
+  m.a = 0;
+  F.tickActBoss(0.016);
+  tickFor(F, 2, () => z.bossT < 0.2);
+  F.G.p.x = 380;
+  tickFor(F, 2, () => z.bossState !== 'snipwind');
+  assert.equal(F.G.p.hp, 1000, 'fuera del cono: sin daño');
+});
+
+test('jefes de acto: los espinos del Jardinero frenan, pinchan y se marchitan', () => {
+  const F = loadGame().sandbox.Farola;
+  const z = actBossScene(F, 2);
+  const m = z.bx;
+  z.x = 300; z.y = 500;
+  F.G.p.x = 700; F.G.p.y = 500;
+  m.a = 99;
+  m.b = 0;
+  z.bossState = 'idle';
+  F.tickActBoss(0.016);
+  assert.equal(z.bossState, 'sow');
+  tickFor(F, 0.6, () => z.bossState !== 'sow');
+  m.b = 99;
+  assert.equal(F.bossFxState().seeds, 3, 'tres semillas en el aire');
+  tickFor(F, 1);
+  assert.equal(F.bossFxState().patches, 3, 'caen y echan espinos');
+  assert.equal(F.playerSpeedMult(), F.GARDENER.patchSlow, 'una cae a tus pies: frena');
+  const hp = F.G.p.hp;
+  tickFor(F, 1);
+  assert.ok(hp - F.G.p.hp > F.GARDENER.patchDps * 0.9, `pincha: ${hp - F.G.p.hp}`);
+  F.G.p.x = 1200; F.G.p.y = 1100;
+  assert.equal(F.playerSpeedMult(), 1, 'fuera de los espinos, a velocidad normal');
+  tickFor(F, F.GARDENER.patchLife);
+  assert.equal(F.bossFxState().patches, 0, 'se marchitan');
+});
+
+test('jefes de acto: el Jardinero florece a media vida y suma raíces que lo dejan enraizado', () => {
+  const F = loadGame().sandbox.Farola;
+  const z = actBossScene(F, 2);
+  const m = z.bx;
+  z.x = 500; z.y = 500;
+  F.G.p.x = 800; F.G.p.y = 500;
+  m.a = m.b = 99;
+  z.hp = z.max * 0.5 + 1;
+  F.tickActBoss(0.016);
+  assert.equal(z.phase, 1);
+  z.hp = z.max * 0.5;
+  const sp = z.sp;
+  F.tickActBoss(0.016);
+  assert.equal(z.phase, 2);
+  assert.equal(z.bossState, 'bloom');
+  assert.ok(Math.abs(z.sp - sp * 1.18) < 1e-9, 'anda más rápido');
+  assert.equal(F.G.modal.title, 'El Jardinero florece');
+  F.confirmHint();
+  // Raíces: aviso en el suelo, golpe en su línea y luego enraizado.
+  z.bossState = 'idle';
+  m.a = m.b = m.d = 99;
+  m.c = 0;
+  F.tickActBoss(0.016);
+  assert.equal(z.bossState, 'rootwind');
+  assert.equal(F.bossFxState().roots, true, 'la línea se ve antes de brotar');
+  tickFor(F, 3, () => z.bossState === 'exposed');
+  assert.equal(F.G.p.hp, 1000 - F.GARDENER.rootDamage, 'en la línea: golpe');
+  assert.equal(z.bossState, 'exposed');
+  assert.ok(F.bossHolds(z));
+  const before = z.hp;
+  F.hurt(z, 100);
+  assert.ok(Math.abs(before - z.hp - 150) < 1e-9, 'enraizado recibe +50 %');
+  // Saliendo de la línea durante el aviso no pega.
+  F.G.fx.inv = 0;
+  F.G.p.hp = 1000;
+  z.bossState = 'idle';
+  m.c = 0;
+  F.tickActBoss(0.016);
+  F.G.p.y = 760;
+  tickFor(F, 3, () => z.bossState === 'exposed');
+  assert.equal(F.G.p.hp, 1000, 'fuera de las tres hileras: sin daño');
+  // Ningún peligro sobrevive a una partida nueva.
+  F.start('rogue', 0, 'marks', false, 'normal');
+  const s = F.bossFxState();
+  assert.equal(s.roots || s.patches || s.seeds || s.orbs || s.flames, 0);
+});
+
+test('jefes de acto: el Devorador sale con cartel, va a por la farola y se la come hasta que le pegas', () => {
+  const F = loadGame().sandbox.Farola;
+  const z = actBossScene(F, 3);
+  assert.equal(z.boss, 3);
+  assert.equal(z.hp, F.BOSS_HP[2]);
+  assert.equal(z.bossState, 'intro');
+  assert.equal(F.bossFxState().card, true, 'cartel de presentación');
+  tickFor(F, 3, () => z.bossState !== 'intro');
+  assert.equal(z.bossState, 'stalk');
+  assert.equal(F.G.modal.title, 'El Devorador de luz');
+  F.confirmHint();
+  const l = F.loc();
+  const d0 = Math.hypot(z.x - l.x, z.y - l.y);
+  tickFor(F, 1);
+  assert.ok(Math.hypot(z.x - l.x, z.y - l.y) < d0, 'se acerca a la farola');
+  tickFor(F, 30, () => z.bossState === 'feed');
+  assert.equal(z.bossState, 'feed');
+  F.G.lamp.energy = 80;
+  tickFor(F, 1);
+  assert.ok(Math.abs(F.G.lamp.energy - (80 - F.DEVOURER.feedDrain)) < 0.3, `come luz: ${F.G.lamp.energy}`);
+  tickFor(F, 30);
+  assert.equal(F.G.lamp.energy, F.DEVOURER.feedFloor, 'nunca la apaga del todo: hay que dispararle');
+  // Daño suficiente mientras come: suelta la luz y queda expuesto.
+  F.hurt(z, z.max * F.DEVOURER.staggerFrac * 0.5);
+  F.tickActBoss(0.016);
+  assert.equal(z.bossState, 'feed', 'con poco daño sigue comiendo');
+  F.hurt(z, z.max * F.DEVOURER.staggerFrac * 0.6);
+  F.tickActBoss(0.016);
+  assert.equal(z.bossState, 'stagger');
+  tickFor(F, 1, () => z.bossState === 'exposed');
+  assert.equal(z.bossState, 'exposed');
+  assert.ok(Math.hypot(z.x - l.x, z.y - l.y) > F.DEVOURER.feedRange, 'retrocede lejos de la farola');
+});
+
+test('jefes de acto: el Devorador arde a dos tercios y llueve fuego donde estás', () => {
+  const F = loadGame().sandbox.Farola;
+  const z = actBossScene(F, 3);
+  const m = z.bx;
+  tickFor(F, 3, () => z.bossState !== 'intro');
+  F.confirmHint();
+  z.hp = z.max * 0.67;
+  F.tickActBoss(0.016);
+  assert.equal(z.phase, 1);
+  z.hp = z.max * 0.66;
+  F.tickActBoss(0.016);
+  assert.equal(z.phase, 2);
+  assert.equal(z.bossState, 'howl');
+  assert.equal(F.G.modal.title, 'El Devorador arde');
+  F.confirmHint();
+  tickFor(F, 3, () => F.bossFxState().flames > 0);
+  assert.equal(F.bossFxState().flames, F.DEVOURER.rainN);
+  m.b = m.c = 99;
+  F.G.fx.inv = 0;
+  F.G.p.hp = 1000;
+  tickFor(F, 1.6);
+  assert.equal(F.G.p.hp, 1000 - F.DEVOURER.rainDamage, 'quieto debajo: le cae una');
+  // Fuera de los círculos no cae nada.
+  m.a = 0;
+  F.G.fx.inv = 0;
+  F.tickActBoss(0.016);
+  m.b = m.c = 99;
+  F.G.p.x = F.G.p.x > F.G.W / 2 ? 40 : F.G.W - 40;
+  F.G.p.y = F.G.p.y > F.G.H / 2 ? 40 : F.G.H - 40;
+  const hp = F.G.p.hp;
+  tickFor(F, 1.6);
+  assert.equal(F.G.p.hp, hp, 'apartado: sin daño');
+});
+
+test('jefes de acto: a un tercio el eclipse se traga la luz, gira espirales y abre las fauces', () => {
+  const F = loadGame().sandbox.Farola;
+  const z = actBossScene(F, 3);
+  tickFor(F, 3, () => z.bossState !== 'intro');
+  F.confirmHint();
+  z.hp = z.max * 0.6;
+  F.tickActBoss(0.016);
+  F.confirmHint();
+  tickFor(F, 2, () => z.bossState === 'idle');
+  F.G.lamp.energy = 70;
+  z.hp = z.max * 0.33;
+  F.tickActBoss(0.016);
+  assert.equal(z.phase, 3);
+  assert.equal(z.bossState, 'eclipse');
+  assert.equal(F.G.lamp.energy, 70 - F.DEVOURER.eclipseDrain);
+  assert.equal(F.G.modal.title, 'Eclipse');
+  F.confirmHint();
+  tickFor(F, 2.5, () => z.bossState === 'spiral');
+  assert.equal(z.bossState, 'spiral');
+  tickFor(F, 1);
+  assert.ok(F.bossFxState().orbs > 8, 'la espiral suelta orbes por tandas');
+  assert.ok(F.bossFxState().eclipse > 0, 'oscurece el cielo');
+  tickFor(F, 5, () => z.bossState === 'maw');
+  assert.equal(z.bossState, 'maw');
+  // Sin lluvia ni orbes en vuelo: solo cuenta el mordisco.
+  F.clearBossFx();
+  z.bx.a = z.bx.c = 99;
+  // Las fauces arrastran hacia él; quien no sale, recibe el mordisco.
+  F.G.p.x = z.x + 200;
+  F.G.p.y = z.y;
+  F.G.fx.inv = 0;
+  F.G.p.hp = 1000;
+  F.tickActBoss(0.1);
+  assert.ok(F.G.p.x < z.x + 200, 'te arrastra');
+  F.G.p.x = z.x + 60;
+  F.G.p.y = z.y;
+  F.G.fx.inv = 0;
+  tickFor(F, 2, () => z.bossState !== 'maw');
+  assert.ok(F.G.p.hp <= 1000 - F.DEVOURER.biteDamage, `mordisco: ${F.G.p.hp}`);
+  assert.equal(z.bossState, 'exposed', 'tras morder queda expuesto');
+});
+
+test('jefes de acto: al caer el Devorador arde la horda, amanece y se gana la expedición', () => {
+  const F = loadGame().sandbox.Farola;
+  const z = actBossScene(F, 3);
+  const extra = [1, 2].map(() => ({ x: 100, y: 100, r: 13, kind: 'normal', hp: 80, max: 80, sp: 60, col: '#fff', hit: 0, ph: 0 }));
+  F.G.Z.push(...extra);
+  F.G.left = 6;
+  F.hurt(z, z.hp + 1);
+  assert.equal(F.G.left, 0, 'no queda nadie por salir');
+  assert.ok(extra.every((o) => o.hp <= 0), 'la horda arde con él');
+  assert.equal(F.bossFxState().death, true);
+  assert.equal(F.dawnPending(), true, 'la oleada espera al amanecer');
+  tickFor(F, 4);
+  assert.equal(F.dawnPending(), true);
+  tickFor(F, 1);
+  assert.equal(F.dawnPending(), false, 'ya ha amanecido');
+  F.G.runR.active = null;
+  F.G.Z = [];
+  F.rogueClear();
+  assert.equal(F.G.state, 'royal');
+  assert.equal(F.META.wins, 1);
+});
+
+test('jefes de acto: la red de seguridad no se lleva al Devorador mientras come la farola', () => {
+  const F = loadGame().sandbox.Farola;
+  const z = actBossScene(F, 3);
+  const l = F.loc();
+  z.x = l.x;
+  z.y = l.y + 30;
+  z.bossState = 'feed';
+  for (let i = 0; i < 40; i++) F.tickRescue(0.5);
+  assert.equal(z.x, l.x, 'sigue en la farola');
+  assert.ok(!(z.rescueT > 0), 'no se le marca como atascado');
+});
