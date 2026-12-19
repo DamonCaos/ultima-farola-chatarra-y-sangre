@@ -1736,7 +1736,7 @@ export function renderRogueHUD() {
     (G.Z.some((z) => z.boss && z.bossState === 'exposed')
       ? 'CAPATAZ EXPUESTO · Daño +50%: castígalo ahora'
       : G.Z.some((z) => z.boss && z.enraged)
-        ? 'CAPATAZ EN FURIA · Esquiva la carga roja y castiga la exposición'
+        ? 'CAPATAZ EN FURIA · Esquiva la carga y castígalo'
         : q.bomb
           ? '💣 BOMBA · ' +
             Math.max(0, Math.ceil(q.bomb.t)) +
