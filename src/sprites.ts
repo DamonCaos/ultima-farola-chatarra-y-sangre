@@ -1,3 +1,4 @@
+import { bombOpen } from './bomb';
 import { OPTS, audioOut } from './settings';
 import { snapCamera, worldSize } from './camera';
 import { confirmLeave, runSummary, settingsScreen } from './menus';
@@ -579,7 +580,8 @@ export function pauseScreen() {
   ]);
 }
 export function pause() {
-  if (G.state != 'play' || G.modal) return;
+  // Con el panel de la bomba abierto no hay pausa: el reloj no para.
+  if (G.state != 'play' || G.modal || bombOpen()) return;
   pauseScreen();
 }
 pz.onclick = pause;
@@ -605,7 +607,7 @@ export function dashAngle() {
   return G.p.a + Math.PI;
 }
 export function dash() {
-  if (G.state != 'play' || G.modal || G.fx.dcd > 0) return;
+  if (G.state != 'play' || G.modal || G.fx.dcd > 0 || bombOpen()) return;
   const a = dashAngle(),
     ox = G.p.x,
     oy = G.p.y;

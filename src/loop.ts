@@ -1,3 +1,4 @@
+import { bombBlocksWaveClear, bombOpen } from './bomb';
 import { inView } from './camera';
 import { fx, fxOn } from './fxbus';
 import { sfxBoom, sfxShot } from './settings';
@@ -196,6 +197,14 @@ export function update(dt: number) {
     dx = (G.joy.x - G.joy.ox) / 40;
     dy = (G.joy.y - G.joy.oy) / 40;
   }
+  // Con las manos en los cables de la bomba no te mueves ni
+  // disparas: el mundo sigue y los zombis pueden dañarte inmóvil.
+  // Para pelear hay que salir del panel (bomb.ts).
+  const handsBusy = bombOpen();
+  if (handsBusy) {
+    dx = 0;
+    dy = 0;
+  }
   const m = Math.max(1, Math.hypot(dx, dy));
   G.p.mx = dx;
   G.p.my = dy;
@@ -246,6 +255,20 @@ export function update(dt: number) {
       beep(320, 0.18, 'square', 0.06);
     }
   }
+  /* Goteo de la bomba: si los refuerzos se acabaron y la bomba
+     sigue activa, la oleada espera a su resolución; para que no
+     sea un vacío, entra un zombi cada 7 s (máx. 3 vivos). No da
+     chatarra ni cuenta para orbes (drip), así esperar no farmea. */
+  const bomb = G.runR?.bomb;
+  if (bomb && G.left <= 0 && G.Z.filter((z) => z.hp > 0).length < 3) {
+    bomb.dripT -= dt;
+    if (bomb.dripT <= 0) {
+      bomb.dripT = 7;
+      spawn();
+      const z = G.Z[G.Z.length - 1];
+      if (z) z.drip = true;
+    }
+  }
   /* Objetivo del disparo automático: primero un rescatado por el
    anti-softlock, luego el visible con línea de tiro más cercano y,
    si no hay ninguno, el vivo más cercano aunque esté en un lateral
@@ -280,7 +303,7 @@ export function update(dt: number) {
       tv = z;
     }
   }
-  t = prio || tv || (blackout() && !(G.left <= 0 && G.Z.length <= 3) ? undefined : t);
+  t = handsBusy ? undefined : prio || tv || (blackout() && !(G.left <= 0 && G.Z.length <= 3) ? undefined : t);
   G.p.cd -= dt;
   if (t) {
     G.p.a = Math.atan2(t.y - G.p.y, t.x - G.p.x);
@@ -584,6 +607,11 @@ export function update(dt: number) {
     lose();
   } else if (!G.left && !G.Z.length && wrapEncounter()) {
     return;
+  } else if (!G.left && !G.Z.length && bombBlocksWaveClear()) {
+    // La oleada no se cierra con la bomba activa: o la desactivas
+    // o explota. Sin esto, limpiar los zombis pausaría el reloj en
+    // el taller y rompería la premisa de que nunca se pausa.
+    G.fx.msg = G.fx.msg || { t: 1.6, n: '💣 La oleada no termina hasta desactivar la bomba', col: '#ff9c76' };
   } else if (!G.left && !G.Z.length) {
     if (G.runR) {
       rogueClear();

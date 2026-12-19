@@ -347,6 +347,25 @@ export function drawOverlays() {
     x.fillText(z.kind === 'dimmer' ? '☾' : '!', cx, cy + 5);
     x.restore();
   }
+  // La bomba fuera de la vista: indicador rojo con la cuenta atrás.
+  const bomb = G.runR?.bomb;
+  if (bomb && !inView(bomb.x, bomb.y, 10)) {
+    const cx = edgeX(bomb.x),
+      cy = edgeY(bomb.y);
+    x.save();
+    x.globalAlpha = 0.78 + 0.22 * Math.sin(G.now * 9);
+    circle(x, cx, cy, 16, '#8f1d12');
+    x.strokeStyle = '#ff8a5c';
+    x.lineWidth = 2;
+    x.beginPath();
+    x.arc(cx, cy, 16, 0, TAU);
+    x.stroke();
+    x.fillStyle = '#fff';
+    x.font = '900 12px system-ui';
+    x.textAlign = 'center';
+    x.fillText('💣' + Math.max(0, Math.ceil(bomb.t)), cx, cy + 4);
+    x.restore();
+  }
   if (G.fx.flank) {
     x.save();
     x.globalAlpha = 0.55 + 0.45 * Math.sin(G.now * 12);

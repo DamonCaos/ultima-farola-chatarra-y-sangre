@@ -1,6 +1,7 @@
 // Entrada de teclado y táctil, sin depender de quién la reciba: la
 // escena de Phaser (engine.ts) le pasa sus eventos y, sin Phaser, los
 // escuchadores del DOM de main.ts hacen lo mismo.
+import { bombOpen } from './bomb';
 import { confirmHint } from './core';
 import { moveMenuFocus } from './menus';
 import { dash, pause, play } from './sprites';
@@ -26,7 +27,7 @@ export function keyDown(e: Key) {
     moveMenuFocus(k == 'arrowdown' ? 1 : -1);
     return;
   }
-  if (k == 'p' || k == 'escape') {
+  if ((k == 'p' || k == 'escape') && !bombOpen()) {
     if (e.repeat) return;
     if (G.state == 'pause') play();
     else pause();
