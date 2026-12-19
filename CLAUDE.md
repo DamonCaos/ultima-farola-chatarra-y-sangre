@@ -12,10 +12,12 @@ npm run build         # tsc --noEmit + vite build a dist/
 npm run preview       # sirve dist/ (vite preview)
 npm run typecheck
 npm test              # vite build y luego node --test test/smoke.test.mjs
+npm run sim           # vite build y simulador de expediciones (tools/expedicion.mjs)
 npm run format        # prettier sobre src/ (format:check para comprobar)
 ```
 
 - Un solo test: `npm run build && node --test --test-name-pattern="<parte del nombre>" test/smoke.test.mjs`. Los tests cargan el bundle de `dist/`, así que sin build se prueba código viejo.
+- Simuladores de balance (tras `npm run build`; opciones en la cabecera de cada uno): `node tools/expedicion.mjs` juega expediciones completas con un bot (`--vueltas N` las encadena con el mismo guardado, prestigio incluido) y `node tools/jefes.mjs` lucha en el banco de jefes con un prestigio dado. El bot está en `tools/bot.mjs`; `test/harness.mjs` carga el bundle para tests y herramientas. `--amenaza`, `--jefes` y `--mordida` prueban valores de `TUNE` sin recompilar. Una expedición larga tarda minutos: lanzarlas en paralelo, una semilla por proceso (`--desde`).
 - CI (`.github/workflows/`): `tests.yml` pasa typecheck, tests y build en cada push a main y en cada PR. `deploy.yml` publica `dist/` en Pages **en cada push a main**: subir a main es publicar.
 
 ## Cómo trabaja el autor
@@ -44,7 +46,7 @@ npm run format        # prettier sobre src/ (format:check para comprobar)
 - `strictNullChecks` está desactivado a propósito: `G.p`, la farola y la run solo existen durante la partida. `noUnusedLocals` y `noUnusedParameters` están activos.
 - El guardado (`loadSave`/`storeSave`, `SAVE_V`) está versionado, con validación y migración, y los tests lo cubren. No romper la compatibilidad.
 - La expedición en curso se guarda aparte (`runsave.ts`, clave `farolaRun1`) en cada parada entre oleadas: taller (`'work'`), evoluciones (`'evo'`) y doble o nada (`'bonus'`). `validRunSave` lo valida entero; un campo nuevo de `Run` que deba sobrevivir a una recarga va en `runSnapshot`, `validRunSave` y `applyRunSave`. `payRogue` y empezar otra expedición la borran (`dropRun`).
-- Progresión entre expediciones en `META` (clave `farolaRogue3`): `META.perm` (potenciadores eternos, id → rango) y `META.legacy` (legado pendiente). Sus datos están en `eternal.ts`, que no importa nada porque `rootMeta()` lo usa al cargar el módulo (mismo motivo por el que `MAX_NIGHT` va antes de `rootMeta`).
+- Progresión entre expediciones en `META` (clave `farolaRogue3`): `META.perm` (potenciadores eternos, id → rango), `META.prestige` (experiencia, nivel, mejoras por elegir, oferta y mejoras elegidas) y `META.legacy` (legado pendiente de guardados viejos). Sus datos están en `eternal.ts` y `prestige.ts`, que no importan nada porque `rootMeta()` los usa al cargar el módulo (mismo motivo por el que `MAX_NIGHT` va antes de `rootMeta`).
 
 ### Dibujo: ActorSpec y capas
 
@@ -86,12 +88,14 @@ npm run format        # prettier sobre src/ (format:check para comprobar)
   - Taller aleatorio: las mejoras del kit siempre salen; de las comunes, 3 tiradas con `rollOffers` (al menos una de `CORE_UPGRADES`) y guardadas en `G.runR.shop` (tirada, reserva, veces que se ha vuelto a tirar). Los efectos de las mejoras comunes nuevas no van en su `apply` sino en sus puntos de uso (`upgradeDamage`, `fireRateMult`, `takeScrap`, `rogueDash`, `tickRogue`).
   - Noches (`NIGHTS`, `MAX_NIGHT`, `G.runR.night`): reglas acumulativas consultadas con `lightFloor`, `nightDrain`, `dimmerWave`, `nightHorde`, `nightHp` y `nightBombCut`; con la noche 0 todas devuelven el valor base. `META.nights` sube al ganar en la noche más alta.
   - Potenciadores eternos: los de inicio en `applyPerms` (al final de `configureKit`); el resto donde ocurren (`rogueBegin`, `rerollCost`, `shopOffers`, `secondWick` desde `lose()`). La segunda mecha gastada va en `Run.revived` y `markRevived` la marca también en la partida guardada.
-  - Legados: `rogueFail` ofrece tres (no en el laboratorio); `takeLegacy` lo gasta en `start()` solo si no es continuar; `Run.legacy` guarda el de la partida para sus efectos (`takeScrap`, `fichaMult`, `rerollCost`).
+  - Prestigio (sustituye a los legados): `payRogue` suma la experiencia de una expedición de verdad (`runXp` por oleadas superadas más `BOSS_XP`; el laboratorio y el banco no dan). Cada nivel deja elegir una mejora entre tres (`prestigeScreen`; la oferta se guarda en `META.prestige.offer`). Los efectos de inicio van en `applyPrestige` (tras `applyPerms` en `configureKit`, así que cuentan también en el laboratorio y el banco); el daño, en `prestigeDamage` desde `hurt()`; el resto, en sus puntos de uso con `mark(id)`. El Fénix va en `secondWick` después de la segunda mecha y se gasta en `Run.rises`, guardado en la partida.
+  - Legados: ya no se ofrecen. Uno pendiente de un guardado viejo se gasta igual (`takeLegacy` en `start()`, solo si no es continuar); `Run.legacy` guarda el de la partida para sus efectos (`takeScrap`, `fichaMult`, `rerollCost`).
+  - Curva de dificultad (`TUNE` y `threat` en `campaign.ts`): la vida de la horda se multiplica por `threat(oleada)`, que crece por acto (`TUNE.growth`); los zapadores la siguen desde la 6 y el relleno del asedio lleva ×0,6. Cada jefe multiplica su vida por `TUNE.boss` y sus golpes por `TUNE.bite`. Está pensada para el prestigio: sin él se cae hacia la oleada 7-8 y los jefes parecen imposibles. Se calibra con los simuladores de `tools/`.
 - Campaña (`campaign.ts`, sin importaciones): 30 oleadas en tres actos de 10 (calle, parque, infierno) con jefe en la 10, la 20 y la 30 (`bossWave`); `actOf` y `actWave` dan el acto y la oleada dentro del acto, que es lo que consultan contratos (3, 6, 9), caravana (8) y respiro de inicio de acto (`actRespite`).
   - Tras los jefes 1 y 2, `extractMenu`: extraer cobra `extractValue()` (×`ACT_PAYOUT` del acto) y seguir guarda en `Run.onward` la oleada del jefe; caer después paga la mitad (`stakeNow`). Solo `roguePayout('win')` al superar la 30 es victoria (récord, `wins`, noches).
   - Lo que crecía sin fin se acota: drenaje y luz por chatarra se paran en la oleada 16 (`LIGHT_CAP_WAVE`), los flancos en la 15, y el daño tardío (`lateHit`) sube lineal, un 2,5 % por oleada desde la 10, en vez de exponencial. La presión del acto III viene de la horda y el jefe.
 - Jefes: `z.boss` es el acto. El Capataz (1) va en `boss.ts`; el Jardinero (2) y el Devorador (3), en `bosses.ts`, con estado en `z.bossState`, `z.phase` y la memoria `z.bx`.
-  - Equilibrio: `BOSS_HP` (`expedition.ts`), `GARDENER` y `DEVOURER` (`bosses.ts`) y, para el Capataz, `fury()`: `BOSS_FURY_RUN` en la expedición y `BOSS_FURY` en las variantes clásicas (que no cambian). Se calibran con el banco de jefes y un bot que esquiva (`bossHazards()` da los peligros vivos para eso y para los tests).
+  - Equilibrio: `BOSS_HP` (`expedition.ts`) × `TUNE.boss`, `GARDENER` y `DEVOURER` (`bosses.ts`, con sus golpes × `TUNE.bite` en `hitPlayer`) y, para el Capataz, `fury()` (su carga, × `TUNE.bite` en `bossChargeDamage`): `BOSS_FURY_RUN` en la expedición y `BOSS_FURY` en las variantes clásicas (que no cambian). Se calibran con el banco de jefes y un bot que esquiva (`bossHazards()` da los peligros vivos para eso y para los tests).
   - Contra un jefe, los powerups que dañan según la vida del objetivo (gigante, láser) hacen `POWER_VS_BOSS` por segundo.
   - Sus peligros (orbes en pool, espinos, raíces, llamas) viven en el módulo y se vacían con `clearBossFx` en `start()` y `rogueBegin()`. `bossFxState()` los resume para tests y diagnóstico (no usarlo por fotograma).
   - `bossHolds(z)`: su patrón lo mueve o lo planta; el bucle no lo mueve ni lo gira y la red anti-atascos no se lo lleva. Al morir el Devorador, `dawnPending()` retiene el cierre de la oleada hasta que amanece.
@@ -102,7 +106,7 @@ npm run format        # prettier sobre src/ (format:check para comprobar)
 - `core.ts`: encuentros y derrota.
 - Para comprobaciones visuales rápidas: menú «Variantes clásicas» → «Banco de pruebas» → «Asedio» → «Aguantar».
 - Para ver un jefe de acto en el navegador: menú «Banco de jefes», o `Farola.benchStart(1 | 2 | 3)` y el botón «Luchar contra…» del taller.
-- Banco de jefes (`bench.ts`): run de práctica con `Run.bench` = acto. Empieza en el taller de la oleada anterior (`start(..., bench)` pone la oleada y el suelo; `benchReady` equipa y abre el taller) y `rogueBegin` saca al jefe con su escolta (`BENCH_ESCORT`), sin tandas por los flancos. No se guarda ni toca la expedición guardada: `storeRun`, `markRevived` y el `dropRun` de `start()` lo respetan, y `rogueClear`/`rogueFail` acaban en `benchEnd` en vez de cobrar.
+- Banco de jefes (`bench.ts`): run de práctica con `Run.bench` = acto. Empieza en el taller de la oleada anterior (`start(..., bench)` pone la oleada y el suelo; `benchReady` equipa y abre el taller) y `rogueBegin` saca al jefe con su escolta (`BENCH_ESCORT`), sin tandas por los flancos. No se guarda ni toca la expedición guardada: `storeRun`, `markRevived`, `markRisen` y el `dropRun` de `start()` lo respetan, y `rogueClear`/`rogueFail` acaban en `benchEnd` en vez de cobrar. Lleva el prestigio del jugador o uno simulado (`simulatedMarks`): `mark()` consulta `benchMarks()`, que solo da algo dentro del banco, así que no toca `META`. El equipo «típico» (`benchBudget`) es lo que ha invertido de media el simulador de expediciones al llegar a cada jefe.
 
 ### Tests
 

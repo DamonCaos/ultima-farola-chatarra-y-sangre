@@ -6,7 +6,7 @@
 
 **▶ [Jugar ahora](https://damoncaos.github.io/ultima-farola-chatarra-y-sangre/)** · sin instalación, en móvil o en PC
 
-Juego de supervivencia contra zombis visto desde arriba, en TypeScript con Vite y Phaser 3. El mapa es más grande que la pantalla y la cámara te sigue. Defiendes la última farola durante una campaña de 30 oleadas en tres actos (la calle, el parque y el infierno), cada uno con su jefe: te mueves, disparas automáticamente, recoges chatarra y eliges mejoras entre oleadas.
+Juego de supervivencia contra zombis visto desde arriba, en TypeScript con Vite y Phaser 3. El mapa es más grande que la pantalla y la cámara te sigue. Defiendes la última farola durante una campaña de 30 oleadas en tres actos (la calle, el parque y el infierno), cada uno con su jefe: te mueves, disparas automáticamente, recoges chatarra y eliges mejoras entre oleadas. Es un roguelite: la primera vez se cae pronto y los jefes parecen imposibles, pero cada expedición da **prestigio**, mejoras permanentes que se acumulan hasta dejar un personaje muy chetado.
 
 ## Kits
 
@@ -29,7 +29,7 @@ Al final del primer acto, en la oleada 10, manda **El Capataz**, y al bajar del 
 | II   | 11-20   | El parque   | El Jardinero        |
 | III  | 21-30   | El infierno | El Devorador de luz |
 
-Cada acto tiene contratos en sus oleadas 3, 6 y 9 y la caravana en la 8; la bomba sale una sola vez, en la oleada 4. Las dos primeras oleadas de los actos II y III dan un respiro (un 20 % y un 10 % menos de zombis) para que cambiar de escenario no sea un muro. Los jefes van de menos a más: 3.300, 21.500 y 50.000 de vida, con más presión en cada uno. Están calibrados con un simulador que juega el combate con el código real, el equipo típico del banco de jefes y un bot que esquiva con reflejos humanos (decide cada 0,22 s): el Capataz dura unos 40 s y le quita un tercio de la vida, el Jardinero algo más de un minuto y media vida, y el Devorador unos dos minutos y vida y media, así que hay que aprender sus patrones o llegar con la segunda mecha. El gigante y el láser, que contra la horda hacen daño según la vida del zombi, contra un jefe hacen un daño fijo: antes lo tumbaban al instante.
+Cada acto tiene contratos en sus oleadas 3, 6 y 9 y la caravana en la 8; la bomba sale una sola vez, en la oleada 4. Las dos primeras oleadas de los actos II y III dan un respiro (un 20 % y un 10 % menos de zombis) para que cambiar de escenario no sea un muro. Los jefes van de menos a más: 19.800, 64.500 y 150.000 de vida, y sus golpes pegan ×1,6, ×1,5 y ×2 (el Devorador es el que más muerde: sus fauces quitan 100). Están pensados para el prestigio y calibrados con dos simuladores que juegan con el código real y un bot que esquiva con reflejos de jugador medio en el móvil (decide cada 0,22-0,25 s; ver «Simuladores»). En el banco de jefes, con el equipo típico de una partida, el bot tumba al Capataz 4 de cada 6 veces con prestigio 1, en uno o dos minutos; al Jardinero, 2 de 6 con prestigio 12, en dos o tres; y al Devorador, ninguna de 6 con prestigio 25 y 5 de 6 con prestigio 40, en unos tres minutos. El gigante y el láser, que contra la horda hacen daño según la vida del zombi, contra un jefe hacen un daño fijo: antes lo tumbaban al instante.
 
 **Extraer o seguir.** Tras tumbar al Capataz y al Jardinero eliges: **extraer** y cobrar tus fichas (×1 tras el primer acto, ×1,25 tras el segundo) o **seguir** al acto siguiente recuperando 10 de vida. Seguir es arriesgar: si caes después, cobras la mitad. Solo superar la oleada 30 cuenta como victoria: paga ×1,5, sube tu récord y desbloquea la siguiente noche.
 
@@ -37,7 +37,7 @@ Cada acto tiene contratos en sus oleadas 3, 6 y 9 y la caravana en la 8; la bomb
 
 **El Devorador de luz** (oleada 30) se presenta con cartel de cine y va directo a la farola **a comérsela**: la luz baja mientras come (nunca del todo) hasta que le haces daño suficiente, momento en que la suelta, retrocede y queda expuesto. A dos tercios **arde**: te persigue, llueve fuego en círculos avisados, gira espirales de sombra con huecos y saca un coro de muertos de la lava. A un tercio llega el **eclipse**: oscurece la noche y se traga parte de la luz, gira espirales de cuatro brazos y abre unas **fauces** que te arrastran y muerden; después del mordisco queda expuesto. Al caer estalla en luz, la horda arde con él y amanece.
 
-**Banco de jefes.** Desde el inicio puedes luchar contra cualquiera de los tres jefes sin jugar las oleadas de antes. Eliges jefe, kit, dificultad y equipo: el de una partida normal a esas alturas (la chatarra que se habría juntado hasta la oleada anterior, unas 180, 470 y 830, gastada sobre todo en mejoras base, más una evolución por acto) o todo a tope. Empiezas en el taller de la oleada anterior, donde puedes gastar lo que sobra, y el jefe sale nada más empezar con sus 8 de escolta. Es práctica: no da fichas, no cuenta para el récord, no se guarda y no toca tu expedición guardada. Al terminar puedes repetirlo o elegir otro.
+**Banco de jefes.** Desde el inicio puedes luchar contra cualquiera de los tres jefes sin jugar las oleadas de antes. Eliges jefe, kit, dificultad y equipo: el de una partida normal a esas alturas (lo que ha invertido de media el simulador de expediciones al llegar a cada jefe: unas 340 y 640 de chatarra, y casi todo el taller en el acto 3, gastada sobre todo en mejoras base, más una evolución por acto) o todo a tope. Empiezas en el taller de la oleada anterior, donde puedes gastar lo que sobra, y el jefe sale nada más empezar con sus 8 de escolta. Llevas tu prestigio, así que sirve para ver si ya estás listo; para probar un jefe sin jugar tantas vueltas, también puedes simular un prestigio de nivel 10, 20, 30 o 45, con las mejoras repartidas como las elegiría alguien con experiencia (no cambia el tuyo). Es práctica: no da fichas ni experiencia, no cuenta para el récord, no se guarda y no toca tu expedición guardada. Al terminar puedes repetirlo o elegir otro.
 
 ## Evento: la bomba (oleada 4)
 
@@ -53,7 +53,7 @@ En la oleada 8 de cada acto (8, 18 y 28) una caravana cruza la arena soltando ch
 - **Teclado:** WASD o flechas para moverte, Espacio para esquivar.
 - Esquivar cerca de los enemigos carga la farola; al llenarla, descarga rayos.
 - La luz de la farola se estrecha con el tiempo (drena ~1,7 %/s al principio y ~3,8 %/s desde la oleada 16 si te alejas) y se alimenta de la chatarra que recoges (+8 % por recogida normal en la oleada 1, que crece hasta ~+12,8 % en la 16 para que el drenaje no la deje atrás): salir a por ella compite con quedarse a salvo. Desde la oleada 16 ni el drenaje ni la luz por chatarra suben más: el reto del tercer acto son la horda y el jefe. Las oleadas duran de ~45 s a ~80 s, con entradas por los flancos como picos de presión.
-- Entre oleadas gastas la chatarra en mejoras o ahorras para evolucionar tu kit. Los zombis aguantan mucho (la vida base pasa de ~41 en la oleada 1 a ~106 en la 10, ~166 en la 20 y ~226 en la 30) y los orbes de mejora son escasos, unos 3-5 por oleada: cada uno cuenta y las mejoras de daño se notan necesarias.
+- Entre oleadas gastas la chatarra en mejoras o ahorras para evolucionar tu kit. Los zombis aguantan mucho y cada vez más (ver «La curva» en Prestigio) y los orbes de mejora son escasos, unos 3-5 por oleada: cada uno cuenta y las mejoras de daño se notan necesarias.
 - La primera vez que aparece algo nuevo, un aviso emergente pausa el juego y espera tu OK: así no se te escapa ninguna mecánica.
 
 Modos: expedición de 30 oleadas en tres actos como modo principal, variantes clásicas (fusibles, asedio y oleadas sin final) y selector de dificultad Normal/Pesadilla.
@@ -91,7 +91,48 @@ Escalones de dificultad para la expedición, al estilo de los niveles de ascensi
 4. **Carne dura:** los zombis tienen un 12 % más de vida.
 5. **Reloj corto:** la bomba de la oleada 4 tiene 12 segundos menos.
 
-## Potenciadores eternos y legados
+## Prestigio
+
+Cada expedición, caigas, extraigas o ganes, da experiencia de prestigio: el número de cada oleada superada (la 7 da 7) y 20, 40 y 80 por tumbar al Capataz, al Jardinero y al Devorador. Cada nivel cuesta un poco más que el anterior (12, 18, 24…) y deja **elegir una mejora permanente entre tres** al azar. La elección se puede dejar para luego: el inicio la recuerda y las tres opciones no cambian aunque salgas. Las mejoras valen para todas las expediciones, el laboratorio y el banco de jefes, pero solo las expediciones de verdad dan experiencia. Son 23 mejoras con 62 rangos en total: no se llenan todas, así que cada personaje acaba distinto.
+
+| Mejora               | Por rango                                            | Rangos |
+| -------------------- | ---------------------------------------------------- | ------ |
+| Mano dura            | +15 % de todo tu daño                                | 5      |
+| Gatillo fácil        | Disparas un 10 % más rápido                          | 4      |
+| Cañón de más         | Un proyectil más por disparo                         | 2      |
+| Ojo del tuerto       | +6 % de crítico y críticos más fuertes               | 3      |
+| Bala que no para     | Atraviesas un zombi más                              | 2      |
+| Cazajefes            | +25 % de daño a los jefes                            | 3      |
+| Gemelo fantasma      | Disparas también hacia atrás                         | 2      |
+| Sierras eternas      | Tres sierras giran siempre contigo                   | 1      |
+| Tormenta de plomo    | Cada pocos segundos, balas en todas direcciones      | 2      |
+| Granadero            | Uno de cada pocos disparos explota                   | 3      |
+| Cadáveres bomba      | Tus víctimas pueden reventar y dañar a otras         | 2      |
+| Corazón de hierro    | +20 de vida máxima                                   | 5      |
+| Costras              | Recibes un 8 % menos de daño                         | 4      |
+| Sed                  | Cada baja te cura 1                                  | 2      |
+| Sangre espesa        | +0,5 de vida por segundo                             | 3      |
+| Fénix                | Una vez más por expedición, al caer te levantas      | 2      |
+| Pies ligeros         | Esquivas un 12 % más a menudo y corres un 5 % más    | 3      |
+| Ojo para la chatarra | Cada chatarra que recoges vale 1 más                 | 2      |
+| Fondos de guerra     | Empiezas con +20 de chatarra                         | 3      |
+| Alquimia             | Los powerups duran un 25 % más                       | 2      |
+| Coleccionista        | Caen más orbes de powerup                            | 3      |
+| Arsenal              | Cada oleada empieza con un powerup al azar           | 2      |
+| Llama eterna         | La luz drena un 20 % menos y llega un 10 % más lejos | 2      |
+
+**La curva.** La vida de la horda crece sola con cada oleada: un 17 % por oleada en la calle, un 13 % en el parque y un 10 % en el infierno (el zombi base pasa de 41 de vida en la oleada 1 a ~435 en la 10, ~2.300 en la 20 y ~8.200 en la 30). El taller de una expedición no basta para seguir ese ritmo; el prestigio, sí. Los zapadores del asedio siguen la curva desde la oleada 6 y, en el asedio, los zombis que no van a por el poste tienen un 40 % menos de vida para que defenderlo sea posible sin prestigio, aunque difícil: es una apuesta por la evolución que da.
+
+**Cómo sale en el simulador.** Con diez jugadores simulados que encadenan hasta 20 expediciones (un bot de reflejos medios que elige la primera mejora de prestigio que le ofrecen y compra potenciadores con sus fichas):
+
+- La primera expedición cae hacia la oleada 8 de mediana, en los contratos de la 6 o ante el Capataz, aunque alguno con suerte lo pasa a la primera.
+- El Capataz cae por primera vez entre la vuelta 1 y la 4 (prestigio 0-5): más o menos la mitad de los primeros intentos.
+- El Jardinero es el muro: se quedan varias vueltas en la oleada 20 y lo tumban por primera vez entre la vuelta 6 y la 12 (prestigio 10-22).
+- El Devorador cae entre la vuelta 9 y la 20 (prestigio 25-40). Desde ahí se gana casi siempre, porque el personaje ya está muy chetado; las Noches suben el reto después.
+
+Una persona aprende los patrones y elige las mejoras y los powerups con cabeza, así que irá algo más deprisa que el bot. Una expedición completa dura unos 25-30 minutos.
+
+## Potenciadores eternos
 
 Las fichas que cobras (al extraer o al caer) sirven para dos cosas: desbloquear kits y comprar **potenciadores eternos** desde el inicio. Valen para todas tus expediciones, también en el laboratorio. Son pequeños y caros a propósito (todo junto cuesta 223 fichas; extraer tras el primer jefe paga unas 17 en Normal y una expedición completa, unas 85): cada partida sigue siendo un reto y la fuerza llega poco a poco. Las Noches siguen ahí para cuando ya seas fuerte.
 
@@ -105,14 +146,7 @@ Las fichas que cobras (al extraer o al caer) sirven para dos cosas: desbloquear 
 | Mostrador ancho   | El taller ofrece 4 mejoras comunes en vez de 3                  | 22               |
 | Segunda mecha     | Una vez por expedición, al caer te levantas con el 40 % de vida | 30               |
 
-Al caer en una expedición eliges un **legado** entre tres al azar, que se gasta al empezar la siguiente (no al continuar una guardada ni en el laboratorio). Solo hay uno a la vez:
-
-- **Alijo:** empiezas con 15 de chatarra.
-- **Vendas de repuesto:** +25 de vida máxima.
-- **Lo que dejó el caído:** empiezas con un rango de una mejora base al azar.
-- **Bidón de aceite:** cada chatarra da un 3 % más de luz.
-- **Deuda de honor:** +25 % de fichas al terminar, cobres o caigas.
-- **Buen trato:** volver a tirar en el taller cuesta 2 de chatarra menos.
+Los **legados** (un regalo para la siguiente expedición al caer) ya no se ofrecen: el prestigio ocupa su sitio. Si tu guardado tenía uno pendiente, se gasta en la próxima expedición como antes.
 
 ## Desarrollo
 
@@ -126,7 +160,20 @@ npm run preview # sirve el build localmente
 npm run typecheck
 npm run format  # formatea src/ con Prettier
 npm test        # compila y pasa los tests de humo contra el build
+npm run sim     # compila y juega expediciones con el bot (simulador)
 ```
+
+### Simuladores
+
+Para equilibrar sin jugar cien partidas, `tools/` tiene dos simuladores que cargan el bundle real de `dist/` (como los tests) y lo juegan con un bot (`tools/bot.mjs`) que decide cada 0,22 s (`--reflejos`): ve todo el mapa, esquiva cuando algo le toca, recoge chatarra y orbes, corta la bomba cable a cable, aguanta en los relés del apagón y repara el poste del asedio. Compra en el taller lo que haría alguien sin mucha estrategia y elige la primera mejora de prestigio que le ofrecen. No es una persona: sirve para comparar cambios entre sí.
+
+```bash
+npm run build
+node tools/expedicion.mjs --vueltas 20 --semillas 2 --desde 1   # expediciones seguidas con el mismo guardado
+node tools/jefes.mjs --actos 3 --prestigio 25                   # combates del banco con N mejoras de prestigio
+```
+
+`--amenaza`, `--jefes` y `--mordida` cambian la curva (`TUNE` en `campaign.ts`) sin recompilar. Cada expedición tarda minutos: conviene lanzar varias semillas en paralelo con `--desde`.
 
 ## Estructura
 
@@ -141,9 +188,10 @@ src/state.ts          Estado compartido tipado (objeto G), DOM y guardado
 src/types.ts          Tipos de entidades: jugador, zombi, farola, run...
 src/core.ts           Encuentros especiales, derrota y escenario
 src/expedition.ts     Modo principal: kits, contratos, taller y oleadas
-src/campaign.ts       Estructura de la campaña: actos, oleadas de jefe y pagos (sin importaciones)
+src/campaign.ts       Estructura de la campaña: actos, oleadas de jefe, pagos y curva de amenaza (sin importaciones)
 src/runsave.ts        Guardado de la expedición entre oleadas: foto, validación y restauración
 src/eternal.ts        Datos de los potenciadores eternos y los legados (sin importaciones)
+src/prestige.ts       Datos y cuentas del prestigio: mejoras, experiencia y niveles (sin importaciones)
 src/sprites.ts        Actores como datos (ActorSpec), menús y flujo de partida
 src/soldier.ts        El soldado: esqueleto 3D proyectado a la vista 3/4 y pintado cada fotograma
 src/fxbus.ts          Bus de eventos de efectos (muerte, disparo, paso, aparición, impacto)
@@ -162,9 +210,11 @@ src/render.ts         Capas de suelo y luz, actores del fotograma y legibilidad
 src/style.css         Estilos (importados desde main.ts)
 public/assets/sprites/ Sprites PNG (se sirven tal cual)
 test/smoke.test.mjs   Tests de humo contra el bundle de dist/
+test/harness.mjs      Carga el bundle con un DOM simulado (tests y simuladores)
+tools/                Simuladores de balance: expediciones completas, jefes y el bot
 ```
 
-El progreso (fichas, tienda, récords, noches desbloqueadas, potenciadores eternos y el legado pendiente) se guarda en `localStorage` con guardado versionado y migración desde las claves de las primeras versiones. La expedición en curso va aparte, en `farolaRun1`, y se valida entera al cargarla: si está corrupta o es de una versión que no encaja, se descarta sin tocar el progreso.
+El progreso (fichas, tienda, récords, noches desbloqueadas, potenciadores eternos, prestigio y el legado pendiente) se guarda en `localStorage` con guardado versionado y migración desde las claves de las primeras versiones. La expedición en curso va aparte, en `farolaRun1`, y se valida entera al cargarla: si está corrupta o es de una versión que no encaja, se descarta sin tocar el progreso.
 
 ## Aspecto
 
@@ -175,6 +225,7 @@ Canvas 2D con luz dinámica y contraste de estilos: escenario, farola, caja, roc
 - **Misión en una frase:** defender la farola. Todo lo demás (chatarra, kits, evoluciones) cuelga de ahí.
 - **Legibilidad antes que espectáculo:** cada tipo de zombi anuncia lo que es por color e icono; la farola comunica su estado con el halo.
 - **Dificultad por presión y decisiones,** no por números injustos: entradas por flancos con aviso, economía apretada y la luz como recurso.
+- **Roguelite de verdad:** una sola expedición no basta para ganar. La horda crece más deprisa que lo que da el taller y los jefes están pensados para un personaje con prestigio: la primera vez parecen imposibles, y tras varias vueltas, con mejoras elegidas y estrategia con los powerups, se ganan. Caer siempre deja algo.
 - **Phaser 3 como motor:** lleva el bucle, la entrada (teclado y táctil), el escalado al dpr, la cámara y el dibujo por capas: el suelo del mundo entero como imagen, los personajes, zombis, cadáveres y obstáculos como sprites ordenados por la y de los pies, y por encima una capa de canvas 2D con la noche, la luz, las partículas y los avisos (más otra bajo los sprites para lo que va a ras de suelo). Cada actor se describe con un `ActorSpec` en `sprites.ts`; `engine.ts` lo convierte en sprites de Phaser. El soldado no es una hoja de sprites: `soldier.ts` lo dibuja desde su esqueleto, así gira entero hacia donde apunta, anda en cualquier dirección y las balas salen de la boca de su rifle. Los momentos clave del juego emiten eventos (`fxbus.ts`) que `phaserfx.ts` adorna con partículas y tweens; sin Phaser nadie escucha y el juego se ve como antes. Se usa el renderizador canvas de Phaser porque la luz se pinta en canvas 2D y en WebGL esas capas se subían a la GPU en cada fotograma (`?render=webgl` lo fuerza para probar). Phaser se sirve aparte en `vendor/phaser.min.js` (plugin en `vite.config.ts`). Si no carga, el juego sigue con su bucle de respaldo en canvas, que es también lo que usan los tests en Node. El sonido es síntesis propia con Web Audio.
 - **Mapa mayor que la pantalla:** el mundo mide unas 1,4 veces la ventana (mínimo 820×900) y la cámara sigue al jugador con suavizado y un poco de adelanto hacia donde camina. Los radios de luz, visión y alcance se miden con la ventana visible, el disparo automático prefiere lo que se ve y una flecha ámbar en el borde señala la farola cuando queda fuera de la vista.
 
@@ -190,7 +241,7 @@ Además hay una red anti-softlock: ningún enemigo puede quedar inalcanzable par
 
 ## Tests
 
-Tests de humo con el runner nativo de Node contra el build real: cargan el bundle de `dist/` con un DOM simulado, comprueban que el menú se construye, que el guardado versionado migra y resiste datos corruptos, que la expedición se guarda y se retoma en cada parada, el taller aleatorio (tirada, reserva, precio de volver a tirar), las reglas y el desbloqueo de las noches, la compra, los efectos y el guardado de los potenciadores eternos y los legados, la campaña de tres actos (extraer o seguir, pagos y victoria en la 30) y los patrones del Jardinero y el Devorador (avisos, esquivas, fases, muerte y amanecer). GitHub Actions ejecuta typecheck, tests y build en cada push, y despliega `dist/` en GitHub Pages.
+Tests de humo con el runner nativo de Node contra el build real: cargan el bundle de `dist/` con un DOM simulado, comprueban que el menú se construye, que el guardado versionado migra y resiste datos corruptos, que la expedición se guarda y se retoma en cada parada, el taller aleatorio (tirada, reserva, precio de volver a tirar), las reglas y el desbloqueo de las noches, la compra, los efectos y el guardado de los potenciadores eternos, el prestigio (experiencia, niveles, elegir mejora, efectos y guardado raro) y la curva de amenaza, la campaña de tres actos (extraer o seguir, pagos y victoria en la 30) y los patrones del Jardinero y el Devorador (avisos, esquivas, fases, muerte y amanecer). GitHub Actions ejecuta typecheck, tests y build en cada push, y despliega `dist/` en GitHub Pages.
 
 ```bash
 npm test
