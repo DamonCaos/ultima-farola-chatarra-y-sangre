@@ -346,6 +346,8 @@ export interface Run {
   heatT: number;
   // Noche elegida (0 = sin noche): reglas acumuladas de expedition.ts.
   night: number;
+  // Segunda mecha (potenciador eterno) ya gastada en esta expedición.
+  revived: boolean;
 }
 
 /* Ofertas comunes del taller en la visita de la oleada wave: rolls
@@ -364,6 +366,8 @@ export interface Meta {
   opened: Record<KitId, boolean>;
   // Noche más alta desbloqueada (0 = ninguna todavía).
   nights: number;
+  // Potenciadores eternos comprados: id de eternal.ts → rango.
+  perm: Record<string, number>;
 }
 
 export interface ClassicSave {

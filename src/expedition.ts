@@ -1,10 +1,11 @@
 import { BOMB_WAVE, hideBombPanel, spawnBomb, tickBomb } from './bomb';
+import { PERMS, cleanPerms, permCost, permMax } from './eternal';
 import { settingsScreen, statsLine } from './menus';
 import { SV, blood, hurt, save, shop } from './classic';
 import { clearLog, formatLogEntry, logText, readLog } from './diag';
 import { blackout, circle, hint, siege, streetDetails, trialMenu, vision } from './core';
 import { outlinedText, popScale } from './render';
-import { applyRunSave, dropRun, loadRun, storeRun, type RunSave } from './runsave';
+import { applyRunSave, dropRun, loadRun, markRevived, storeRun, type RunSave } from './runsave';
 import { IMG, beep, best, ground, next, screen, start, tinted } from './sprites';
 import { G, R, REDUCED, S, SIEGE_COUNT, TAU, hud, loadSave, menu, s, storeSave, x } from './state';
 import type { Kit, KitId, Difficulty, MenuOption, Meta, Run, ScrapDrop, Vec, Zombie, Upgrade } from './types';
@@ -60,6 +61,7 @@ export function rootMeta(): Meta {
     opened: { marks: true, coil: false, drone: false, keeper: false },
     wins: 0,
     nights: 0,
+    perm: {},
   };
   const d = loadSave<Meta & Record<string, unknown>>(
     'farolaRogue3',
@@ -75,6 +77,8 @@ export function rootMeta(): Meta {
     // Guardados anteriores a las Noches no traen el campo: empiezan en 0.
     nights: Number.isFinite(d.nights) ? Math.max(0, Math.min(MAX_NIGHT, Math.floor(d.nights as number))) : 0,
     opened: { marks: true, coil: !!d.opened.coil, drone: !!d.opened.drone, keeper: !!d.opened.keeper },
+    // Guardados anteriores a los potenciadores eternos: ninguno comprado.
+    perm: cleanPerms(d.perm),
   };
 }
 export const META: Meta = rootMeta();
@@ -128,6 +132,7 @@ export function newRun(kit: KitId, practice: boolean, diff: Difficulty | undefin
     kit,
     practice,
     night: practice ? 0 : Math.max(0, Math.min(MAX_NIGHT, nightN)),
+    revived: false,
     diff: diff || G.diffSel,
     bursts: [],
     bossDone: false,
@@ -198,6 +203,77 @@ export function configureKit() {
     const e = evolutionList()[0];
     G.runR.ev[e[0]] = true;
   }
+  applyPerms();
+}
+/* ===== Potenciadores eternos =====
+   Rangos comprados con fichas (eternal.ts) que valen para todas las
+   expediciones, laboratorio incluido. Los de inicio se aplican aquí;
+   el resto, donde ocurren: luz al empezar oleada (rogueBegin), taller
+   (rerollCost, shopOffers) y la segunda mecha (lose en core.ts). Al
+   continuar una partida guardada, applyRunSave sobrescribe lo de
+   inicio con lo guardado, que ya los incluía. */
+export function perm(id: string) {
+  return META.perm[id] || 0;
+}
+function applyPerms() {
+  G.p.max += 10 * perm('hide');
+  G.p.hp = G.p.max;
+  G.p.dmg += perm('aim');
+  G.runR.scrap += 5 * perm('pockets');
+}
+export function shopOffers() {
+  return SHOP_OFFERS + perm('counter');
+}
+/* Segunda mecha: la primera vez que caes en una expedición te levantas
+   con el 40 % de vida y un momento de invulnerabilidad para salir del
+   corro. Devuelve true si te ha levantado (lose() no sigue). */
+export function secondWick() {
+  const q = G.runR;
+  if (!q || q.revived || !perm('second') || G.p.hp > 0) return false;
+  q.revived = true;
+  markRevived();
+  G.p.hp = Math.ceil(G.p.max * 0.4);
+  G.fx.inv = Math.max(G.fx.inv || 0, 2.5);
+  G.flash = Math.max(G.flash, 0.5);
+  G.fx.msg = { t: 2.2, n: '🕯 ¡Segunda mecha!', col: '#ffe08a' };
+  beep(660, 0.35, 'triangle', 0.13);
+  return true;
+}
+export function permScreen(back: () => void = home) {
+  G.state = 'menu';
+  screen(
+    'Potenciadores eternos',
+    'Fichas: ' +
+      META.bank +
+      '. Se compran una vez y valen para todas tus expediciones, también en el laboratorio. Las Noches suben el reto cuando ya eres fuerte.',
+    [
+      ...PERMS.map((p): MenuOption => {
+        const r = perm(p.id),
+          cost = permCost(p.id, r);
+        return [
+          p.name +
+            ' · ' +
+            (cost === null ? 'Al máximo' : cost + ' fichas') +
+            ' · ' +
+            p.detail +
+            ' · Rango ' +
+            pips(r, permMax(p.id)),
+          () => {
+            if (cost === null || META.bank < cost) return;
+            META.bank -= cost;
+            META.perm[p.id] = r + 1;
+            saveR();
+            permScreen(back);
+          },
+        ];
+      }),
+      ['Volver', back, 'aux'],
+    ],
+  );
+  PERMS.forEach((p, i) => {
+    const cost = permCost(p.id, perm(p.id));
+    addLock(i, cost === null || META.bank < cost);
+  });
 }
 export function classicMenu() {
   G.state = 'menu';
@@ -246,12 +322,12 @@ export function pickKit(practice: boolean) {
   screen(
     practice ? 'Laboratorio' : 'Elige tu kit',
     practice
-      ? 'Los cuatro kits están disponibles con una evolución y 22 de chatarra. No se ganan fichas.'
+      ? 'Los cuatro kits están disponibles con una evolución y 22 de chatarra. No se ganan fichas; tus potenciadores eternos también cuentan.'
       : 'Fichas: ' +
           META.bank +
           ' · Récord: ' +
           META.best +
-          '/13. Desbloqueas formas de jugar, no mejoras de fuerza permanentes. ' +
+          '/13. Las fichas desbloquean kits y potenciadores eternos (desde el inicio). ' +
           (G.diffSel === 'pesadilla'
             ? 'Pesadilla: más cuerpos, más daño, +50% de fichas.'
             : 'Normal ya aprieta; Pesadilla paga +50% de fichas.'),
@@ -450,7 +526,8 @@ export function rollOffers(
   return out;
 }
 export function rerollCost() {
-  return 3 + G.runR.shop.rolls * 2;
+  const rolls = G.runR.shop.rolls;
+  return rolls === 0 && perm('eye') ? 0 : 3 + rolls * 2;
 }
 function commonPool() {
   return COMMON.filter(([key, , , , max]) => rank(key) < max).map(([key]) => key);
@@ -502,7 +579,7 @@ export function workbench() {
   if (shop.wave !== G.wave) {
     shop.wave = G.wave;
     shop.rolls = 0;
-    shop.offers = rollOffers(commonPool(), shop.keep, []);
+    shop.offers = rollOffers(commonPool(), shop.keep, [], shopOffers());
   }
   // Punto de guardado de la expedición: se llama al llegar al taller
   // y tras cada compra, así lo comprado tampoco se pierde.
@@ -572,7 +649,7 @@ export function workbench() {
                 q.scrap -= reroll;
                 q.invest += reroll;
                 shop.rolls++;
-                shop.offers = rollOffers(commonPool(), shop.keep, shop.offers);
+                shop.offers = rollOffers(commonPool(), shop.keep, shop.offers, shopOffers());
                 workbench();
               },
             ] as MenuOption,
@@ -639,7 +716,7 @@ export function rogueBegin() {
   q.waveSize = Math.round(waveSizeFor(G.wave, q.active, q.diff) * nightHorde());
   q.bursts = [Math.ceil(q.waveSize * 0.75), Math.ceil(q.waveSize * 0.5), Math.ceil(q.waveSize * 0.25)];
   q.bossDone = false;
-  G.lamp.energy = Math.max(G.lamp.energy, 80);
+  G.lamp.energy = Math.max(G.lamp.energy, 80 + 5 * perm('thick'));
   q.debt = [];
   q.acid = 1.1;
   q.drops = [];
@@ -1701,6 +1778,7 @@ export function home() {
       ...(saved ? [[resumeLabel(saved), resumeRun] as MenuOption] : []),
       ['Nueva expedición · 12 oleadas', fresh(false), saved ? 'aux' : undefined],
       ['Laboratorio · prueba los cuatro kits sin arriesgar nada', fresh(true), 'aux'],
+      ['Potenciadores eternos · ' + META.bank + ' fichas para gastar', () => permScreen(), 'aux'],
       ['Variantes clásicas', classicMenu, 'aux'],
       ['Ajustes · volumen, sacudida y efectos', () => settingsScreen(home), 'aux'],
       ['Registro de errores', () => logScreen(home), 'aux'],

@@ -17,7 +17,8 @@ import {
   threatLevel,
   tickBomb,
 } from './bomb';
-import { confirmHint, hint } from './core';
+import { confirmHint, hint, lose } from './core';
+import { PERMS, cleanPerms, permCost } from './eternal';
 import { keyDown, keyUp, pointerDown, pointerMove, pointerUp, releaseAll } from './input';
 import { bootPhaser } from './engine';
 import { fx, fxOn, onFx } from './fxbus';
@@ -60,6 +61,11 @@ import {
   pickKit,
   rogueEnemy,
   rogueBegin,
+  perm,
+  permScreen,
+  shopOffers,
+  secondWick,
+  rogueFail,
   fichaFactor,
   lightFloor,
   nightDrain,
@@ -78,6 +84,7 @@ import {
   corpseFall,
   dashAngle,
   layerTransform,
+  next,
   playerMuzzle,
   size,
   start,
@@ -226,6 +233,16 @@ import { pips } from './expedition';
   nightHp,
   nightBombCut,
   CORE_UPGRADES,
+  lose,
+  PERMS,
+  cleanPerms,
+  permCost,
+  perm,
+  permScreen,
+  shopOffers,
+  secondWick,
+  rogueFail,
+  next,
 };
 
 /* Phaser lleva el bucle, la entrada y el escalado (engine.ts). Si no

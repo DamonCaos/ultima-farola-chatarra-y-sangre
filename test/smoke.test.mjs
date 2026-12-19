@@ -1396,3 +1396,131 @@ test('noches: la partida guardada conserva su noche', () => {
   assert.equal(again.sandbox.Farola.G.runR.night, 2);
   assert.equal(again.sandbox.Farola.G.nightSel, 2);
 });
+
+/* ===== Potenciadores eternos ===== */
+
+/* Copia al reino de los tests: los objetos del sandbox tienen otro
+   Object.prototype y deepEqual estricto los distinguiría. */
+const plain = (o) => JSON.parse(JSON.stringify(o));
+const metaWith = (extra) =>
+  JSON.stringify({ v: 1, bank: 0, best: 0, wins: 0, nights: 0, opened: { marks: true }, ...extra });
+
+test('eternos: el guardado viejo carga sin potenciadores y los rangos raros se descartan', () => {
+  const old = JSON.stringify({ v: 1, bank: 5, best: 7, wins: 1, opened: { marks: true } });
+  assert.deepEqual(plain(loadGame({ farolaRogue3: old }).sandbox.Farola.META.perm), {});
+  const odd = metaWith({ perm: { hide: 2, aim: 99, bogus: 3, pockets: 'x', thick: -1, eye: 1.7 } });
+  const F = loadGame({ farolaRogue3: odd }).sandbox.Farola;
+  assert.deepEqual(plain(F.META.perm), { hide: 2, aim: 3, eye: 1 });
+  assert.equal(F.META.bank, 0, 'el resto del progreso sigue igual');
+});
+
+test('eternos: comprar cobra fichas, sube el rango, se guarda y respeta el máximo', () => {
+  const { sandbox, storage, elements } = loadGame({ farolaRogue3: metaWith({ bank: 40 }) });
+  const F = sandbox.Farola;
+  F.permScreen();
+  const buy = (name) => button(elements, name).onclick();
+  buy('Piel curtida');
+  assert.equal(F.META.bank, 34);
+  assert.equal(F.perm('hide'), 1);
+  assert.equal(JSON.parse(storage.farolaRogue3).perm.hide, 1, 'queda guardado');
+  buy('Piel curtida');
+  buy('Piel curtida');
+  assert.equal(F.perm('hide'), 3);
+  assert.equal(F.META.bank, 2, '6 + 12 + 20');
+  assert.ok(label(button(elements, 'Piel curtida')).includes('Al máximo'));
+  F.META.bank = 100;
+  buy('Piel curtida');
+  assert.equal(F.perm('hide'), 3, 'no pasa del máximo');
+  assert.equal(F.META.bank, 100, 'ni cobra');
+  F.META.bank = 29;
+  buy('Segunda mecha');
+  assert.equal(F.perm('second'), 0, 'sin fichas suficientes no compra');
+  assert.equal(F.META.bank, 29);
+  // Todos los precios suben con el rango y el total es el anunciado.
+  let total = 0;
+  for (const p of F.PERMS) {
+    for (let i = 1; i < p.costs.length; i++) assert.ok(p.costs[i] > p.costs[i - 1], p.id);
+    total += p.costs.reduce((a, b) => a + b, 0);
+  }
+  assert.equal(total, 223);
+});
+
+test('eternos: vida, daño y chatarra al empezar, también en el laboratorio', () => {
+  const base = loadGame().sandbox.Farola;
+  base.start('rogue', 0, 'marks', false, 'normal');
+  const F = loadGame({ farolaRogue3: metaWith({ perm: { hide: 3, aim: 2, pockets: 3 } }) }).sandbox.Farola;
+  F.start('rogue', 0, 'marks', false, 'normal');
+  assert.equal(F.G.p.max, base.G.p.max + 30);
+  assert.equal(F.G.p.hp, F.G.p.max);
+  assert.equal(F.G.p.dmg, base.G.p.dmg + 2);
+  assert.equal(F.G.runR.scrap, base.G.runR.scrap + 15);
+  base.start('rogue', 0, 'coil', true, 'normal');
+  F.start('rogue', 0, 'coil', true, 'normal');
+  assert.equal(F.G.runR.scrap, base.G.runR.scrap + 15, 'laboratorio');
+  assert.equal(F.G.p.max, base.G.p.max + 30, 'laboratorio');
+});
+
+test('eternos: luz al empezar oleada, primera tirada gratis y cuarta oferta', () => {
+  const F = loadGame({ farolaRogue3: metaWith({ perm: { thick: 3, eye: 1, counter: 1 } }) }).sandbox.Farola;
+  const base = loadGame().sandbox.Farola;
+  for (const G of [F, base]) {
+    G.start('rogue', 0, 'marks', false, 'normal');
+    G.G.lamp.energy = 10;
+    G.rogueBegin();
+  }
+  assert.equal(base.G.lamp.energy, 80);
+  assert.equal(F.G.lamp.energy, 95);
+  const game = loadGame({ farolaRogue3: metaWith({ perm: { eye: 1, counter: 1 } }) });
+  const E = game.sandbox.Farola;
+  clearedFirstWave(E);
+  assert.equal(E.G.runR.shop.offers.length, 4, 'Mostrador ancho');
+  assert.equal(E.rerollCost(), 0, 'Ojo de chatarrero');
+  const scrap = E.G.runR.scrap;
+  button(game.elements, 'Volver a tirar').onclick();
+  assert.equal(E.G.runR.scrap, scrap, 'la primera tirada no cobra');
+  assert.equal(E.G.runR.shop.rolls, 1);
+  assert.equal(E.G.runR.shop.offers.length, 4);
+  assert.equal(E.rerollCost(), 5, 'la siguiente cuesta como siempre');
+});
+
+test('eternos: la segunda mecha te levanta una vez por expedición y se guarda', () => {
+  const plainGame = loadGame().sandbox.Farola;
+  plainGame.start('rogue', 0, 'marks', false, 'normal');
+  plainGame.G.p.hp = 0;
+  plainGame.lose();
+  assert.equal(plainGame.G.state, 'over', 'sin el potenciador, caer termina la expedición');
+
+  const first = loadGame({ farolaRogue3: metaWith({ perm: { second: 1 } }) });
+  const F = first.sandbox.Farola;
+  clearedFirstWave(F);
+  F.next();
+  assert.equal(F.G.state, 'play');
+  F.G.p.hp = 0;
+  F.lose();
+  assert.equal(F.G.state, 'play', 'te levanta');
+  assert.equal(F.G.p.hp, Math.ceil(F.G.p.max * 0.4));
+  assert.ok(F.G.fx.inv >= 2.5, 'con invulnerabilidad para salir');
+  assert.equal(F.G.runR.revived, true);
+  // Salir a media oleada y continuar repite la oleada, pero sin
+  // devolver la segunda mecha: también queda gastada en lo guardado.
+  assert.equal(F.loadRun().revived, true);
+  // Si cae la farola (asedio) con el jugador vivo, no hay nada que levantar.
+  assert.equal(F.secondWick(), false);
+  // Se guarda gastada en el taller y continuar la respeta.
+  F.G.Z = [];
+  F.G.left = 0;
+  F.rogueClear();
+  assert.equal(F.loadRun().revived, true);
+  const saved = JSON.parse(first.storage.farolaRun1);
+  const again = loadGame(first.storage).sandbox.Farola;
+  again.resumeRun();
+  assert.equal(again.G.runR.revived, true);
+  again.next();
+  again.G.p.hp = 0;
+  again.lose();
+  assert.equal(again.G.state, 'over', 'la segunda caída termina la expedición');
+  assert.equal(first.storage.farolaRun1, undefined, 'caer borra la partida guardada');
+  // Un valor raro en el guardado descarta la partida.
+  assert.equal(F.validRunSave(saved), true);
+  assert.equal(F.validRunSave({ ...saved, revived: 'sí' }), false);
+});

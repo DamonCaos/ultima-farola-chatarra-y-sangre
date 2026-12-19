@@ -1,7 +1,7 @@
 // Pantallas de menú que no son de una partida concreta: ajustes.
 import { OPTS, saveOpts } from './settings';
 import { beep, screen } from './sprites';
-import { COMMON, KITS, SPECIAL, evolutionList, fichaMult, pips, rank } from './expedition';
+import { COMMON, KITS, SPECIAL, evolutionList, fichaMult, pips, rank, perm } from './expedition';
 import { G, menu } from './state';
 
 const VOL_STEPS = [0, 0.25, 0.5, 0.75, 1];
@@ -89,6 +89,7 @@ export function runSummary() {
     ' ⚙\n' +
     (evos.length ? 'Evoluciones: ' + evos.join(', ') + '\n' : '') +
     (ups.length ? 'Mejoras: ' + ups.join(' · ') + '\n' : 'Sin mejoras todavía\n') +
+    (perm('second') ? '🕯 Segunda mecha: ' + (q.revived ? 'gastada' : 'lista') + '\n' : '') +
     statsLine()
   );
 }

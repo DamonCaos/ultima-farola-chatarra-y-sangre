@@ -67,6 +67,8 @@ export interface RunSave {
   shop?: ShopState;
   // Noche de la partida (sin el campo, 0).
   night?: number;
+  // Segunda mecha ya gastada (sin el campo, no).
+  revived?: boolean;
 }
 
 export function runSnapshot(pending: RunPending): RunSave {
@@ -89,6 +91,7 @@ export function runSnapshot(pending: RunPending): RunSave {
     taught: [...G.taught],
     shop: q.shop ? { ...q.shop, offers: [...q.shop.offers] } : undefined,
     night: q.night || 0,
+    revived: !!q.revived,
   };
 }
 
@@ -130,6 +133,7 @@ export function validRunSave(d: Record<string, unknown>): boolean {
     !(Number.isInteger(d.night) && (d.night as number) >= 0 && (d.night as number) <= 5)
   )
     return false;
+  if (d.revived !== undefined && typeof d.revived !== 'boolean') return false;
   return true;
 }
 function validShop(s: Record<string, unknown>) {
@@ -155,12 +159,21 @@ export function dropRun() {
   dropSave(RUN_KEY);
 }
 
+/* La segunda mecha se gasta a media oleada, pero la partida guardada
+   es la del taller anterior: se marca también ahí, para que salir y
+   continuar (que repite la oleada) no la devuelva. */
+export function markRevived() {
+  const s = loadRun();
+  if (s && !s.revived) storeSave(RUN_KEY, { ...s, revived: true });
+}
+
 /* Vuelca la instantánea sobre una partida recién creada con start():
    la run, el jugador y la farola ya existen con los valores del kit. */
 export function applyRunSave(s: RunSave) {
   const q = G.runR;
   for (const k of RUN_NUM) q[k] = s.run[k];
   q.night = s.practice ? 0 : s.night || 0;
+  q.revived = !!s.revived;
   q.lvl = { ...s.run.lvl };
   q.ev = { ...s.run.ev };
   // Sin tirada guardada, el taller tira al llegar, como en una visita nueva.

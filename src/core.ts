@@ -1,7 +1,7 @@
 import { hideBombPanel } from './bomb';
 import { statsLine } from './menus';
 import { SV, save } from './classic';
-import { home, lampRadius, loc, placeFuse, rogueFail } from './expedition';
+import { home, lampRadius, loc, placeFuse, rogueFail, secondWick } from './expedition';
 import { beep, best, play, screen, start } from './sprites';
 import { G, R, RELAY_TIME, TAU, hintModal, hintOk, hintText, hintTitle, hud, x } from './state';
 
@@ -204,6 +204,9 @@ export function wrapEncounter() {
   return false;
 }
 export function lose() {
+  // Segunda mecha (potenciador eterno): la primera caída de la
+  // expedición te levanta en vez de terminarla.
+  if (secondWick()) return;
   hideBombPanel();
   G.flash = Math.max(G.flash, 0.35);
   G.shake = Math.max(G.shake, 14);
