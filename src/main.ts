@@ -53,7 +53,15 @@ import {
   loc,
   underLamp,
   COMMON,
-  bonusMenu,
+  extractMenu,
+  stakeNow,
+  extractValue,
+  mustDecide,
+  contractsAt,
+  contractScrap,
+  spawnBoss,
+  BOSS_HP,
+  actRespite,
   rogueClear,
   MAX_NIGHT,
   NIGHTS,
@@ -78,7 +86,17 @@ import {
 } from './expedition';
 import { bounceOff, nearestZombie, targetScore, tickRescue } from './loop';
 import { spitMarkerRadius, teachWave } from './render';
-import { RUN_KEY, applyRunSave, dropRun, loadRun, runSnapshot, storeRun, validRunSave } from './runsave';
+import {
+  RUN_KEY,
+  applyRunSave,
+  dropRun,
+  loadRun,
+  onwardOf,
+  runSnapshot,
+  storeRun,
+  validRunSave,
+} from './runsave';
+import { ACT_PAYOUT, CAMPAIGN_WAVES, ONWARD_LOSS, actOf, actWave, bossWave } from './campaign';
 import { classicZombieHpFor, expectedOrbsFor, hurt, orbNeedFor, shoot } from './classic';
 import {
   CORPSE_TIME,
@@ -208,7 +226,15 @@ import { pips } from './expedition';
   workbench,
   home,
   payRogue,
-  bonusMenu,
+  extractMenu,
+  stakeNow,
+  extractValue,
+  mustDecide,
+  contractsAt,
+  contractScrap,
+  spawnBoss,
+  BOSS_HP,
+  actRespite,
   rogueClear,
   rollOffers,
   rerollCost,
@@ -249,6 +275,13 @@ import { pips } from './expedition';
   rollLegacies,
   takeLegacy,
   fichaMult,
+  onwardOf,
+  ACT_PAYOUT,
+  CAMPAIGN_WAVES,
+  ONWARD_LOSS,
+  actOf,
+  actWave,
+  bossWave,
 };
 
 /* Phaser lleva el bucle, la entrada y el escalado (engine.ts). Si no

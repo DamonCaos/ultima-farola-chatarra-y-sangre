@@ -1,11 +1,22 @@
 import { BOMB_WAVE, hideBombPanel, spawnBomb, tickBomb } from './bomb';
+import {
+  ACT_NAMES,
+  ACT_PAYOUT,
+  ACT_WAVES,
+  BOSS_NAMES,
+  CAMPAIGN_WAVES,
+  ONWARD_LOSS,
+  actOf,
+  actWave,
+  bossWave,
+} from './campaign';
 import { PERMS, cleanPerms, isLegacy, legacyInfo, permCost, permMax, rollLegacies } from './eternal';
 import { settingsScreen, statsLine } from './menus';
 import { SV, blood, hurt, save, shop } from './classic';
 import { clearLog, formatLogEntry, logText, readLog } from './diag';
 import { blackout, circle, hint, siege, streetDetails, trialMenu, vision } from './core';
 import { outlinedText, popScale } from './render';
-import { applyRunSave, dropRun, loadRun, markRevived, storeRun, type RunSave } from './runsave';
+import { applyRunSave, dropRun, loadRun, markRevived, onwardOf, storeRun, type RunSave } from './runsave';
 import { IMG, beep, best, ground, next, screen, start, tinted } from './sprites';
 import { G, R, REDUCED, S, SIEGE_COUNT, TAU, hud, loadSave, menu, s, storeSave, x } from './state';
 import type { Kit, KitId, Difficulty, MenuOption, Meta, Run, ScrapDrop, Vec, Zombie, Upgrade } from './types';
@@ -37,20 +48,37 @@ export const KITS: Record<KitId, Kit> = {
     fee: 10,
   },
 };
+/* Contratos por oleada dentro del acto (3, 6 y 9 de cada acto). Los
+   de chatarra no llevan la cifra en el texto: sale de contractScrap,
+   que crece con el acto. */
 export const CONTRACTS: Record<number, [string, string, string][]> = {
   3: [
     ['blackout', 'Apagón', 'Menos alcance y dos relés. Premio: una evolución.'],
-    ['swarm', 'Doble horda', 'Muchos más cuerpos, menos vida por cabeza. +14 chatarra al ganar.'],
+    ['swarm', 'Doble horda', 'Muchos más cuerpos, menos vida por cabeza.'],
   ],
   6: [
     ['siege', 'Asedio', 'Protege el poste de los zombis rojos. Premio: una evolución.'],
-    ['quick', 'Carrera de muertos', 'Muchos enemigos rápidos y frágiles. +18 chatarra al ganar.'],
+    ['quick', 'Carrera de muertos', 'Muchos enemigos rápidos y frágiles.'],
   ],
   9: [
     ['acid', 'Lluvia ácida', 'Las zonas verdes estallan tras un aviso. Premio: una evolución.'],
-    ['swarm', 'La avalancha', 'Una masa de rápidos y blindados. +22 chatarra al ganar.'],
+    ['swarm', 'La avalancha', 'Una masa de rápidos y blindados.'],
   ],
 };
+/* Contratos que se ofrecen antes de una oleada de la campaña. */
+export function contractsAt(wave: number) {
+  return wave <= CAMPAIGN_WAVES ? CONTRACTS[actWave(wave)] : undefined;
+}
+/* Chatarra de los contratos de horda: 14/18/22 en el acto 1 y +8 por
+   acto, porque las mejoras cuestan más a rangos altos. */
+export function contractScrap(wave: number) {
+  return ({ 3: 14, 6: 18, 9: 22 }[actWave(wave)] || 0) + 8 * (actOf(wave) - 1);
+}
+function contractDetail(id: string, detail: string, wave: number) {
+  return id === 'swarm' || id === 'quick'
+    ? detail + ' +' + contractScrap(wave) + ' chatarra al ganar.'
+    : detail;
+}
 // Noches que hay (ver NIGHTS más abajo). Va antes de rootMeta(), que se
 // ejecuta al cargar el módulo y lo necesita ya definido.
 export const MAX_NIGHT = 5;
@@ -73,7 +101,7 @@ export function rootMeta(): Meta {
   if (!d) return base;
   return {
     bank: Math.max(0, Math.floor(d.bank)),
-    best: Math.max(0, Math.min(13, Math.floor(d.best))),
+    best: Math.max(0, Math.min(CAMPAIGN_WAVES, Math.floor(d.best))),
     wins: Number.isFinite(d.wins) ? Math.max(0, Math.floor(d.wins)) : 0,
     // Guardados anteriores a las Noches no traen el campo: empiezan en 0.
     nights: Number.isFinite(d.nights) ? Math.max(0, Math.min(MAX_NIGHT, Math.floor(d.nights as number))) : 0,
@@ -153,7 +181,7 @@ export function newRun(kit: KitId, practice: boolean, diff: Difficulty | undefin
     debt: [],
     motes: [],
     meter: 0,
-    bonus: false,
+    onward: 0,
     cool: 0,
     acid: 0,
     over: 0,
@@ -178,6 +206,22 @@ export function rank(k: string) {
 }
 export function fichaMult() {
   return G.runR ? fichaFactor(G.runR.diff, G.runR.night || 0) * (G.runR.legacy === 'oath' ? 1.25 : 1) : 1;
+}
+/* Fichas que pagaría caer ahora: todas hasta seguir tras un jefe; a
+   partir de ahí, solo una parte. */
+export function stakeNow() {
+  const q = G.runR;
+  return Math.round(q.earned * fichaMult() * (q.onward ? ONWARD_LOSS : 1));
+}
+/* Fichas que paga extraer (o ganar) tras la oleada superada. */
+export function extractValue() {
+  const q = G.runR;
+  return Math.round(q.earned * fichaMult() * ACT_PAYOUT[actOf(q.cleared) - 1]);
+}
+/* Tras un jefe, el taller pide decidir si extraer, salvo que ya se
+   eligiera seguir (y la oleada 30, que termina la expedición). */
+export function mustDecide() {
+  return bossWave(G.wave) && G.wave < CAMPAIGN_WAVES && G.runR.onward < G.wave;
 }
 export function diffF() {
   return G.runR && G.runR.diff === 'pesadilla' ? 1.22 : 1;
@@ -374,7 +418,9 @@ export function pickKit(practice: boolean) {
           META.bank +
           ' · Récord: ' +
           META.best +
-          '/13. Las fichas desbloquean kits y potenciadores eternos (desde el inicio). ' +
+          '/' +
+          CAMPAIGN_WAVES +
+          '. Las fichas desbloquean kits y potenciadores eternos (desde el inicio). ' +
           (META.legacy
             ? 'Legado: ' + legacyLabel(META.legacy).replace(' · ', ' (') + '), se gasta ahora. '
             : '') +
@@ -665,10 +711,10 @@ export function workbench() {
       cost,
     ];
   });
-  const nextTitle =
-    G.wave === 12
+  const decide = mustDecide(),
+    nextTitle = decide
       ? 'Decidir si extraer'
-      : CONTRACTS[G.wave + 1]
+      : contractsAt(G.wave + 1)
         ? 'Elegir contrato'
         : 'Seguir · Oleada ' + (G.wave + 1);
   screen(
@@ -676,7 +722,8 @@ export function workbench() {
     'Chatarra: ' +
       G.runR.scrap +
       ' · Fichas en juego: ' +
-      Math.round(G.runR.earned * fichaMult()) +
+      stakeNow() +
+      (G.runR.onward ? ' (la mitad del botín: seguiste tras un jefe)' : '') +
       ' · Vida ' +
       Math.ceil(G.p.hp) +
       '/' +
@@ -686,7 +733,7 @@ export function workbench() {
         ? ' La evolución cuesta ' + evolveCost() + ' ⚙: aún no llegas, tú decides si guardas.'
         : ''),
     [
-      [nextTitle, () => (G.wave === 12 ? bonusMenu() : advanceRogue())] as MenuOption,
+      [nextTitle, () => (decide ? extractMenu() : advanceRogue())] as MenuOption,
       ...(canEvolve
         ? [['Ver evoluciones · ' + evolveCost() + ' ⚙', () => evolutionShop(false)] as MenuOption]
         : []),
@@ -726,7 +773,7 @@ export function workbench() {
   if (canReroll) addLock(first + labels.length, q.scrap < reroll);
 }
 export function advanceRogue() {
-  const offers = CONTRACTS[G.wave + 1];
+  const offers = contractsAt(G.wave + 1);
   if (!offers) {
     G.runR.active = null;
     next();
@@ -735,7 +782,7 @@ export function advanceRogue() {
   G.state = 'contract';
   screen('Firma si te atreves', 'Oleada ' + (G.wave + 1) + '. Elige qué complicación le conviene a tu kit.', [
     ...offers.map(([id, label, detail]): MenuOption => [
-      label + ' · ' + detail,
+      label + ' · ' + contractDetail(id, detail, G.wave + 1),
       () => {
         G.runR.active = id;
         next();
@@ -748,18 +795,32 @@ export function rogueCount() {
   return G.runR.waveSize;
 }
 /* Balance de duración: oleadas que dan tiempo a recoger chatarra,
-   mantener la luz y decidir. Duración estimada (spawn + cola de
-   bajas): oleada 1 ~45 s, oleada 6 ~70 s, oleada 12 ~85 s. */
+   mantener la luz y decidir. En el acto 1 crecen 4 cuerpos por
+   oleada (24 en la 1, 60 en la 10); después solo 1,5, porque las
+   mejoras tienen techo y la presión de los actos 2 y 3 viene de sus
+   jefes y de la vida. Las dos primeras oleadas de un acto nuevo son
+   un respiro (×0,8 y ×0,9). Duración estimada de spawn: ~45 s en la
+   1 y ~70 s al final de cada acto. */
 export function waveSizeFor(wave: number, active: string | null, diff: string) {
   if (active === 'siege') return 36;
-  if (wave === 13) return 84;
+  const base = 20 + Math.min(wave, ACT_WAVES) * 4 + Math.max(0, wave - ACT_WAVES) * 1.5;
   return (
-    20 + wave * 4 + (active === 'swarm' ? 16 : active === 'quick' ? 8 : 0) + (diff === 'pesadilla' ? 6 : 0)
+    Math.round(base * actRespite(wave)) +
+    (active === 'swarm' ? 16 : active === 'quick' ? 8 : 0) +
+    (diff === 'pesadilla' ? 6 : 0)
   );
 }
+export function actRespite(wave: number) {
+  if (wave <= ACT_WAVES) return 1;
+  const k = actWave(wave);
+  return k === 1 ? 0.8 : k === 2 ? 0.9 : 1;
+}
+/* Ritmo de entrada: baja hasta un suelo que es algo menor en cada acto. */
+const SPAWN_FLOOR = [0.95, 0.88, 0.8];
 export function spawnInterval(wave: number, active: string | null, diff: string) {
   const base =
-    Math.max(0.95, 1.75 - wave * 0.055) - (active === 'swarm' ? 0.25 : active === 'quick' ? 0.15 : 0);
+    Math.max(SPAWN_FLOOR[actOf(wave) - 1], 1.75 - wave * 0.055) -
+    (active === 'swarm' ? 0.25 : active === 'quick' ? 0.15 : 0);
   return base * (diff === 'pesadilla' ? 0.9 : 1);
 }
 export function rogueBegin() {
@@ -776,9 +837,9 @@ export function rogueBegin() {
   q.motes = [];
   q.heat = 0;
   q.heatT = 0;
-  const label = CONTRACTS[G.wave]?.find((c) => c[0] === q.active)?.[1];
+  const label = contractsAt(G.wave)?.find((c) => c[0] === q.active)?.[1];
   if (label) G.fx.msg = { t: 2.2, n: label, col: '#ffb980' };
-  if (G.wave === 8) {
+  if (actWave(G.wave) === 8) {
     q.caravan = { x: -56, y: G.H * 0.72, hp: 300, max: 300, speed: Math.max(18, G.W / 48), dropT: 3, hit: 0 };
     q.caravanRewarded = false;
     G.fx.msg = { t: 2.6, n: '¡Caravana de chatarra!', col: '#ffe08a' };
@@ -804,13 +865,14 @@ export function rogueBegin() {
       'Alguien ha dejado una bomba junto a la farola y el reloj ya corre: no se pausa nunca, ni siquiera mientras la desactivas. Acércate para abrir el panel y corta los 4 cables en el orden de símbolos. Los zombis seguirán viniendo: si se acercan, sal a luchar con el botón del panel y vuelve cuando despejes la zona; tu progreso se guarda. Desactivarla paga chatarra, una ficha y luz al máximo. La oleada no termina hasta desactivar la bomba o que explote, aunque acabes con todos los zombis. Si explota, dolerá, pero la partida sigue.',
     );
   }
-  if (G.wave === 12 || G.wave === 13)
-    G.fx.msg = { t: 2, n: G.wave === 12 ? 'El capataz' : 'DOBLE O NADA', col: '#ff9c76' };
+  if (bossWave(G.wave)) G.fx.msg = { t: 2, n: BOSS_NAMES[actOf(G.wave) - 1], col: '#ff9c76' };
 }
 /* Vida base de expedición: matar cuesta y las mejoras de daño se
-   notan necesarias. Oleada 1 ~41, oleada 6 ~77, oleada 12 ~120. */
+   notan necesarias. Oleada 1 ~41, oleada 6 ~77, oleada 10 ~106; tras
+   el acto 1 sube algo más despacio: ~166 en la 20 y ~226 en la 30. */
 export function zombieHpFor(wave: number, diff: string = 'normal', active: string | null = null) {
-  return (34 + wave * 7.2) * (active === 'swarm' ? 0.73 : 1) * (diff === 'pesadilla' ? 1.22 : 1);
+  const base = 34 + Math.min(wave, ACT_WAVES) * 7.2 + Math.max(0, wave - ACT_WAVES) * 6;
+  return base * (active === 'swarm' ? 0.73 : 1) * (diff === 'pesadilla' ? 1.22 : 1);
 }
 export function rogueEnemy(z: Zombie) {
   const q = G.runR,
@@ -849,26 +911,31 @@ export function rogueEnemy(z: Zombie) {
     z.sp *= 0.72;
     z.kind = 'brute';
   }
-  if ((G.wave === 12 || G.wave === 13) && !q.bossDone && G.left <= (G.wave === 13 ? 12 : 9)) {
+  if (bossWave(G.wave) && !q.bossDone && G.left <= 9) {
     q.bossDone = true;
-    // +10 % de vida sobre el diseño anterior: la fase 2 (furia a
-    // media vida, boss.ts) tiene que durar lo bastante para vivirse.
-    Object.assign(z, {
-      boss: 1,
-      kind: 'boss',
-      r: 35,
-      hp: (G.wave === 13 ? 1265 : 1080) * diffF(),
-      sp: 72,
-      col: '#e45b52',
-    });
-    z.sapper = false;
-    G.fx.msg = { t: 2.2, n: 'EL CAPATAZ', col: '#ff5d4d' };
-    G.shake = Math.max(G.shake, 10);
-    G.fx.stop = Math.max(G.fx.stop || 0, 0.12);
-    beep(55, 0.7, 'sawtooth', 0.16);
+    spawnBoss(z, actOf(G.wave));
   }
   z.hp *= nightHp();
   z.max = z.hp;
+}
+/* El jefe del acto sustituye a uno de los últimos zombis de su oleada.
+   El Capataz (acto 1) pasó de la oleada 12 a la 10: su vida baja en
+   la misma proporción que la de los zombis (1080 -> 960). */
+export const BOSS_HP = [960, 2200, 3600];
+export function spawnBoss(z: Zombie, act: number) {
+  Object.assign(z, {
+    boss: act,
+    kind: 'boss',
+    r: 35,
+    hp: BOSS_HP[act - 1] * diffF(),
+    sp: 72,
+    col: '#e45b52',
+  });
+  z.sapper = false;
+  G.fx.msg = { t: 2.2, n: BOSS_NAMES[act - 1].toUpperCase(), col: '#ff5d4d' };
+  G.shake = Math.max(G.shake, 10);
+  G.fx.stop = Math.max(G.fx.stop || 0, 0.12);
+  beep(55, 0.7, 'sawtooth', 0.16);
 }
 export function caravanReward(crossed: boolean) {
   return crossed ? { scrap: 12, fichas: 1 } : { scrap: 8, fichas: 1 };
@@ -899,44 +966,74 @@ export function rogueClear() {
   q.caravan = null;
   q.bomb = null;
   hideBombPanel();
-  if (G.wave === 13) {
-    roguePayout(true);
+  // Fichas de la oleada: 1, 2 en las de contrato y +4 por tumbar al jefe.
+  q.earned += actWave(G.wave) % 3 === 0 ? 2 : 1;
+  if (bossWave(G.wave)) q.earned += 4;
+  if (G.wave >= CAMPAIGN_WAVES) {
+    roguePayout('win');
     return;
   }
-  q.earned += G.wave % 3 === 0 ? 2 : 1;
-  if (G.wave === 12) q.earned += 4;
   G.p.hp = Math.min(G.p.max, G.p.hp + 7);
   if (active === 'blackout' || active === 'siege' || active === 'acid') {
     evolutionShop(true);
     return;
   }
-  if (active === 'swarm' || active === 'quick') q.scrap += G.wave === 3 ? 14 : G.wave === 6 ? 18 : 22;
+  if (active === 'swarm' || active === 'quick') q.scrap += contractScrap(G.wave);
   workbench();
 }
-export function bonusMenu() {
+/* Tras tumbar al jefe del acto 1 o 2: cobrar ya o seguir al acto
+   siguiente. Seguir sube el multiplicador del botín (ACT_PAYOUT), pero
+   desde entonces caer cobra solo la mitad (ONWARD_LOSS). */
+export function extractMenu() {
   G.state = 'bank';
+  const q = G.runR,
+    act = actOf(G.wave),
+    safe = extractValue(),
+    already = q.onward > 0,
+    nextAct = ACT_NAMES[act].toLowerCase(),
+    lossPct = Math.round(ONWARD_LOSS * 100),
+    // «El Capataz» -> «al Capataz».
+    beaten = 'Has tumbado ' + BOSS_NAMES[act - 1].replace(/^El /, 'al ') + ' y la salida está libre.';
+  const onward = (): MenuOption => [
+    'Seguir hacia ' + nextAct + ' · Oleada ' + (G.wave + 1),
+    () => {
+      q.onward = G.wave;
+      G.p.hp = Math.min(G.p.max, G.p.hp + 10);
+      // Elegido seguir, salir y continuar vuelve al taller ya sin
+      // la opción de extraer: la decisión no se deshace.
+      storeRun('work');
+      advanceRogue();
+    },
+  ];
+  if (q.practice) {
+    screen('¿Terminar o seguir?', beaten + ' En el laboratorio no hay fichas en juego.', [
+      ['Terminar el laboratorio', () => roguePayout('extract')],
+      onward(),
+      ['Volver al taller', workbench, 'aux'],
+    ]);
+    return;
+  }
   screen(
-    'Doble o nada',
-    'La salida está libre. Puedes guardar ' +
-      Math.round(G.runR.earned * fichaMult()) +
-      ' fichas o jugártelas todas en una última oleada. Si la superas, cobras ' +
-      Math.round(G.runR.earned * 2 * fichaMult()) +
-      '. Si caes, no cobras nada.',
+    '¿Extraer o seguir?',
+    beaten +
+      ' Puedes cobrar ' +
+      safe +
+      ' fichas' +
+      (ACT_PAYOUT[act - 1] > 1 ? ' (botín ×' + String(ACT_PAYOUT[act - 1]).replace('.', ',') + ')' : '') +
+      ' o seguir hacia ' +
+      nextAct +
+      '. Al final del acto ' +
+      (act + 1) +
+      ' el botín valdrá ×' +
+      String(ACT_PAYOUT[act]).replace('.', ',') +
+      '. ' +
+      (already
+        ? 'Si caes, sigues cobrando solo el ' + lossPct + ' %.'
+        : 'Si sigues y caes, cobrarás solo el ' + lossPct + ' % de lo que lleves.'),
     [
-      ['Extraer · ' + Math.round(G.runR.earned * fichaMult()) + ' fichas', () => roguePayout(false)],
-      [
-        'Jugar la oleada 13',
-        () => {
-          G.runR.bonus = true;
-          G.runR.active = 'bonus';
-          G.p.hp = Math.min(G.p.max, G.p.hp + 10);
-          // Elegido el doble o nada, salir y continuar vuelve a la
-          // oleada 13, no al menú de extraer: la apuesta no se deshace.
-          storeRun('bonus');
-          next();
-        },
-      ],
-      ['Volver al taller', workbench],
+      ['Extraer · ' + safe + ' fichas', () => roguePayout('extract')],
+      onward(),
+      ['Volver al taller', workbench, 'aux'],
     ],
   );
 }
@@ -951,19 +1048,24 @@ export function payRogue(amount: number, won: boolean) {
   if (won && (G.runR.night || 0) >= META.nights && META.nights < MAX_NIGHT) META.nights++;
   saveR();
 }
-export function roguePayout(doubled: boolean) {
+/* Cobrar el botín: al extraer tras el acto 1 o 2, o al ganar el 3.
+   Solo ganar la expedición entera cuenta como victoria (y abre la
+   noche siguiente). */
+export function roguePayout(kind: 'extract' | 'win') {
   const q = G.runR,
-    n = Math.round(q.earned * (doubled ? 2 : 1) * fichaMult()),
+    won = kind === 'win',
+    n = extractValue(),
     nightsBefore = META.nights;
-  payRogue(n, true);
+  payRogue(n, won);
   const opened =
     META.nights > nightsBefore
       ? '\n\n🌙 Has desbloqueado la Noche ' + META.nights + ': ' + NIGHTS[META.nights][1]
       : '';
   G.state = 'royal';
   screen(
-    doubled ? 'Todo o nada: TODO' : 'Botín a salvo',
-    'Oleada ' +
+    won ? '¡Amanece!' : 'Botín a salvo',
+    (won ? 'Has sobrevivido a las ' + CAMPAIGN_WAVES + ' oleadas. ' : '') +
+      'Oleada ' +
       q.cleared +
       ' · ' +
       (q.practice ? 'Práctica: sin fichas' : n + ' fichas al almacén') +
@@ -983,18 +1085,14 @@ export function roguePayout(doubled: boolean) {
 }
 export function rogueFail() {
   const q = G.runR,
-    n = q.bonus ? 0 : Math.round(q.earned * fichaMult()),
+    n = stakeNow(),
     // Al caer en una expedición de verdad eliges un legado para la
     // siguiente; en el laboratorio no hay nada que heredar.
     legacies = q.practice ? [] : rollLegacies(R);
   payRogue(n, false);
   G.state = 'over';
   screen(
-    q.bonus
-      ? 'El doble o nada salió cruz'
-      : siege() && G.lamp.guard.hp <= 0
-        ? 'Farola destruida'
-        : 'Expedición terminada',
+    siege() && G.lamp.guard.hp <= 0 ? 'Farola destruida' : 'Expedición terminada',
     'Oleada ' +
       G.wave +
       ' · ' +
@@ -1002,8 +1100,8 @@ export function rogueFail() {
       ' superadas · ' +
       (q.practice
         ? 'Práctica: sin fichas'
-        : q.bonus
-          ? 'Has perdido las ' + Math.round(q.earned * fichaMult()) + ' fichas en juego.'
+        : q.onward
+          ? 'Seguiste tras un jefe: cobras la mitad, ' + n + ' fichas al almacén.'
           : n + ' fichas al almacén.') +
       '\n\n' +
       statsLine() +
@@ -1276,9 +1374,13 @@ export function dimmerChanneling(z: Zombie) {
 /* La luz como recurso: drena ~1,7 %/s en oleada 1 y ~3,2 %/s en la
    12 si te alejas; junto a la farola drena menos de la mitad. Cada
    chatarra recogida devuelve 8-10 % en la oleada 1 y crece con la
-   oleada (SCRAP_LIGHT_GROWTH). */
+   oleada (SCRAP_LIGHT_GROWTH). Las dos curvas se paran en la oleada
+   LIGHT_CAP_WAVE: más allá, el drenaje dejaría la luz sin margen. */
+export const LIGHT_CAP_WAVE = 16;
 export function lampDrain(wave: number, diff: string, nearLamp: boolean) {
-  return (1.55 + wave * 0.14) * (diff === 'pesadilla' ? 1.35 : 1) * (nearLamp ? 0.45 : 1);
+  return (
+    (1.55 + Math.min(wave, LIGHT_CAP_WAVE) * 0.14) * (diff === 'pesadilla' ? 1.35 : 1) * (nearLamp ? 0.45 : 1)
+  );
 }
 /* El drenaje crece un ~8 % por oleada y la luz por chatarra no crecía:
    una recogida compraba ~4,7 s de luz lejos de la farola en la oleada
@@ -1287,7 +1389,10 @@ export function lampDrain(wave: number, diff: string, nearLamp: boolean) {
    pero a la mitad de ritmo. */
 export const SCRAP_LIGHT_GROWTH = 0.04;
 export function scrapLightGain(val: number, wave = 1) {
-  return Math.min(18, (4 + val * 2) * (1 + SCRAP_LIGHT_GROWTH * Math.max(0, wave - 1)));
+  return Math.min(
+    18,
+    (4 + val * 2) * (1 + SCRAP_LIGHT_GROWTH * Math.max(0, Math.min(wave, LIGHT_CAP_WAVE) - 1)),
+  );
 }
 export function dimmerDrain(channeling: number) {
   return Math.min(10, channeling * 5);
@@ -1645,13 +1750,11 @@ export function renderRogueHUD() {
                       : '')
                 : q.active === 'acid'
                   ? 'LLUVIA ÁCIDA · Sal de los círculos verdes'
-                  : q.active === 'bonus'
-                    ? 'DOBLE O NADA · ' + q.earned + ' fichas en juego'
-                    : q.active === 'swarm'
-                      ? 'HORDA · Prioriza las cadenas'
-                      : q.active === 'quick'
-                        ? 'CARRERA DE MUERTOS · No dejes que te encierren'
-                        : '';
+                  : q.active === 'swarm'
+                    ? 'HORDA · Prioriza las cadenas'
+                    : q.active === 'quick'
+                      ? 'CARRERA DE MUERTOS · No dejes que te encierren'
+                      : '';
   const stat =
     q.kit === 'marks'
       ? q.chainTime > 0
@@ -1675,7 +1778,8 @@ export function renderRogueHUD() {
     '%"></i></span></div>' +
     '<div><b>Oleada ' +
     G.wave +
-    (G.wave === 13 ? ' BONUS' : '/12') +
+    '/' +
+    CAMPAIGN_WAVES +
     (q.diff === 'pesadilla' ? ' · PESADILLA' : '') +
     (q.night ? ' · NOCHE ' + q.night : '') +
     '</b><br><small>' +
@@ -1761,16 +1865,13 @@ export function logScreen(back: () => void, note: string = '') {
     ],
   );
 }
-/* Retoma la partida guardada donde se quedó: el taller, la evolución
-   gratis de un contrato o la oleada 13 ya apostada. */
+/* Retoma la partida guardada donde se quedó: el taller o la evolución
+   gratis de un contrato. Un guardado viejo del doble o nada ('bonus')
+   retoma en el taller: la oleada 13 es ahora una más del parque. */
 export function restoreRun(s: RunSave) {
   applyRunSave(s);
   ground();
-  if (s.pending === 'bonus') {
-    G.runR.bonus = true;
-    G.runR.active = 'bonus';
-    next();
-  } else if (s.pending === 'evo') evolutionShop(true);
+  if (s.pending === 'evo') evolutionShop(true);
   else workbench();
 }
 export function resumeRun() {
@@ -1784,11 +1885,9 @@ export function resumeRun() {
 }
 function resumeLabel(s: RunSave) {
   const where =
-    s.pending === 'bonus'
-      ? 'doble o nada'
-      : s.wave === 12
-        ? 'decidir si extraer'
-        : 'oleada ' + (s.wave + 1) + ' de 12';
+    bossWave(s.wave) && s.wave < CAMPAIGN_WAVES && onwardOf(s) < s.wave
+      ? 'decidir si extraer'
+      : 'oleada ' + (s.wave + 1) + ' de ' + CAMPAIGN_WAVES;
   return (
     'Continuar ' +
     (s.practice ? 'laboratorio' : 'expedición') +
@@ -1803,7 +1902,14 @@ function resumeLabel(s: RunSave) {
 /* Empezar otra partida con una guardada: se avisa antes, porque al
    arrancar la nueva se pierde la guardada (y sus fichas en juego). */
 function confirmNewRun(s: RunSave, practice: boolean) {
-  const stake = s.practice ? 0 : Math.round(s.run.earned * fichaFactor(s.diff, s.night || 0));
+  const stake = s.practice
+    ? 0
+    : Math.round(
+        s.run.earned *
+          fichaFactor(s.diff, s.night || 0) *
+          (s.legacy === 'oath' ? 1.25 : 1) *
+          (onwardOf(s) ? ONWARD_LOSS : 1),
+      );
   screen(
     '¿Empezar otra?',
     'Tienes una partida guardada con ' +
@@ -1833,10 +1939,10 @@ export function home() {
     fresh = (practice: boolean) => () => (saved ? confirmNewRun(saved, practice) : pickKit(practice));
   screen(
     'Chatarra<br>y sangre',
-    'Defiende la última farola de la calle durante doce oleadas. La luz se apaga si no la alimentas con chatarra.\n\nDisparas solo · muévete con el dedo o WASD · esquiva con ⚡ o Espacio',
+    'Defiende la última farola durante treinta oleadas: la calle, el parque y el infierno, cada uno con su jefe. La luz se apaga si no la alimentas con chatarra.\n\nDisparas solo · muévete con el dedo o WASD · esquiva con ⚡ o Espacio',
     [
       ...(saved ? [[resumeLabel(saved), resumeRun] as MenuOption] : []),
-      ['Nueva expedición · 12 oleadas', fresh(false), saved ? 'aux' : undefined],
+      ['Nueva expedición · ' + CAMPAIGN_WAVES + ' oleadas', fresh(false), saved ? 'aux' : undefined],
       ['Laboratorio · prueba los cuatro kits sin arriesgar nada', fresh(true), 'aux'],
       ['Potenciadores eternos · ' + META.bank + ' fichas para gastar', () => permScreen(), 'aux'],
       ['Variantes clásicas', classicMenu, 'aux'],

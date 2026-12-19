@@ -324,7 +324,9 @@ export interface Run {
   debt: AcidZone[];
   motes: Mote[];
   meter: number;
-  bonus: boolean;
+  // Última oleada de jefe tras la que se eligió seguir (0: ninguna).
+  // Con algo distinto de 0, caer cobra solo una parte (campaign.ts).
+  onward: number;
   cool: number;
   acid: number;
   over: number;

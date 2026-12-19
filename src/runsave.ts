@@ -8,14 +8,17 @@
    Lo que solo vive dentro de una oleada (zombis, balas, chatarra en el
    suelo, powerups activos, la bomba, la caravana) no se guarda: en el
    taller ya no existe. */
+import { ACT_WAVES, CAMPAIGN_WAVES } from './campaign';
 import { isLegacy } from './eternal';
 import { G, dropSave, loadSave, storeSave } from './state';
 import type { Difficulty, KitId, ShopState } from './types';
 
 export const RUN_KEY = 'farolaRun1';
 
-/* Dónde se retoma: el taller, la evolución gratis de un contrato o la
-   oleada 13 ya elegida (el doble o nada no se puede deshacer saliendo). */
+/* Dónde se retoma: el taller o la evolución gratis de un contrato.
+   'bonus' es la oleada 13 del doble o nada de antes de la campaña de
+   30 oleadas: solo se acepta para continuar guardados viejos, que
+   retoman en el taller. */
 export type RunPending = 'work' | 'evo' | 'bonus';
 
 const KIT_IDS: KitId[] = ['marks', 'coil', 'drone', 'keeper'];
@@ -72,6 +75,8 @@ export interface RunSave {
   revived?: boolean;
   // Legado de la partida (sin el campo, ninguno).
   legacy?: string | null;
+  // Jefe tras el que se eligió seguir (sin el campo, ver onwardOf).
+  onward?: number;
 }
 
 export function runSnapshot(pending: RunPending): RunSave {
@@ -96,6 +101,7 @@ export function runSnapshot(pending: RunPending): RunSave {
     night: q.night || 0,
     revived: !!q.revived,
     legacy: q.legacy || null,
+    onward: q.onward || 0,
   };
 }
 
@@ -116,7 +122,8 @@ export function validRunSave(d: Record<string, unknown>): boolean {
   if (!KIT_IDS.includes(d.kit as KitId)) return false;
   if (d.diff !== 'normal' && d.diff !== 'pesadilla') return false;
   if (typeof d.practice !== 'boolean') return false;
-  if (!Number.isInteger(d.wave) || (d.wave as number) < 1 || (d.wave as number) > 12) return false;
+  if (!Number.isInteger(d.wave) || (d.wave as number) < 1 || (d.wave as number) > CAMPAIGN_WAVES)
+    return false;
   if (!PENDING.includes(d.pending as RunPending)) return false;
   if (d.pending === 'bonus' && d.wave !== 12) return false;
   const run = d.run as Record<string, unknown>,
@@ -139,7 +146,19 @@ export function validRunSave(d: Record<string, unknown>): boolean {
     return false;
   if (d.revived !== undefined && typeof d.revived !== 'boolean') return false;
   if (d.legacy !== undefined && d.legacy !== null && !isLegacy(d.legacy)) return false;
+  // Solo oleadas de jefe ya superadas y anteriores a la última.
+  if (d.onward !== undefined) {
+    const o = d.onward as number;
+    if (!Number.isInteger(o) || o < 0 || o % ACT_WAVES || o >= CAMPAIGN_WAVES || o > (d.wave as number))
+      return false;
+  }
   return true;
+}
+/* Guardados de antes de la campaña de 30 oleadas no traen el campo.
+   Los que ya pasaban de la oleada 10 cuentan como si hubieran seguido
+   tras el primer jefe: así no se puede extraer sin haberlo tumbado. */
+export function onwardOf(s: RunSave) {
+  return s.onward ?? (s.wave >= ACT_WAVES ? ACT_WAVES : 0);
 }
 function validShop(s: Record<string, unknown>) {
   return (
@@ -180,6 +199,7 @@ export function applyRunSave(s: RunSave) {
   q.night = s.practice ? 0 : s.night || 0;
   q.revived = !!s.revived;
   q.legacy = s.legacy || null;
+  q.onward = onwardOf(s);
   q.lvl = { ...s.run.lvl };
   q.ev = { ...s.run.ev };
   // Sin tirada guardada, el taller tira al llegar, como en una visita nueva.

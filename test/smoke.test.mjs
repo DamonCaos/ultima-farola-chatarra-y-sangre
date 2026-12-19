@@ -167,16 +167,22 @@ test('un aviso durante la pausa espera a que se reanude', () => {
 test('balance: oleadas largas con duración estimada suficiente', () => {
   const { sandbox } = loadGame();
   const F = sandbox.window.Farola;
-  // Enemigos por oleada: de 24 en la 1 a 68 en la 12.
+  // Enemigos por oleada: de 24 en la 1 a 60 en la 10; luego +1,5 por
+  // oleada, con respiro al empezar cada acto.
   assert.equal(F.waveSizeFor(1, null, 'normal'), 24);
   assert.equal(F.waveSizeFor(6, null, 'normal'), 44);
-  assert.equal(F.waveSizeFor(12, null, 'normal'), 68);
+  assert.equal(F.waveSizeFor(10, null, 'normal'), 60);
+  assert.equal(F.waveSizeFor(11, null, 'normal'), 49, 'respiro al llegar al parque');
+  assert.equal(F.waveSizeFor(12, null, 'normal'), 57);
+  assert.equal(F.waveSizeFor(20, null, 'normal'), 75);
+  assert.ok(F.waveSizeFor(21, null, 'normal') < F.waveSizeFor(20, null, 'normal'), 'respiro en el infierno');
+  assert.equal(F.waveSizeFor(30, null, 'normal'), 90);
   assert.ok(F.waveSizeFor(6, null, 'pesadilla') > F.waveSizeFor(6, null, 'normal'));
-  // Duración estimada por spawn: temprana >= 40 s, media >= 60 s.
+  // Duración estimada por spawn: temprana >= 40 s, final de acto >= 60 s.
   const span = (w) => F.waveSizeFor(w, null, 'normal') * F.spawnInterval(w, null, 'normal');
   assert.ok(span(1) >= 40, `oleada 1: ${span(1)}s de spawn`);
   assert.ok(span(6) >= 60, `oleada 6: ${span(6)}s de spawn`);
-  assert.ok(span(12) >= 70, `oleada 12: ${span(12)}s de spawn`);
+  for (const w of [10, 20, 30]) assert.ok(span(w) >= 60 && span(w) <= 80, `oleada ${w}: ${span(w)}s de spawn`);
 });
 
 test('balance: la luz drena si te alejas y la chatarra la devuelve', () => {
@@ -184,6 +190,9 @@ test('balance: la luz drena si te alejas y la chatarra la devuelve', () => {
   const F = sandbox.window.Farola;
   assert.ok(F.lampDrain(1, 'normal', false) > 1.5);
   assert.ok(F.lampDrain(12, 'normal', false) > 3);
+  // El drenaje deja de crecer en la oleada 16: en el infierno no es un muro.
+  assert.equal(F.lampDrain(30, 'normal', false), F.lampDrain(16, 'normal', false));
+  assert.ok(F.lampDrain(16, 'normal', false) > F.lampDrain(15, 'normal', false));
   assert.ok(F.lampDrain(6, 'normal', true) < F.lampDrain(6, 'normal', false) / 2);
   assert.ok(F.lampDrain(6, 'pesadilla', false) > F.lampDrain(6, 'normal', false));
   assert.equal(F.scrapLightGain(2), 8);
@@ -201,6 +210,9 @@ test('balance: la luz por chatarra crece con la oleada, pero menos que el drenaj
   // Antes caía a ~0,52 (la chatarra no crecía); a la par sería 1.
   assert.ok(ratio > 0.7 && ratio < 0.85, 'en la 12 compra ' + ratio.toFixed(2) + ' de lo que compraba en la 1');
   assert.ok(F.scrapLightGain(12, 13) <= 18, 'las recogidas grandes siguen topadas');
+  // Las dos curvas se paran a la vez: la proporción se mantiene en el infierno.
+  assert.equal(F.scrapLightGain(2, 30), F.scrapLightGain(2, 16));
+  assert.ok(Math.abs(secs(30) - secs(16)) < 1e-9);
   // takeScrap usa la oleada en curso.
   const F2 = loadGame().sandbox.Farola;
   clearedFirstWave(F2);
@@ -354,11 +366,10 @@ test('si la carga pilla, daño fuerte y empuje; el rugido llama a la horda y est
   for (let i = 0; i < 20 && F.G.Z.length === 1; i++) F.tickBoss(.1);
   assert.equal(F.G.Z.length, 1 + 5, 'cinco cuerpos en Normal');
   assert.equal(F.G.lamp.energy, 72);
-  // Escalado: oleada 13 en Pesadilla pega y llama más.
-  F.G.wave = 13;
+  // Pesadilla pega y llama más.
   F.G.runR.diff = 'pesadilla';
-  assert.equal(F.bossChargeDamage(), 35);
-  assert.equal(F.bossMiniHordeSize(), 8);
+  assert.equal(F.bossChargeDamage(), 30);
+  assert.equal(F.bossMiniHordeSize(), 7);
 });
 
 test('anti-softlock: el Apagador no canaliza fuera de pantalla en móvil estrecho', () => {
@@ -988,6 +999,15 @@ function clearedFirstWave(F) {
   F.rogueClear();
 }
 
+/* Supera la oleada w de la expedición en curso (sin contrato). */
+function clearWave(F, w) {
+  F.G.wave = w;
+  F.G.runR.active = null;
+  F.G.Z = [];
+  F.G.left = 0;
+  F.rogueClear();
+}
+
 test('guardado de partida: el taller guarda y continuar devuelve la misma partida', () => {
   const first = loadGame();
   const F = first.sandbox.Farola;
@@ -1006,7 +1026,7 @@ test('guardado de partida: el taller guarda y continuar devuelve la misma partid
   const F2 = again.sandbox.Farola;
   const resume = button(again.elements, 'Continuar expedición');
   assert.ok(resume, 'el inicio ofrece continuar');
-  assert.match(label(resume), /Bobina · oleada 2 de 12 · Pesadilla/);
+  assert.match(label(resume), /Bobina · oleada 2 de 30 · Pesadilla/);
   resume.onclick();
   assert.equal(F2.G.state, 'work', 'se retoma en el taller');
   assert.equal(F2.G.wave, 1);
@@ -1036,7 +1056,11 @@ test('guardado de partida: datos corruptos o imposibles no se continúan', () =>
   assert.ok(F.validRunSave(JSON.parse(JSON.stringify(good))));
   const bad = [
     (s) => (s.wave = 0),
-    (s) => (s.wave = 13),
+    (s) => (s.wave = 31),
+    (s) => (s.onward = 5),
+    (s) => (s.onward = 30),
+    (s) => ((s.wave = 12), (s.onward = 20)),
+    (s) => (s.onward = '10'),
     (s) => (s.kit = 'cohete'),
     (s) => (s.diff = 'facil'),
     (s) => (s.pending = 'bonus'),
@@ -1093,23 +1117,42 @@ test('guardado de partida: se borra al terminar, reiniciar o abandonar; salir la
   assert.equal(F.G.state, 'menu');
 });
 
-test('guardado de partida: el doble o nada elegido no se deshace saliendo', () => {
+test('guardado de partida: seguir tras un jefe no se deshace saliendo', () => {
   const first = loadGame();
   const F = first.sandbox.Farola;
   clearedFirstWave(F);
-  F.G.wave = 12;
-  F.G.runR.earned = 9;
-  F.bonusMenu();
-  button(first.elements, 'Jugar la oleada 13').onclick();
-  assert.equal(F.G.wave, 13);
-  assert.equal(F.loadRun().pending, 'bonus');
-  // Cerrar a media oleada 13 y continuar: vuelve a la 13, sin extraer.
+  clearWave(F, 10);
+  button(first.elements, 'Decidir si extraer').onclick();
+  button(first.elements, 'Seguir hacia el parque').onclick();
+  assert.equal(F.G.wave, 11);
+  assert.equal(F.loadRun().onward, 10);
+  // Cerrar a media oleada 11 y continuar: taller de la 10 ya sin extraer.
   const again = loadGame(first.storage);
+  const resume = button(again.elements, 'Continuar expedición');
+  assert.match(label(resume), /oleada 11 de 30/);
+  resume.onclick();
+  const F2 = again.sandbox.Farola;
+  assert.equal(F2.G.runR.onward, 10);
+  assert.equal(F2.mustDecide(), false);
+  assert.ok(button(again.elements, 'Seguir · Oleada 11'));
+});
+
+test('guardado de partida: un doble o nada de antes de la campaña larga retoma en el taller', () => {
+  const first = loadGame();
+  const F = first.sandbox.Farola;
+  clearedFirstWave(F);
+  const old = JSON.parse(JSON.stringify(F.runSnapshot('bonus')));
+  old.wave = 12;
+  delete old.onward;
+  assert.ok(F.validRunSave(old), 'se sigue aceptando');
+  const again = loadGame({ ...first.storage, [F.RUN_KEY]: JSON.stringify({ v: 1, ...old }) });
   const F2 = again.sandbox.Farola;
   F2.resumeRun();
-  assert.equal(F2.G.wave, 13);
-  assert.equal(F2.G.runR.bonus, true);
-  assert.equal(F2.G.state, 'play');
+  assert.equal(F2.G.state, 'work');
+  assert.equal(F2.G.wave, 12);
+  // Ya pasaba de la oleada 10: cuenta como haber seguido tras el Capataz.
+  assert.equal(F2.G.runR.onward, 10);
+  assert.ok(button(again.elements, 'Elegir contrato'), 'la 13 es la del contrato del parque');
 });
 
 /* ===== Taller aleatorio y mejoras nuevas ===== */
@@ -1621,4 +1664,101 @@ test('legados: la partida guardada recuerda el suyo, continuar no gasta otro y e
   assert.ok(Math.abs(again.fichaMult() - 1.5 * 1.25) < 1e-9, 'Pesadilla y Deuda de honor');
   assert.equal(F.validRunSave({ ...JSON.parse(first.storage.farolaRun1), legacy: 'inventado' }), false);
   assert.equal(F.validRunSave({ ...JSON.parse(first.storage.farolaRun1), legacy: null }), true);
+});
+
+/* ===== Campaña de 30 oleadas en tres actos ===== */
+
+test('campaña: tres actos de diez oleadas con jefe al final de cada uno', () => {
+  const F = loadGame().sandbox.Farola;
+  assert.equal(F.CAMPAIGN_WAVES, 30);
+  assert.deepEqual([1, 10, 11, 20, 21, 30].map(F.actOf), [1, 1, 2, 2, 3, 3]);
+  assert.deepEqual([1, 10, 11, 13, 29].map(F.actWave), [1, 10, 1, 3, 9]);
+  const bosses = [];
+  for (let w = 1; w <= 31; w++) if (F.bossWave(w)) bosses.push(w);
+  assert.deepEqual(bosses, [10, 20, 30]);
+  // Contratos en la 3, 6 y 9 de cada acto; caravana en la 8, 18 y 28.
+  for (const w of [3, 6, 9, 13, 16, 19, 23, 26, 29]) assert.ok(F.contractsAt(w), 'contrato en ' + w);
+  for (const w of [4, 10, 11, 20, 30, 31]) assert.equal(F.contractsAt(w), undefined, 'sin contrato en ' + w);
+  assert.deepEqual([3, 6, 9, 13, 29].map(F.contractScrap), [14, 18, 22, 22, 38]);
+});
+
+test('campaña: el jefe de cada acto aparece al final de su oleada', () => {
+  const F = loadGame().sandbox.Farola;
+  F.start('rogue', 0, 'marks', false, 'normal');
+  for (const [w, act] of [[10, 1], [20, 2], [30, 3]]) {
+    F.G.wave = w;
+    F.G.runR.bossDone = false;
+    F.G.left = 9;
+    const z = { x: 0, y: 0, r: 13, kind: 'normal', hp: 1, max: 1, sp: 1, col: '#fff', hit: 0, ph: 0 };
+    F.rogueEnemy(z);
+    assert.equal(z.boss, act, 'jefe del acto ' + act);
+    assert.equal(z.hp, F.BOSS_HP[act - 1]);
+  }
+  // Fuera de las oleadas de jefe no hay jefe.
+  F.G.wave = 12;
+  F.G.runR.bossDone = false;
+  F.G.left = 9;
+  const z = { x: 0, y: 0, r: 13, kind: 'normal', hp: 1, max: 1, sp: 1, col: '#fff', hit: 0, ph: 0 };
+  F.rogueEnemy(z);
+  assert.ok(!z.boss);
+  assert.ok(F.BOSS_HP[0] < F.BOSS_HP[1] && F.BOSS_HP[1] < F.BOSS_HP[2], 'de menos a más');
+});
+
+test('campaña: tras el primer jefe se extrae ×1 o se sigue arriesgando la mitad', () => {
+  const { sandbox, elements } = loadGame();
+  const F = sandbox.Farola;
+  F.start('rogue', 0, 'marks', false, 'normal');
+  F.G.runR.earned = 12;
+  clearWave(F, 10);
+  assert.equal(F.G.runR.earned, 12 + 1 + 4, 'la oleada del jefe paga 1 + 4');
+  assert.equal(F.G.state, 'work');
+  assert.equal(F.mustDecide(), true);
+  button(elements, 'Decidir si extraer').onclick();
+  assert.match(label(button(elements, 'Extraer')), /17 fichas/);
+  // Seguir: desde ahora caer cobra la mitad.
+  button(elements, 'Seguir hacia el parque').onclick();
+  assert.equal(F.G.runR.onward, 10);
+  assert.equal(F.G.wave, 11);
+  assert.equal(F.stakeNow(), Math.round(17 * F.ONWARD_LOSS));
+  const bank = F.META.bank;
+  F.rogueFail();
+  assert.equal(F.META.bank, bank + 9, 'cae en el parque: la mitad de 17, redondeada');
+  assert.equal(F.META.wins, 0);
+});
+
+test('campaña: extraer tras el segundo jefe paga ×1,25 y no cuenta como victoria', () => {
+  const { sandbox, elements } = loadGame();
+  const F = sandbox.Farola;
+  F.start('rogue', 0, 'marks', false, 'normal');
+  F.G.runR.onward = 10;
+  F.G.runR.earned = 35;
+  clearWave(F, 20);
+  button(elements, 'Decidir si extraer').onclick();
+  const bank = F.META.bank;
+  button(elements, 'Extraer').onclick();
+  assert.equal(F.META.bank, bank + Math.round(40 * 1.25));
+  assert.equal(F.META.wins, 0, 'solo ganar la expedición entera es victoria');
+  assert.equal(F.META.nights, 0, 'y solo eso abre la noche siguiente');
+  assert.equal(F.META.best, 20);
+  assert.equal(F.loadRun(), null, 'cobrar borra la partida guardada');
+});
+
+test('campaña: superar la oleada 30 gana la expedición, paga ×1,5 y abre la noche', () => {
+  const F = loadGame().sandbox.Farola;
+  F.start('rogue', 0, 'marks', false, 'normal');
+  F.G.runR.onward = 20;
+  F.G.runR.earned = 50;
+  clearWave(F, 30);
+  assert.equal(F.G.state, 'royal');
+  assert.equal(F.META.bank, Math.round(55 * 1.5));
+  assert.equal(F.META.wins, 1);
+  assert.equal(F.META.nights, 1);
+  assert.equal(F.META.best, 30);
+});
+
+test('campaña: el récord admite hasta la oleada 30', () => {
+  const { sandbox } = loadGame({ farolaRogue3: metaWith({ best: 27 }) });
+  assert.equal(sandbox.Farola.META.best, 27);
+  const capped = loadGame({ farolaRogue3: metaWith({ best: 99 }) }).sandbox.Farola;
+  assert.equal(capped.META.best, 30);
 });

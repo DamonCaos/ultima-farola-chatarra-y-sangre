@@ -205,6 +205,14 @@ export function bounceOff(b: Bullet, o: { x: number; y: number; r: number }) {
   b.mx = b.my = undefined;
 }
 /* ===== Bucle de juego (delta-time) ===== */
+/* Escalado tardío del daño por contacto y del ácido del jefe. En las
+   clásicas sin final sigue siendo exponencial desde la oleada 10; en
+   la expedición (30 oleadas, mejoras con techo) crece en línea hasta
+   ×1,5 en la 30, o llegar al infierno sería un muro. */
+export function lateHit() {
+  const k = Math.max(0, G.wave - 10);
+  return G.runR ? 1 + 0.025 * k : Math.pow(1.07, k);
+}
 export function update(dt: number) {
   tickAnim(dt);
   updateLamp(dt);
@@ -269,7 +277,12 @@ export function update(dt: number) {
         : Math.max(0.24, 1 - G.wave * 0.055);
     if (G.runR && G.runR.bursts.includes(G.left) && G.left > 3 && !G.fx.flank) {
       G.runR.bursts = G.runR.bursts.filter((b) => b !== G.left);
-      G.fx.flank = { t: 1.15, n: 2 + Math.floor(G.wave / 3) + (G.runR.diff === 'pesadilla' ? 1 : 0) };
+      // Tope en la oleada 15: más allá, la entrada por los flancos
+      // sería un muro de cuerpos imposible de leer.
+      G.fx.flank = {
+        t: 1.15,
+        n: 2 + Math.floor(Math.min(G.wave, 15) / 3) + (G.runR.diff === 'pesadilla' ? 1 : 0),
+      };
       G.fx.msg = { t: 1.1, n: '¡Entran por los flancos!', col: '#ff9c76' };
       beep(320, 0.18, 'square', 0.06);
     }
@@ -455,7 +468,7 @@ export function update(dt: number) {
     q.t -= dt;
     if (Math.hypot(q.x - G.p.x, q.y - G.p.y) < 17) {
       if (!(G.fx.escudo > 0 || G.fx.dios > 0 || G.fx.inv > 0)) {
-        G.p.hp -= 14 * G.p.arm * Math.pow(1.07, Math.max(0, G.wave - 10));
+        G.p.hp -= 14 * G.p.arm * lateHit();
         G.shake = 8;
       }
       return false;
@@ -613,7 +626,7 @@ export function update(dt: number) {
           (underLamp(G.p) ? 0.82 : 1) *
           (G.runR && G.runR.diff === 'pesadilla' ? 1.25 : 1) *
           G.p.arm *
-          Math.pow(1.07, Math.max(0, G.wave - 10)) *
+          lateHit() *
           dt;
         G.shake = 6;
       }

@@ -28,6 +28,7 @@ import {
   rogueDash,
   restoreRun,
 } from './expedition';
+import { ACT_NAMES, actOf, romanAct } from './campaign';
 import { dropRun, loadRun, type RunSave } from './runsave';
 import { fadeFromBlack, teachWave } from './render';
 import { CU, G, R, S, SAVE_V, SIEGE_COUNT, TAU, c, db, menu, pz, s, storeSave, xo, xu } from './state';
@@ -774,7 +775,14 @@ export function next() {
   }
   if (G.wave % 10 == 1) {
     ground();
-    if (G.wave > 1) G.fx.msg = { t: 2.5, n: ['La calle', 'El parque', 'El infierno'][th()], col: '#ffd27a' };
+    if (G.wave > 1) {
+      const place = ACT_NAMES[th()];
+      G.fx.msg = {
+        t: 2.5,
+        n: G.runR ? 'Acto ' + romanAct(actOf(G.wave)) + ' · ' + place : place,
+        col: '#ffd27a',
+      };
+    }
   }
   G.left = G.runR ? rogueCount() : siege() ? SIEGE_COUNT : 8 + G.wave * 3;
   G.spawnT = 0;

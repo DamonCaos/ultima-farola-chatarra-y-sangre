@@ -15,6 +15,7 @@ import {
   paintRogue,
   renderHUD,
 } from './expedition';
+import { BOSS_NAMES } from './campaign';
 import { update } from './loop';
 import {
   CORPSE_TIME,
@@ -838,7 +839,8 @@ export function draw(dt: number) {
     x.font = '900 11px system-ui';
     x.textAlign = 'center';
     x.fillStyle = fury ? '#ffc46b' : '#ffb0a0';
-    x.fillText(fury ? 'EL CAPATAZ · FURIA' : 'EL CAPATAZ', G.VW / 2, 100);
+    const name = (BOSS_NAMES[(bz.boss || 1) - 1] || BOSS_NAMES[0]).toUpperCase();
+    x.fillText(fury ? name + ' · FURIA' : name, G.VW / 2, 100);
   }
   db.style.opacity = String(G.fx.dcd > 0 ? 0.35 : 1);
   if (G.flash > 0) {

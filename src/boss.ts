@@ -35,14 +35,14 @@ const nightmare = () => G.runR?.diff === 'pesadilla';
 /* Daño de la carga si te pilla: fuerte y con empuje, pero un solo
    golpe telegrafiado, no un fundido de vida por contacto. */
 export function bossChargeDamage() {
-  if (G.runR) return (G.wave >= 13 ? 28 : 24) * (nightmare() ? 1.25 : 1);
+  if (G.runR) return 24 * (nightmare() ? 1.25 : 1);
   return 18 + Math.min(12, G.wave * 0.8);
 }
 
-/* Mini-horda del rugido: 5 cuerpos (3 normales y 2 rápidos),
-   7 en Pesadilla y uno más en la oleada 13. */
+/* Mini-horda del rugido: 5 cuerpos (3 normales y 2 rápidos), 7 en
+   Pesadilla. (El extra de la oleada 13 se fue con el doble o nada.) */
 export function bossMiniHordeSize() {
-  return (nightmare() ? 7 : 5) + (G.runR && G.wave >= 13 ? 1 : 0);
+  return nightmare() ? 7 : 5;
 }
 
 function steam(z: Zombie, n: number, col: string) {
