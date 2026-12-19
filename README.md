@@ -1,6 +1,6 @@
 # Última farola · Chatarra y sangre
 
-![Captura del juego: la farola encendida en el centro, zombis acercándose y el HUD de la oleada 1](docs/captura.jpg)
+![Captura del juego: el soldado dispara con la linterna del rifle junto a la farola, un zombi cae abatido y otros se acercan entre la sangre del asedio](docs/captura.jpg)
 
 *La captura es anterior al set de sprites ilustrados oscuros; pendiente de renovar.*
 
