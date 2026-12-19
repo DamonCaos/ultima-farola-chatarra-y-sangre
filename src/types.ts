@@ -131,6 +131,11 @@ export interface Bullet extends Vec {
   seen: Set<Zombie>;
   boom?: boolean;
   dead?: number;
+  // Solo dibujo: altura del cañón sobre la línea de tiro y boca del
+  // arma (en coordenadas lógicas) desde la que empieza a verse.
+  hz?: number;
+  mx?: number;
+  my?: number;
 }
 
 export interface Particle extends Vec {

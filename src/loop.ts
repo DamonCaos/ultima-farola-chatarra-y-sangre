@@ -286,17 +286,19 @@ export function update(dt: number) {
     G.p.a = Math.atan2(t.y - G.p.y, t.x - G.p.x);
     if (G.p.cd <= 0) {
       G.p.cd = G.fx.mini > 0 ? G.p.rate / 3.5 : G.p.rate;
+      // Al apretar el gatillo el soldado ya mira al blanco: las balas
+      // salen de la boca del arma que se ve (solo dibujo).
+      G.p.va = G.p.a;
+      const m = playerMuzzle(G.fx.gigante > 0 ? 38 : 15);
       for (let i = 0; i < G.p.shots; i++)
         shoot(
           G.p.a + (i - (G.p.shots - 1) / 2) * 0.15,
           G.fx.fuego > 0 || (G.p.gren && ++G.p.n % Math.max(2, 9 - G.p.gren) == 0),
+          m,
         );
       beep(220, 0.07, 'square', 0.025);
       sfxShot();
-      if (fxOn()) {
-        const m = playerMuzzle(G.fx.gigante > 0 ? 38 : 15);
-        fx({ t: 'shot', x: m.x, y: m.y, a: G.p.a });
-      }
+      if (fxOn()) fx({ t: 'shot', x: m.x, y: m.y, a: G.p.a });
     }
   }
   if (G.fx.nova > 0 && (G.fx.nt = (G.fx.nt || 0) - dt) <= 0) {
@@ -464,6 +466,7 @@ export function update(dt: number) {
         vy: Math.sin(a) * 560,
         n: G.p.pierce,
         seen: new Set(),
+        hz: playerMuzzle(14).hz, // los clones disparan a su altura
       });
     }
   }

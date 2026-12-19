@@ -738,3 +738,24 @@ test('apuntar: el soldado gira entero y la punta del rifle está en la línea de
     assert.ok(m.hz > 10, 'el cañón va a la altura del pecho');
   }
 });
+
+test('balas: salen del cañón al dibujarse, pero colisionan desde el jugador como siempre', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  F.G.p = { x: 300, y: 300, a: 0.4, va: 0.4, mvx: 0, mvy: 0, gait: 0, gaitAmt: 0, cd: 0, rate: 0.3, pierce: 0 };
+  F.G.fx = { mini: 0, gigante: 0 };
+  F.G.B = [];
+  const m = F.playerMuzzle(15);
+  F.shoot(0.4, false, m);
+  F.shoot(1.5);
+  const [b, c] = F.G.B;
+  // Mecánica intacta: misma salida y velocidad que antes.
+  assert.ok(Math.abs(b.x - (300 + Math.cos(0.4) * 16)) < 1e-9 && Math.abs(b.vx - Math.cos(0.4) * 560) < 1e-9);
+  // Dibujo: a la altura del cañón y visible desde la boca del arma.
+  assert.equal(b.hz, m.hz);
+  assert.equal(b.mx, m.x);
+  assert.equal(b.my, m.y + m.hz);
+  // Los disparos sin apuntar (nova, tormenta...) van a la altura del arma, sin boca.
+  assert.ok(c.hz > 10);
+  assert.equal(c.mx, undefined);
+});

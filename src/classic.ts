@@ -3,7 +3,7 @@ import { fx, fxOn } from './fxbus';
 import { BOSS_FURY } from './boss';
 import { hint, siege, siegeEntry } from './core';
 import { home, rogueEnemy, rogueKill } from './expedition';
-import { beep, screen } from './sprites';
+import { beep, playerMuzzle, screen } from './sprites';
 import { G, R, SIEGE_COUNT, TAU, loadSave, menu, s, storeSave } from './state';
 import type { MenuOption, ShopItem, ClassicSave, Vec, Zombie } from './types';
 
@@ -464,7 +464,11 @@ export function spawn() {
     );
   G.Z.push(z);
 }
-export function shoot(a: number, boom?: boolean) {
+/* Disparo del soldado. Colisiona desde el jugador como siempre; solo
+   el dibujo va a la altura del cañón y, si se da la boca del arma
+   (disparo apuntado), no se ve hasta salir de ella. */
+export function shoot(a: number, boom?: boolean, muzzle?: { x: number; y: number; hz: number }) {
+  const hz = muzzle ? muzzle.hz : playerMuzzle(G.fx.gigante > 0 ? 38 : 15).hz;
   G.B.push({
     x: G.p.x + Math.cos(a) * 16,
     y: G.p.y + Math.sin(a) * 16,
@@ -473,5 +477,8 @@ export function shoot(a: number, boom?: boolean) {
     n: G.p.pierce,
     seen: new Set(),
     boom,
+    hz,
+    mx: muzzle?.x,
+    my: muzzle ? muzzle.y + muzzle.hz : undefined,
   });
 }

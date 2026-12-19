@@ -669,18 +669,31 @@ export function draw(dt: number) {
     x.restore();
   }
   for (const b of G.B) {
+    // Las del soldado vuelan a la altura del cañón y no se ven hasta
+    // salir de la boca del arma; la estela no pasa de ella.
+    let t1 = 0.04,
+      t2 = 0.028;
+    if (b.mx !== undefined && b.my !== undefined) {
+      const sp = Math.hypot(b.vx, b.vy) || 1,
+        along = ((b.x - b.mx) * b.vx + (b.y - b.my) * b.vy) / sp;
+      if (along <= 0) continue;
+      t1 = Math.min(t1, along / sp);
+      t2 = Math.min(t2, along / sp);
+    }
+    const bx = b.x,
+      by = b.y - (b.hz || 0);
     x.lineCap = 'round';
     x.strokeStyle = b.boom ? '#ff6a2a55' : '#ffe7a044';
     x.lineWidth = b.boom ? 9 : 6;
     x.beginPath();
-    x.moveTo(b.x, b.y);
-    x.lineTo(b.x - b.vx * 0.04, b.y - b.vy * 0.04);
+    x.moveTo(bx, by);
+    x.lineTo(bx - b.vx * t1, by - b.vy * t1);
     x.stroke();
     x.strokeStyle = b.boom ? '#ff8a3c' : '#fff0bc';
     x.lineWidth = b.boom ? 4.5 : 2.4;
     x.beginPath();
-    x.moveTo(b.x, b.y);
-    x.lineTo(b.x - b.vx * 0.028, b.y - b.vy * 0.028);
+    x.moveTo(bx, by);
+    x.lineTo(bx - b.vx * t2, by - b.vy * t2);
     x.stroke();
   }
   x.globalCompositeOperation = 'source-over';
