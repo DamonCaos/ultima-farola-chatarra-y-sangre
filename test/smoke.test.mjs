@@ -219,7 +219,7 @@ test('animación: el paso avanza con la distancia y se funde a reposo', () => {
   F.advanceGait(e, 1 / 60, F.GAIT.player, 0, 0);
   const gait0 = e.gait;
   // Recorre media zancada: la fase avanza media vuelta, no por reloj.
-  for (let i = 0; i < 30; i++) { e.x += F.GAIT.player.stride / 60; F.advanceGait(e, 1 / 60, F.GAIT.player, 0, 0); }
+  for (let i = 0; i < 15; i++) { e.x += F.GAIT.player.stride / 30; F.advanceGait(e, 1 / 60, F.GAIT.player, 0, 0); }
   assert.ok(e.gait - gait0 > Math.PI * .8, `fase avanzada: ${e.gait - gait0}`);
   assert.ok(e.gaitAmt > .5, 'a plena marcha la amplitud sube');
   // Al parar, la amplitud se funde a reposo sin corte brusco.
@@ -707,24 +707,34 @@ test('efectos: nacer a la vista marca la salida del suelo; fuera, no', () => {
   F.onFx(null);
 });
 
-test('apuntar: la punta del rifle sigue al cuerpo entero, sin cañón suelto', () => {
+test('apuntar: el soldado gira entero y la punta del rifle está en la línea de tiro', () => {
   const { sandbox } = loadGame();
   const F = sandbox.window.Farola;
-  F.G.p = { x: 400, y: 400, a: 0, va: 0, mvx: 0, mvy: 0, gait: 0, gaitAmt: 0 };
+  F.G.p = { x: 400, y: 400, a: 0, va: 0, mvx: 0, mvy: 0, gait: 0, gaitAmt: 0, cd: 0, rate: 0.3 };
   F.G.fx = { mini: 0 };
   const der = F.playerMuzzle(15);
   assert.ok(der.x > 400 + 20, 'apuntando a la derecha, el arma queda a la derecha');
   F.G.p.va = Math.PI;
   const izq = F.playerMuzzle(15);
   assert.ok(izq.x < 400 - 20, 'apuntando a la izquierda, a la izquierda');
-  assert.ok(Math.abs(izq.y - der.y) < 1, 'simétrico al voltear');
+  // El rifle va al hombro derecho: de espaldas a la cámara queda un pelo más alto.
+  assert.ok(Math.abs(izq.y - der.y) < 3, 'casi simétrico al voltear');
   F.G.p.va = -Math.PI / 2 + 0.05;
   const arriba = F.playerMuzzle(15);
   F.G.p.va = Math.PI / 2 - 0.05;
   const abajo = F.playerMuzzle(15);
   assert.ok(arriba.y < der.y - 10, 'apuntando arriba, la punta sube');
   assert.ok(abajo.y > der.y + 10, 'apuntando abajo, baja');
-  // El cañón dibujado se inclina hacia el objetivo, con tope.
-  assert.ok(arriba.ba < -0.5 && arriba.ba > -0.81, 'inclinado hacia arriba, sin tumbarse');
-  assert.ok(abajo.ba > 0.4 && abajo.ba < 0.63, 'inclinado hacia abajo, sin tumbarse');
+  // En cualquier dirección, la punta cae sobre la línea de tiro
+  // (desde el jugador, subida `hz`): el cañón apunta donde va la bala.
+  for (let a = -3; a <= 3; a += 0.5) {
+    F.G.p.va = a;
+    const m = F.playerMuzzle(15);
+    const dx = m.x - 400,
+      dy = m.y + m.hz - 400;
+    const off = Math.abs(dx * Math.sin(a) - dy * Math.cos(a));
+    assert.ok(off < 2.5, `a=${a}: punta a ${off.toFixed(2)} px de la línea`);
+    assert.ok(dx * Math.cos(a) + dy * Math.sin(a) > 15, 'la punta va por delante del cuerpo');
+    assert.ok(m.hz > 10, 'el cañón va a la altura del pecho');
+  }
 });

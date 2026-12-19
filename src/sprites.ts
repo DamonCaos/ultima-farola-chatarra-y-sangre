@@ -2,6 +2,15 @@ import { OPTS, audioOut } from './settings';
 import { snapCamera, worldSize } from './camera';
 import { confirmLeave, runSummary, settingsScreen } from './menus';
 import { GAIT, frameIndex, lungePose, poseFor, spriteScale } from './anim';
+import {
+  SOLDIER_FOOT,
+  SOLDIER_H,
+  SOLDIER_W,
+  type SoldierInput,
+  drawSoldier,
+  soldierTip,
+  solveSoldier,
+} from './soldier';
 import { SHOP, SV, blood, th } from './classic';
 import { beginEncounter, circle, clearHints, showEncounter, showNextHint, siege } from './core';
 import {
@@ -22,9 +31,10 @@ import type { GameMode, KitId, Difficulty, MenuOption, Vec, Zombie } from './typ
 
 /* ===== Sprites (assets/sprites) =====
    Rediseño arcade lateral: escenario, farola, cajas, chatarra y
-   caravana ilustrados oscuros; personaje y zombis en pixel art
-   lateral mirando a la derecha, con frames de verdad recortados
-   de la hoja (sufijo -ms). Un sprite lateral solo mira a
+   caravana ilustrados oscuros; zombis en pixel art lateral mirando
+   a la derecha, con frames de verdad recortados de la hoja (sufijo
+   -ms). El soldado ya no es una hoja: se dibuja desde su esqueleto
+   en soldier.ts y gira entero hacia donde apunta. Un sprite lateral solo mira a
    izquierda/derecha, así que la dirección en arena se lee con
    volteo horizontal según la componente x, inclinación y escala
    según la componente y (profundidad ±8 %, anim.ts) y orden de
@@ -33,7 +43,6 @@ import type { GameMode, KitId, Difficulty, MenuOption, Vec, Zombie } from './typ
    sets anteriores (ilustrado y pixel tres cuartos) quedan en el
    repo por si se revierte. */
 const MS: Record<string, number> = {
-  player: 3,
   zom: 4,
   'zom-fast': 4,
   'zom-brute': 3,
@@ -145,6 +154,8 @@ export interface ActorSpec {
   flash?: { img: HTMLCanvasElement; a: number };
   // Parte visible al salir del suelo (0-1); con Phaser recorta el sprite.
   rise?: number;
+  // Lienzo que cambia cada fotograma (el soldado): hay que refrescarlo.
+  dynamic?: boolean;
   pre: Prim[];
   post: Prim[];
 }
@@ -291,110 +302,73 @@ export function zombie(z: Zombie, col: string, dead = -1) {
   const s = zombieSpec(z, col, dead);
   if (s) drawSpec(x, s);
 }
-/* Apuntar con el cuerpo entero: el sprite (de perfil, rifle en
-   horizontal) se inclina hacia la altura del objetivo girando sobre
-   la cadera, en vez de pintar un cañón suelto que gira aparte.
-   Más allá de AIM_UP/AIM_DOWN no se tuerce más (un soldado tumbado
-   no se lee); el disparo y la linterna siguen yendo al objetivo. */
-const AIM_UP = 0.8,
-  AIM_DOWN = 0.62,
-  AIM_GAIN = 0.9;
-/* Punta del rifle en cada fotograma (píxeles de la hoja de 108×96). */
-const TIP: Record<string, [number, number]> = {
-  'player-ms0': [105, 30],
-  'player-ms1': [107, 29.5],
-  'player-ms2': [106, 47.5],
-};
-function playerPose(o: Vec, va: number, r: number) {
-  const pose = poseFor(G.p, GAIT.player, G.now, 0),
-    k = r / 15;
-  // En movimiento, frames de avance; quieto apuntando, la pose
-  // agachada de tiro de la hoja.
-  const moving = (G.p.gaitAmt || 0) > 0.18;
-  const key = 'player-ms' + (moving ? frameIndex(G.p.gait || 0, 2, G.p.gaitAmt || 0) : 2);
-  const depth = spriteScale(o.y),
-    flip = Math.cos(va) < 0 ? -1 : 1;
-  // Altura del objetivo respecto al frente (+ abajo, − arriba).
-  const elev = Math.atan2(Math.sin(va), Math.abs(Math.cos(va)));
-  const tilt = Math.max(-AIM_UP, Math.min(AIM_DOWN, elev * AIM_GAIN));
-  const fy = o.y + r * 0.95,
-    h = Math.round(r * 4.5 * (G.fx.mini > 0 ? 1.1 : 1) * depth),
-    w = Math.round((h * 108) / 96);
-  const rot =
-    pose.roll * 0.4 + flip * tilt + Math.max(-0.08, Math.min(0.08, ((G.p.mvx || 0) / 150) * 0.08)) * flip;
-  // Apuntando abajo se encoge un pelo; arriba se estira.
-  const sy = pose.scaleH * (1 - Math.sin(tilt) * 0.05),
-    sx = flip * pose.scaleW;
-  // Gira sobre la cadera, no sobre los pies (se caería de espaldas)
-  // ni sobre el pecho (los pies se despegarían de la sombra).
-  const hp = h * 0.26 * sy,
-    px = o.x + Math.round(pose.sway * 0.5 * k),
-    py = fy + Math.round(pose.bob * 0.6 * k) - hp;
+/* El soldado (soldier.ts) se dibuja cada fotograma desde su
+   esqueleto: entrada común para el sprite y para la punta del rifle. */
+function soldierInput(va: number): SoldierInput {
   return {
-    pose,
-    key,
-    flip,
-    depth,
-    fy,
-    h,
-    w,
-    rot,
-    sx,
-    sy,
-    x: px - hp * Math.sin(rot),
-    y: py + hp * Math.cos(rot),
+    aim: va,
+    mvx: G.p.mvx || 0,
+    mvy: G.p.mvy || 0,
+    gait: G.p.gait || 0,
+    amt: G.p.gaitAmt || 0,
+    // Retroceso: máximo justo al disparar y se recupera enseguida.
+    recoil: G.p.rate ? Math.max(0, Math.min(1, (G.p.cd - G.p.rate * 0.55) / (G.p.rate * 0.45))) : 0,
+    t: G.now,
   };
 }
-/* Dónde está la punta del rifle de verdad (sprite girado y
-   volteado), para que el fogonazo, los casquillos y el cono de
-   linterna nazcan del arma y no del centro del personaje. `ba` es
-   hacia dónde apunta el cañón dibujado. */
+/* Escala del soldado en pantalla: radio, profundidad y Mini. */
+function soldierScale(o: Vec, r: number) {
+  return (r / 15) * spriteScale(o.y) * (G.fx.mini > 0 ? 1.1 : 1);
+}
+/* Dónde está la punta del rifle de verdad, para que el fogonazo,
+   los casquillos, la linterna y las balas nazcan del arma. `hz` es
+   la altura del cañón sobre la línea de tiro lógica: las balas se
+   pintan esa altura por encima de donde colisionan. */
 export function playerMuzzle(r = 15) {
-  const va = G.p.va ?? G.p.a,
-    P = playerPose(G.p, va, r),
-    t = TIP[P.key];
-  const lx = ((t[0] - 54) / 108) * P.w,
-    ly = ((t[1] - 96) / 96) * P.h;
-  const ax = lx * P.sx,
-    ay = ly * P.sy,
-    c = Math.cos(P.rot),
-    n = Math.sin(P.rot);
+  const va = G.p.va ?? G.p.a;
+  solveSoldier(soldierInput(va));
+  const k = soldierScale(G.p, r),
+    t = soldierTip(k),
+    fy = G.p.y + r * 0.95;
   return {
-    x: P.x + ax * c - ay * n,
-    y: P.y + ax * n + ay * c,
-    flip: P.flip,
-    depth: P.depth,
-    h: P.h,
+    x: G.p.x + t.x,
+    y: fy + t.y,
+    hz: t.lift - r * 0.95,
+    flip: Math.cos(va) < 0 ? -1 : 1,
+    depth: spriteScale(G.p.y),
     va,
-    ba: P.flip > 0 ? P.rot : Math.PI + P.rot,
+    ba: va,
   };
 }
 export function bodySpec(o: Vec, a: number, r: number, alpha = 1): ActorSpec | null {
-  const va = o === G.p ? (G.p.va ?? a) : a,
-    P = playerPose(o, va, r);
-  const i = IMG[P.key];
-  if (!i || !i.width) return null;
+  const va = o === G.p ? (G.p.va ?? a) : a;
+  const img = drawSoldier(soldierInput(va), G.fx.mini > 0 ? 'rgba(255,177,59,.35)' : '');
+  if (!img) return null;
+  if (!KEY.has(img)) KEY.set(img, 'soldier');
+  const k = soldierScale(o, r),
+    fy = o.y + r * 0.95;
   return {
-    img: tinted(i, G.fx.mini > 0 ? 'rgba(255,177,59,.35)' : ''),
+    img,
     pixel: true,
-    x: P.x,
-    y: P.y,
-    w: P.w,
-    h: P.h,
-    rot: P.rot,
-    sx: P.sx,
-    sy: P.sy,
+    dynamic: true,
+    x: o.x,
+    y: fy + SOLDIER_FOOT * k,
+    w: SOLDIER_W * k,
+    h: SOLDIER_H * k,
+    rot: 0,
+    sx: 1,
+    sy: 1,
     alpha,
-    depth: P.fy,
+    depth: fy,
     pre: [
       {
         t: 'ellipse',
-        x: o.x + 2,
-        y: P.fy,
-        rx: r * 1.05 * P.pose.shadow * P.depth,
-        ry: r * 0.42 * P.pose.shadow,
+        x: o.x + 1,
+        y: fy,
+        rx: r * 1.0 * spriteScale(o.y),
+        ry: r * 0.42,
         c: 0,
-        a: P.pose.shadowA,
+        a: 0.42,
       },
     ],
     post: [],

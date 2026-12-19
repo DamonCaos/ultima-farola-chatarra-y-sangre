@@ -163,6 +163,7 @@ export function bootPhaser(): boolean {
     }
     /* Un sprite (más destello y formas) por actor, reutilizados entre
        fotogramas; los que sobran se ocultan. */
+    private fresh = new Map<string, number>();
     private syncActors(list: ActorSpec[]) {
       for (let i = 0; i < list.length; i++) {
         const s = list[i];
@@ -171,6 +172,12 @@ export function bootPhaser(): boolean {
         if (!key) {
           this.hide(slot);
           continue;
+        }
+        // Lienzo dibujado este fotograma (el soldado): se refresca una
+        // vez aunque lo usen también los clones.
+        if (s.dynamic && this.fresh.get(key) !== this.game.loop.frame) {
+          this.fresh.set(key, this.game.loop.frame);
+          (this.textures.get(key) as Phaser.Textures.CanvasTexture).refresh();
         }
         place(slot.sprite.setTexture(key), s, s.alpha, s.depth);
         // Saliendo del suelo: solo se ve la parte de arriba, hundida.

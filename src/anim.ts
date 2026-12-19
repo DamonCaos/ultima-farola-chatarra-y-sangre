@@ -23,6 +23,9 @@ export interface Gait {
   ref: number; // velocidad a la que el ciclo va a plena amplitud
   lunge: number; // embestida al atacar, px
   irregular: number; // arrastre desigual (0 = paso regular)
+  // Acortamiento del suelo en vertical (vista 3/4): el soldado mide
+  // su zancada en unidades de su modelo, así no patina al subir/bajar.
+  ky?: number;
 }
 
 /* Cada tipo camina como es: el rápido, pasos cortos y nerviosos con
@@ -31,7 +34,10 @@ export interface Gait {
    Apagador casi desliza; el normal arrastra con variación propia. */
 export const GAIT: Record<ZombieKind | 'player', Gait> = {
   player: {
-    stride: 104,
+    // Ciclo (dos pasos) en unidades del modelo del soldado: casa con
+    // su media zancada (soldier.ts) para que los pies apenas patinen.
+    stride: 72,
+    ky: 0.6,
     sway: 2.6,
     roll: 0.055,
     bob: 3.0,
@@ -221,7 +227,8 @@ export function advanceGait(e: Ent, dt: number, g: Gait, face: number, seed: num
     // Arrastre irregular: la fase avanza a tirones según la semilla,
     // para que dos zombis iguales no caminen sincronizados.
     const uneven = 1 + g.irregular * Math.sin((e.gait || 0) * 0.5 + seed * 3.1);
-    e.gait = (e.gait || 0) + (dist / g.stride) * TAU * uneven;
+    const run = g.ky ? Math.min(Math.hypot(dx, dy / g.ky), (340 * dt + 3) / g.ky) : dist;
+    e.gait = (e.gait || 0) + (run / g.stride) * TAU * uneven;
     e.va = turnToward(e.va ?? face, face, g.turn, dt);
   }
   const target = frozen ? e.gaitAmt || 0 : clamp((e.spd || 0) / g.ref, 0, 1);
