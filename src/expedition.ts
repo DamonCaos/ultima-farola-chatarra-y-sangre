@@ -50,12 +50,16 @@ export const CONTRACTS: Record<number, [string, string, string][]> = {
     ['swarm', 'La avalancha', 'Una masa de rápidos y blindados. +22 chatarra al ganar.'],
   ],
 };
+// Noches que hay (ver NIGHTS más abajo). Va antes de rootMeta(), que se
+// ejecuta al cargar el módulo y lo necesita ya definido.
+export const MAX_NIGHT = 5;
 export function rootMeta(): Meta {
   const base: Meta = {
     bank: 0,
     best: 0,
     opened: { marks: true, coil: false, drone: false, keeper: false },
     wins: 0,
+    nights: 0,
   };
   const d = loadSave<Meta & Record<string, unknown>>(
     'farolaRogue3',
@@ -68,6 +72,8 @@ export function rootMeta(): Meta {
     bank: Math.max(0, Math.floor(d.bank)),
     best: Math.max(0, Math.min(13, Math.floor(d.best))),
     wins: Number.isFinite(d.wins) ? Math.max(0, Math.floor(d.wins)) : 0,
+    // Guardados anteriores a las Noches no traen el campo: empiezan en 0.
+    nights: Number.isFinite(d.nights) ? Math.max(0, Math.min(MAX_NIGHT, Math.floor(d.nights as number))) : 0,
     opened: { marks: true, coil: !!d.opened.coil, drone: !!d.opened.drone, keeper: !!d.opened.keeper },
   };
 }
@@ -75,10 +81,53 @@ export const META: Meta = rootMeta();
 export function saveR() {
   storeSave('farolaRogue3', META);
 }
-export function newRun(kit: KitId, practice: boolean, diff: Difficulty | undefined): Run {
+/* ===== Noches =====
+   Escalones de dificultad que se desbloquean al ganar una expedición:
+   ganar en la noche N abre la N+1. Cada noche suma su regla a las de
+   las anteriores y paga un 20 % más de fichas. Sin noche (0), todo es
+   exactamente el juego base. Ninguna regla gasta RNG de más.
+   (MAX_NIGHT está arriba: rootMeta() lo usa al cargar el módulo.) */
+export const NIGHTS: [string, string][] = [
+  ['Sin noche', 'El juego base.'],
+  ['Mecha corta', 'La luz drena un 20 % más y puede bajar hasta el 10 %.'],
+  ['Apagadores tempranos', 'El Apagador aparece desde la oleada 3.'],
+  ['Horda espesa', 'Un 15 % más de zombis en cada oleada.'],
+  ['Carne dura', 'Los zombis tienen un 12 % más de vida.'],
+  ['Reloj corto', 'La bomba de la oleada 4 tiene 12 segundos menos.'],
+];
+export function night() {
+  return G.runR?.night || 0;
+}
+export function fichaFactor(diff: string, n: number) {
+  return (diff === 'pesadilla' ? 1.5 : 1) * (1 + 0.2 * n);
+}
+export function nightRules(n: number) {
+  return NIGHTS.slice(1, n + 1).map(([name]) => name);
+}
+/* Suelo de la luz: 16 % en el juego base, 10 % desde la Noche 1. */
+export function lightFloor() {
+  return night() >= 1 ? 10 : 16;
+}
+export function nightDrain() {
+  return night() >= 1 ? 1.2 : 1;
+}
+export function dimmerWave() {
+  return night() >= 2 ? 3 : 6;
+}
+export function nightHorde() {
+  return night() >= 3 ? 1.15 : 1;
+}
+export function nightHp() {
+  return night() >= 4 ? 1.12 : 1;
+}
+export function nightBombCut() {
+  return night() >= 5 ? 12 : 0;
+}
+export function newRun(kit: KitId, practice: boolean, diff: Difficulty | undefined, nightN = 0): Run {
   return {
     kit,
     practice,
+    night: practice ? 0 : Math.max(0, Math.min(MAX_NIGHT, nightN)),
     diff: diff || G.diffSel,
     bursts: [],
     bossDone: false,
@@ -120,7 +169,7 @@ export function rank(k: string) {
   return G.runR?.lvl[k] || 0;
 }
 export function fichaMult() {
-  return G.runR && G.runR.diff === 'pesadilla' ? 1.5 : 1;
+  return G.runR ? fichaFactor(G.runR.diff, G.runR.night || 0) : 1;
 }
 export function diffF() {
   return G.runR && G.runR.diff === 'pesadilla' ? 1.22 : 1;
@@ -190,7 +239,7 @@ export function pickKit(practice: boolean) {
             pickKit(false);
             return;
           }
-          start('rogue', 0, k, practice);
+          start('rogue', 0, k, practice, G.diffSel, undefined, practice ? 0 : G.nightSel);
         },
       ];
     });
@@ -218,6 +267,25 @@ export function pickKit(practice: boolean) {
         },
         'aux',
       ],
+      ...(!practice && META.nights > 0
+        ? [
+            [
+              (G.nightSel
+                ? '🌙 Noche ' +
+                  G.nightSel +
+                  ' · +' +
+                  G.nightSel * 20 +
+                  '% fichas · ' +
+                  nightRules(G.nightSel).join(', ')
+                : 'Sin noche · Noches desbloqueadas: ' + META.nights) + ' — tocar para cambiar',
+              () => {
+                G.nightSel = (Math.min(G.nightSel, META.nights) + 1) % (META.nights + 1);
+                pickKit(practice);
+              },
+              'aux',
+            ] as MenuOption,
+          ]
+        : []),
       ['Volver al inicio', home, 'aux'],
     ],
   );
@@ -546,7 +614,7 @@ export function spawnInterval(wave: number, active: string | null, diff: string)
 }
 export function rogueBegin() {
   const q = G.runR;
-  q.waveSize = waveSizeFor(G.wave, q.active, q.diff);
+  q.waveSize = Math.round(waveSizeFor(G.wave, q.active, q.diff) * nightHorde());
   q.bursts = [Math.ceil(q.waveSize * 0.75), Math.ceil(q.waveSize * 0.5), Math.ceil(q.waveSize * 0.25)];
   q.bossDone = false;
   G.lamp.energy = Math.max(G.lamp.energy, 80);
@@ -577,6 +645,8 @@ export function rogueBegin() {
       Math.max(90, Math.min(G.H - 60, l.y + 95)),
       q.diff,
     );
+    const cut = nightBombCut();
+    if (cut) q.bomb.t = q.bomb.total = q.bomb.total - cut;
     G.fx.msg = { t: 2.6, n: '💣 ¡Hay una bomba junto a la farola!', col: '#ff9c76' };
     hint(
       'bomb',
@@ -596,20 +666,21 @@ export function rogueEnemy(z: Zombie) {
   const q = G.runR,
     r = R();
   if (z.sapper) {
-    z.hp = (105 + (z.push || 0) * 24) * diffF();
+    z.hp = (105 + (z.push || 0) * 24) * diffF() * nightHp();
     z.sp = 82 + (z.push || 0) * 7;
     z.max = z.hp;
     return;
   }
   z.hp = zombieHpFor(G.wave, q.diff, q.active);
   z.sp = (56 + Math.min(60, G.wave * 5) + r * 14) * (q.diff === 'pesadilla' ? 1.08 : 1);
-  if (q.active === 'quick' && !(G.wave >= 6 && r >= 0.72 && r < 0.82)) {
+  const dimmerFrom = dimmerWave();
+  if (q.active === 'quick' && !(G.wave >= dimmerFrom && r >= 0.72 && r < 0.82)) {
     z.r = 11;
     z.hp *= 0.68;
     z.sp *= 1.38;
     z.kind = 'fast';
     z.shirt = '#96814a';
-  } else if (G.wave >= 6 && q.active !== 'siege' && r >= 0.72 && r < 0.82) {
+  } else if (G.wave >= dimmerFrom && q.active !== 'siege' && r >= 0.72 && r < 0.82) {
     z.r = 15;
     z.hp *= 1.18;
     z.sp *= 0.82;
@@ -646,6 +717,7 @@ export function rogueEnemy(z: Zombie) {
     G.fx.stop = Math.max(G.fx.stop || 0, 0.12);
     beep(55, 0.7, 'sawtooth', 0.16);
   }
+  z.hp *= nightHp();
   z.max = z.hp;
 }
 export function caravanReward(crossed: boolean) {
@@ -726,12 +798,18 @@ export function payRogue(amount: number, won: boolean) {
   META.bank += amount;
   META.best = Math.max(META.best, G.runR.cleared);
   if (won) META.wins++;
+  if (won && (G.runR.night || 0) >= META.nights && META.nights < MAX_NIGHT) META.nights++;
   saveR();
 }
 export function roguePayout(doubled: boolean) {
   const q = G.runR,
-    n = Math.round(q.earned * (doubled ? 2 : 1) * fichaMult());
+    n = Math.round(q.earned * (doubled ? 2 : 1) * fichaMult()),
+    nightsBefore = META.nights;
   payRogue(n, true);
+  const opened =
+    META.nights > nightsBefore
+      ? '\n\n🌙 Has desbloqueado la Noche ' + META.nights + ': ' + NIGHTS[META.nights][1]
+      : '';
   G.state = 'royal';
   screen(
     doubled ? 'Todo o nada: TODO' : 'Botín a salvo',
@@ -743,7 +821,9 @@ export function roguePayout(doubled: boolean) {
       q.contracts +
       ' contratos · ' +
       q.invest +
-      ' chatarra invertida.\n\n' +
+      ' chatarra invertida.' +
+      opened +
+      '\n\n' +
       statsLine(),
     [
       ['Nueva expedición', () => pickKit(false)],
@@ -1056,9 +1136,10 @@ export function tickRogue(dt: number) {
   if (!blackout() && !siege()) {
     const l = loc(),
       nearLamp = Math.hypot(l.x - G.p.x, l.y - G.p.y) < 58;
+    const floor = lightFloor();
     G.lamp.energy = Math.max(
-      16,
-      G.lamp.energy - lampDrain(G.wave, q.diff, nearLamp) * (rank('pact') ? 1.25 : 1) * dt,
+      floor,
+      G.lamp.energy - lampDrain(G.wave, q.diff, nearLamp) * (rank('pact') ? 1.25 : 1) * nightDrain() * dt,
     );
     if (G.lamp.energy <= 34)
       hint(
@@ -1068,7 +1149,7 @@ export function tickRogue(dt: number) {
       );
     const channeling = G.Z.filter((z) => dimmerChanneling(z)).length;
     if (channeling > 0) {
-      G.lamp.energy = Math.max(18, G.lamp.energy - dimmerDrain(channeling) * dt);
+      G.lamp.energy = Math.max(floor + 2, G.lamp.energy - dimmerDrain(channeling) * dt);
       hint(
         't-dimmer',
         'El Apagador',
@@ -1418,6 +1499,7 @@ export function renderRogueHUD() {
     G.wave +
     (G.wave === 13 ? ' BONUS' : '/12') +
     (q.diff === 'pesadilla' ? ' · PESADILLA' : '') +
+    (q.night ? ' · NOCHE ' + q.night : '') +
     '</b><br><small>' +
     q.scrap +
     ' ⚙ · Luz ' +
@@ -1520,7 +1602,7 @@ export function resumeRun() {
     home();
     return;
   }
-  start('rogue', 0, s.kit, s.practice, s.diff, s);
+  start('rogue', 0, s.kit, s.practice, s.diff, s, s.night || 0);
 }
 function resumeLabel(s: RunSave) {
   const where =
@@ -1536,13 +1618,14 @@ function resumeLabel(s: RunSave) {
     KITS[s.kit].name +
     ' · ' +
     where +
-    (s.diff === 'pesadilla' ? ' · Pesadilla' : '')
+    (s.diff === 'pesadilla' ? ' · Pesadilla' : '') +
+    (s.night ? ' · Noche ' + s.night : '')
   );
 }
 /* Empezar otra partida con una guardada: se avisa antes, porque al
    arrancar la nueva se pierde la guardada (y sus fichas en juego). */
 function confirmNewRun(s: RunSave, practice: boolean) {
-  const stake = s.practice ? 0 : Math.round(s.run.earned * (s.diff === 'pesadilla' ? 1.5 : 1));
+  const stake = s.practice ? 0 : Math.round(s.run.earned * fichaFactor(s.diff, s.night || 0));
   screen(
     '¿Empezar otra?',
     'Tienes una partida guardada con ' +

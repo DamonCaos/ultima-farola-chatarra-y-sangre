@@ -1223,3 +1223,108 @@ test('mejoras nuevas: luz, chatarra, esquiva y rebote hacen lo que dicen', () =>
   assert.ok(Math.hypot(b.x - 110, b.y - 100) > 20, 'queda fuera del obstáculo');
   assert.equal(b.mx, undefined, 'la boca del arma ya no la oculta');
 });
+
+/* ===== Noches ===== */
+
+test('noches: sin noche, el juego base queda exactamente igual', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  F.start('rogue', 0, 'marks', false, 'normal');
+  assert.equal(F.G.runR.night, 0);
+  assert.equal(F.lightFloor(), 16);
+  assert.equal(F.nightDrain(), 1);
+  assert.equal(F.dimmerWave(), 6);
+  assert.equal(F.nightHorde(), 1);
+  assert.equal(F.nightHp(), 1);
+  assert.equal(F.nightBombCut(), 0);
+  assert.equal(F.G.runR.waveSize, F.waveSizeFor(1, null, 'normal'));
+  assert.equal(F.fichaFactor('normal', 0), 1);
+  assert.equal(F.fichaFactor('pesadilla', 0), 1.5);
+});
+
+test('noches: cada noche suma su regla y paga un 20 % más de fichas', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  F.start('rogue', 0, 'marks', false, 'normal', undefined, 5);
+  assert.equal(F.G.runR.night, 5);
+  assert.equal(F.lightFloor(), 10);
+  assert.equal(F.nightDrain(), 1.2);
+  assert.equal(F.dimmerWave(), 3);
+  assert.equal(F.G.runR.waveSize, Math.round(F.waveSizeFor(1, null, 'normal') * 1.15), 'horda espesa');
+  // Carne dura: el zapador (vida fija) sale un 12 % más duro.
+  const z = { sapper: true, push: 0, x: 0, y: 0, r: 15, kind: 'sapper' };
+  F.rogueEnemy(z);
+  assert.ok(Math.abs(z.hp - 105 * 1.12) < 1e-9);
+  // Reloj corto: la bomba de la oleada 4 con 12 s menos.
+  F.G.wave = 4;
+  F.rogueBegin();
+  assert.equal(F.G.runR.bomb.t, 48);
+  // Mecha corta: la luz baja hasta el 10 %.
+  F.G.runR.bomb = null;
+  F.G.p.x = F.loc().x + 900;
+  F.G.lamp.energy = 11;
+  F.tickRogue(1);
+  assert.equal(F.G.lamp.energy, 10);
+  assert.ok(Math.abs(F.fichaFactor('normal', 5) - 2) < 1e-9);
+  assert.ok(Math.abs(F.fichaFactor('pesadilla', 2) - 2.1) < 1e-9);
+  // El laboratorio nunca juega de noche.
+  F.start('rogue', 0, 'marks', true, 'normal', undefined, 3);
+  assert.equal(F.G.runR.night, 0);
+});
+
+test('noches: ganar abre la siguiente; perder o practicar, no; el guardado viejo carga', () => {
+  // Guardado de antes de las Noches: sin el campo, empieza en 0.
+  const old = JSON.stringify({ v: 1, bank: 5, best: 7, wins: 1, opened: { marks: true, coil: true } });
+  const { sandbox, storage, elements } = loadGame({ farolaRogue3: old });
+  const F = sandbox.Farola;
+  assert.equal(F.META.nights, 0);
+  assert.equal(F.META.bank, 5);
+  assert.equal(F.META.opened.coil, true);
+  // Sin noches desbloqueadas no hay selector.
+  F.pickKit(false);
+  assert.equal(button(elements, 'Sin noche'), undefined);
+  // Perder no abre nada; ganar sin noche abre la Noche 1.
+  F.start('rogue', 0, 'marks', false, 'normal');
+  F.payRogue(2, false);
+  assert.equal(F.META.nights, 0);
+  F.start('rogue', 0, 'marks', false, 'normal');
+  F.payRogue(2, true);
+  assert.equal(F.META.nights, 1);
+  assert.equal(JSON.parse(storage.farolaRogue3).nights, 1, 'queda guardado');
+  // Ganar una noche más baja que la desbloqueada no abre otra.
+  F.start('rogue', 0, 'marks', false, 'normal');
+  F.payRogue(2, true);
+  assert.equal(F.META.nights, 1);
+  // Practicar no cuenta.
+  F.start('rogue', 0, 'marks', true, 'normal');
+  F.payRogue(0, true);
+  assert.equal(F.META.nights, 1);
+  // El selector aparece y rota entre las desbloqueadas.
+  F.pickKit(false);
+  button(elements, 'Sin noche').onclick();
+  assert.equal(F.G.nightSel, 1);
+  assert.ok(button(elements, '🌙 Noche 1'));
+  button(elements, '🌙 Noche 1').onclick();
+  assert.equal(F.G.nightSel, 0);
+  // Ganar la noche más alta abre la siguiente, con tope en la 5.
+  for (let n = 1; n <= 6; n++) {
+    F.start('rogue', 0, 'marks', false, 'normal', undefined, Math.min(n, 5));
+    F.payRogue(1, true);
+  }
+  assert.equal(F.META.nights, F.MAX_NIGHT);
+});
+
+test('noches: la partida guardada conserva su noche', () => {
+  const first = loadGame();
+  const F = first.sandbox.Farola;
+  F.start('rogue', 0, 'coil', false, 'normal', undefined, 2);
+  F.G.Z = [];
+  F.G.left = 0;
+  F.rogueClear();
+  const again = loadGame(first.storage);
+  const resume = button(again.elements, 'Continuar expedición');
+  assert.match(label(resume), /Noche 2/);
+  resume.onclick();
+  assert.equal(again.sandbox.Farola.G.runR.night, 2);
+  assert.equal(again.sandbox.Farola.G.nightSel, 2);
+});

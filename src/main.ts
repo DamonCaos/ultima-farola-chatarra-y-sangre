@@ -53,6 +53,19 @@ import {
   COMMON,
   bonusMenu,
   rogueClear,
+  MAX_NIGHT,
+  NIGHTS,
+  META,
+  pickKit,
+  rogueEnemy,
+  rogueBegin,
+  fichaFactor,
+  lightFloor,
+  nightDrain,
+  dimmerWave,
+  nightHorde,
+  nightHp,
+  nightBombCut,
 } from './expedition';
 import { bounceOff, nearestZombie, targetScore, tickRescue } from './loop';
 import { spitMarkerRadius, teachWave } from './render';
@@ -198,6 +211,19 @@ import { pips } from './expedition';
   underLamp,
   COMMON,
   bounceOff,
+  MAX_NIGHT,
+  NIGHTS,
+  META,
+  pickKit,
+  rogueEnemy,
+  rogueBegin,
+  fichaFactor,
+  lightFloor,
+  nightDrain,
+  dimmerWave,
+  nightHorde,
+  nightHp,
+  nightBombCut,
 };
 
 /* Phaser lleva el bucle, la entrada y el escalado (engine.ts). Si no

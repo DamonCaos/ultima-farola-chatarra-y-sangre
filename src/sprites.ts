@@ -571,7 +571,7 @@ export function pauseScreen() {
   G.state = 'pause';
   const restart = () =>
     G.runR
-      ? start('rogue', 0, G.runR.kit, G.runR.practice, G.runR.diff)
+      ? start('rogue', 0, G.runR.kit, G.runR.practice, G.runR.diff, undefined, G.runR.night)
       : start(G.mode, G.trial ? G.wave : 0);
   screen('Pausa', runSummary(), [
     ['Seguir', play],
@@ -666,14 +666,18 @@ export function start(
   practice: boolean = false,
   diff?: Difficulty,
   resume?: RunSave,
+  nightN: number = 0,
 ) {
   // Empezar otra expedición (o reiniciarla) descarta la guardada;
   // continuar la guardada la vuelca al final, en vez de la oleada 1.
   if (kind === 'rogue' && !resume) dropRun();
   G.mode = kind;
   G.trial = !!scene;
-  G.runR = kind === 'rogue' ? newRun(kit, practice, diff) : null;
-  if (G.runR) G.diffSel = G.runR.diff;
+  G.runR = kind === 'rogue' ? newRun(kit, practice, diff, nightN) : null;
+  if (G.runR) {
+    G.diffSel = G.runR.diff;
+    if (!practice) G.nightSel = G.runR.night;
+  }
   G.lamp =
     kind === 'mission' || kind === 'rogue'
       ? { energy: 100, installed: 0, carry: false, fuse: null, serial: 0, out: false }

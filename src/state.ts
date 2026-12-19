@@ -107,6 +107,7 @@ export interface GameStateShape {
   keys: Record<string, number>;
   runR: Run | null;
   diffSel: Difficulty;
+  nightSel: number;
   lamp: Lamp | null;
   mode: GameMode;
   lastHUD: string;
@@ -155,6 +156,7 @@ export const G: GameStateShape = {
   keys: {},
   runR: null,
   diffSel: 'normal',
+  nightSel: 0,
   lamp: null,
   mode: 'mission',
   lastHUD: '',

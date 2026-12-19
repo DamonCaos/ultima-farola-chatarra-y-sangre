@@ -65,6 +65,8 @@ export interface RunSave {
   taught: string[];
   // Tirada del taller de la visita (taller aleatorio).
   shop?: ShopState;
+  // Noche de la partida (sin el campo, 0).
+  night?: number;
 }
 
 export function runSnapshot(pending: RunPending): RunSave {
@@ -86,6 +88,7 @@ export function runSnapshot(pending: RunPending): RunSave {
     score: G.score,
     taught: [...G.taught],
     shop: q.shop ? { ...q.shop, offers: [...q.shop.offers] } : undefined,
+    night: q.night || 0,
   };
 }
 
@@ -121,6 +124,12 @@ export function validRunSave(d: Record<string, unknown>): boolean {
   if (!stats || typeof stats !== 'object' || !finite(stats.kills) || !finite(stats.time)) return false;
   if (!Array.isArray(d.taught) || !d.taught.every((k) => typeof k === 'string')) return false;
   if (d.shop !== undefined && !validShop(d.shop as Record<string, unknown>)) return false;
+  // 5 = MAX_NIGHT de expedition.ts (no se importa: el guardado no depende del modo).
+  if (
+    d.night !== undefined &&
+    !(Number.isInteger(d.night) && (d.night as number) >= 0 && (d.night as number) <= 5)
+  )
+    return false;
   return true;
 }
 function validShop(s: Record<string, unknown>) {
@@ -151,6 +160,7 @@ export function dropRun() {
 export function applyRunSave(s: RunSave) {
   const q = G.runR;
   for (const k of RUN_NUM) q[k] = s.run[k];
+  q.night = s.practice ? 0 : s.night || 0;
   q.lvl = { ...s.run.lvl };
   q.ev = { ...s.run.ev };
   // Sin tirada guardada, el taller tira al llegar, como en una visita nueva.
