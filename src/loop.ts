@@ -3,7 +3,7 @@ import { inView } from './camera';
 import { fx, fxOn } from './fxbus';
 import { sfxBoom, sfxShot } from './settings';
 import { tickAnim } from './anim';
-import { tickBoss } from './boss';
+import { fury, tickBoss } from './boss';
 import { bossHolds, dawnPending, playerSpeedMult, tickActBoss } from './bosses';
 import { PW, UP, block, blood, hurt, los, obs, shoot, spawn, take } from './classic';
 import { blackout, lose, siege, tickEncounter, vision, wrapEncounter } from './core';
@@ -211,6 +211,8 @@ export function bounceOff(b: Bullet, o: { x: number; y: number; r: number }) {
    clásicas sin final sigue siendo exponencial desde la oleada 10; en
    la expedición (30 oleadas, mejoras con techo) crece en línea hasta
    ×1,5 en la 30, o llegar al infierno sería un muro. */
+/* Daño por segundo del gigante y del láser contra un jefe. */
+export const POWER_VS_BOSS = 300;
 export function lateHit() {
   const k = Math.max(0, G.wave - 10);
   return G.runR ? 1 + 0.025 * k : Math.pow(1.07, k);
@@ -436,11 +438,13 @@ export function update(dt: number) {
   if (bs && !bossFury && !(G.fx.hielo > 0)) {
     bs.at = (bs.at ?? 2) - dt;
     if (bs.at <= 0) {
-      bs.at = 3.2;
+      // En la expedición el ciclo de fase 1 aprieta más (BOSS_FURY_RUN).
+      const ring = fury().acidRing;
+      bs.at = fury().cycle;
       bs.n = ((bs.n || 0) + 1) % 3;
       if (bs.n == 1)
-        for (let i = 0; i < 14; i++) {
-          const a = (i * TAU) / 14 + G.now;
+        for (let i = 0; i < ring; i++) {
+          const a = (i * TAU) / ring + G.now;
           G.fx.acid.push({ x: bs.x, y: bs.y, vx: Math.cos(a) * 150, vy: Math.sin(a) * 150, t: 5 });
         }
       else if (bs.n == 2) bs.rush = 1.3;
@@ -506,7 +510,9 @@ export function update(dt: number) {
     G.fx.inv = Math.max(G.fx.inv || 0, 0.1);
     G.Z.forEach((z) => {
       if (Math.hypot(z.x - G.p.x, z.y - G.p.y) < z.r + 40) {
-        hurt(z, (200 + z.hp) * dt * 4);
+        // Proporcional a la vida contra la horda; contra un jefe, fijo:
+        // antes lo tumbaba en un instante tuviera la vida que tuviera.
+        hurt(z, (z.boss ? POWER_VS_BOSS : (200 + z.hp) * 4) * dt);
         G.shake = 5;
       }
     });
@@ -516,7 +522,8 @@ export function update(dt: number) {
     G.Z.forEach((z) => {
       const dx = z.x - G.p.x,
         dy = z.y - G.p.y;
-      if (Math.abs(dx * Math.sin(a) - dy * Math.cos(a)) < z.r + 8) hurt(z, (150 + z.hp * 3) * dt);
+      if (Math.abs(dx * Math.sin(a) - dy * Math.cos(a)) < z.r + 8)
+        hurt(z, (z.boss ? POWER_VS_BOSS : 150 + z.hp * 3) * dt);
     });
   }
   if (G.fx.clon > 0 && (G.fx.ct = (G.fx.ct || 0) - dt) <= 0 && G.Z.length) {

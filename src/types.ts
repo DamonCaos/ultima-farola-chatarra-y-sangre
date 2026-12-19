@@ -118,6 +118,8 @@ export interface Zombie extends Vec, AnimState {
     | 'recover'
     // Jefes de acto (bosses.ts): el Jardinero y el Devorador.
     | 'snipwind'
+    | 'lungewind'
+    | 'lunge'
     | 'sow'
     | 'rootwind'
     | 'roots'
@@ -135,6 +137,8 @@ export interface Zombie extends Vec, AnimState {
   roarCd?: number;
   chargeA?: number;
   chargeHit?: boolean;
+  // Capataz de la expedición: va por la segunda carga seguida.
+  second?: boolean;
   steamT?: number;
   // Memoria de los jefes de acto (bosses.ts): enfriamientos a-e, daño
   // recibido mientras come, vida del fotograma anterior y giro.
@@ -149,6 +153,9 @@ export interface Zombie extends Vec, AnimState {
     spin: number;
     dir: number;
     burst: number;
+    // Zancada del Jardinero: largo del salto y duración de su aviso.
+    len: number;
+    wind: number;
   };
   // Goteo de la bomba (loop.ts): no da chatarra ni cuenta para orbes.
   drip?: boolean;

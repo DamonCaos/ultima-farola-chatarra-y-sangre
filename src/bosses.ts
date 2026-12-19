@@ -34,60 +34,78 @@ import type { Zombie } from './types';
 const nightmare = () => G.runR?.diff === 'pesadilla';
 const shielded = () => G.fx.escudo > 0 || G.fx.dios > 0 || G.fx.inv > 0;
 
-/* Ajustes de los dos jefes: aquí se equilibran. */
+/* Ajustes de los dos jefes: aquí se equilibran. Calibrados con un
+   bot que esquiva y el equipo del banco de jefes (bench.ts): el
+   Jardinero dura algo más de un minuto y castiga quedarse lejos; el
+   Devorador, unos dos, y puede matarte en cualquier fase. */
 export const GARDENER = {
-  sp: 64,
+  sp: 72,
   snipRange: 175, // alcance del cono del tijeretazo
   snipHalf: 0.85, // medio ángulo del cono (~49°)
-  snipWind: 0.75,
-  snipWindNightmare: 0.62,
-  snipDamage: 26,
-  snipCd: 3.2,
-  sowCd: 6.5,
+  snipWind: 0.65,
+  snipWindNightmare: 0.55,
+  snipDamage: 34,
+  snipCd: 2.5,
+  // Zancada: si lo mantienes lejos, marca un carril, salta hacia ti y
+  // corta al caer con un aviso más corto.
+  lungeWind: 0.6,
+  lungeSpeed: 540,
+  lungeMax: 400,
+  lungeStop: 125, // cae a esta distancia de ti: el cono te alcanza
+  lungeLand: 0.45,
+  lungeCd: 4, // entre zancadas (×0,8 en flor)
+  lungeDamage: 22, // si el salto te pilla en el carril
+  sowCd: 4,
+  sowSpots: 3, // 5 en flor
   seedFlight: 0.85,
   patchR: 46,
-  patchLife: 7,
+  patchLife: 8.5,
   patchSlow: 0.55, // velocidad del jugador dentro de los espinos
-  patchDps: 7,
-  rootWind: 1.0,
+  patchDps: 15,
+  rootWind: 0.9,
   rootLen: 560,
   rootHalf: 18,
-  rootDamage: 24,
-  rootCd: 7,
-  exposed: 2.2,
-  sproutCd: 9,
-  sprouts: 4,
+  rootDamage: 38,
+  rootCd: 4.6,
+  exposed: 1.8,
+  sproutCd: 6.5,
+  sprouts: 6,
 };
 export const DEVOURER = {
-  sp: 56,
+  sp: 62,
   intro: 2.6,
   feedRange: 64,
-  feedDrain: 5.5, // energía de farola por segundo mientras come
+  feedDrain: 8, // energía de farola por segundo mientras come
   feedFloor: 6,
-  staggerFrac: 0.06, // vida que hay que quitarle mientras come para que suelte
-  exposed: 1.8,
-  ringCd: 3.2,
-  ringN: 18,
-  ringGap: 4,
-  orbSpeed: 135,
+  staggerFrac: 0.045, // vida que hay que quitarle mientras come para que suelte
+  exposed: 1.4,
+  ringCd: 2.7,
+  ringN: 22,
+  ringGap: 3, // orbes que faltan en cada anillo: el hueco (~50°)
+  orbSpeed: 150,
   orbR: 8,
-  orbDamage: 12,
-  rainCd: 5.5,
-  rainN: 7,
-  rainR: 44,
-  rainWarn: 1.0,
-  rainDamage: 20,
-  spiralCd: 3.4,
-  choirCd: 10,
-  choir: 6,
-  spiralTime: 4.2,
-  mawTime: 1.5,
-  biteR: 95,
-  pullR: 320,
-  pull: 80,
-  biteDamage: 30,
-  eclipseDrain: 30,
-  biteExposed: 2.4,
+  orbDamage: 11,
+  rainCd: 3.6,
+  rainN: 10,
+  rainR: 48,
+  rainWarn: 0.85,
+  rainDamage: 30,
+  spiralCd: 2.4,
+  choirCd: 7,
+  choir: 8,
+  spiralTime: 4.6,
+  mawTime: 1.35,
+  biteR: 105,
+  pullR: 360,
+  pull: 115,
+  biteDamage: 50,
+  eclipseDrain: 40,
+  biteExposed: 1.8,
+  // En el eclipse, mientras gira las espirales, también llueve y canta.
+  eclipseRain: 7,
+  eclipseRainCd: 4.5,
+  eclipseChoir: 6,
+  eclipseChoirCd: 9,
 };
 
 /* ---------- Peligros vivos (solo durante la pelea) ---------- */
@@ -168,6 +186,11 @@ export function bossFxState() {
     card: !!card,
   };
 }
+/* Los peligros vivos tal cual (sin copiar), para los tests y el
+   simulador de equilibrio. Solo lectura y fuera del bucle de juego. */
+export function bossHazards() {
+  return { orbs, patches, flames, roots };
+}
 function fire(x0: number, y0: number, a: number, sp: number) {
   let o = orbs.find((q) => !q.live);
   if (!o) {
@@ -232,11 +255,29 @@ export function initActBoss(z: Zombie, act: number) {
   z.bossState = act === 3 ? 'intro' : 'idle';
   z.bossT = act === 3 ? DEVOURER.intro : 0;
   z.phase = 1;
-  z.bx = { a: 2, b: 3.5, c: 99, d: 99, e: 99, fed: 0, last: z.hp, spin: 0, dir: 1, burst: 0 };
+  z.bx = {
+    a: 2,
+    b: 3.5,
+    c: 99,
+    d: 99,
+    e: 99,
+    fed: 0,
+    last: z.hp,
+    spin: 0,
+    dir: 1,
+    burst: 0,
+    len: 0,
+    wind: 1,
+  };
   if (act === 2) {
     z.sp = GARDENER.sp;
     z.col = '#5f8f3e';
     z.r = 34;
+    hint(
+      'gardener',
+      'El Jardinero',
+      'Corta en cono delante de él tras un aviso verde. Si te alejas, marca un carril en el suelo, salta hacia ti y corta al caer: sal del carril y del cono. Siembra espinos que frenan y pinchan.',
+    );
   } else {
     z.sp = DEVOURER.sp;
     z.col = '#2a1640';
@@ -423,7 +464,41 @@ function tickGardener(z: Zombie, dt: number, m: Mem) {
         beep(140, 0.25, 'sawtooth', 0.12);
         z.bossState = 'recover';
         z.bossT = 0.45;
-        m.a = two ? GARDENER.snipCd * 0.8 : GARDENER.snipCd;
+        m.a = (m.len > 0 ? GARDENER.lungeCd : GARDENER.snipCd) * (two ? 0.8 : 1);
+        m.len = 0;
+      }
+      break;
+    }
+    case 'lungewind':
+      // Sigue al jugador hasta el último cuarto de segundo y fija el carril.
+      if (z.bossT > 0.25) {
+        z.chargeA = toP;
+        m.len = Math.max(40, Math.min(GARDENER.lungeMax, dist - GARDENER.lungeStop));
+      }
+      z.face = z.chargeA;
+      if ((z.bossT -= dt) <= 0) {
+        z.bossState = 'lunge';
+        z.bossT = m.len / GARDENER.lungeSpeed;
+        z.chargeHit = false;
+        G.shake = Math.max(G.shake, 4);
+        beep(180, 0.2, 'sawtooth', 0.1);
+      }
+      break;
+    case 'lunge': {
+      // Avanza lo que queda del salto como mucho: cae donde marcó el carril.
+      const a = z.chargeA || 0,
+        step = Math.min(dt, Math.max(0, z.bossT)) * GARDENER.lungeSpeed;
+      z.face = a;
+      z.x = Math.max(z.r, Math.min(G.W - z.r, z.x + Math.cos(a) * step));
+      z.y = Math.max(z.r, Math.min(G.H - z.r, z.y + Math.sin(a) * step));
+      if (!z.chargeHit && Math.hypot(G.p.x - z.x, G.p.y - z.y) < z.r + 14)
+        z.chargeHit = hitPlayer(GARDENER.lungeDamage, 10, 110, a);
+      if ((z.bossT -= dt) <= 0) {
+        puff(z.x, z.y + z.r * 0.8, 14, '#6b5a3a99', 90);
+        G.shake = Math.max(G.shake, 7);
+        z.bossState = 'snipwind';
+        z.bossT = m.wind = GARDENER.lungeLand;
+        z.chargeA = Math.atan2(G.p.y - z.y, G.p.x - z.x);
       }
       break;
     }
@@ -436,7 +511,7 @@ function tickGardener(z: Zombie, dt: number, m: Mem) {
           hx = z.x + Math.cos(toP) * 40,
           hy = z.y - 40;
         const spots: [number, number][] = [[tx, ty]];
-        for (let i = 0; i < 2; i++) {
+        for (let i = 1; i < (two ? GARDENER.sowSpots + 2 : GARDENER.sowSpots); i++) {
           const a = R() * TAU,
             d = 70 + R() * 70;
           spots.push([G.p.x + Math.cos(a) * d, G.p.y + Math.sin(a) * d]);
@@ -486,9 +561,16 @@ function tickGardener(z: Zombie, dt: number, m: Mem) {
         beep(110, 0.5, 'sawtooth', 0.1);
       } else if (m.a <= 0 && dist < GARDENER.snipRange + 40) {
         z.bossState = 'snipwind';
-        z.bossT = nightmare() ? GARDENER.snipWindNightmare : GARDENER.snipWind;
+        z.bossT = m.wind = nightmare() ? GARDENER.snipWindNightmare : GARDENER.snipWind;
         z.chargeA = toP;
         beep(520, 0.12, 'square', 0.07);
+      } else if (m.a <= 0 && dist < 640) {
+        // Zancada: lejos de las tijeras, salta hacia ti.
+        z.bossState = 'lungewind';
+        z.bossT = m.wind = GARDENER.lungeWind * (nightmare() ? 0.85 : 1);
+        z.chargeA = toP;
+        m.len = Math.min(GARDENER.lungeMax, dist - GARDENER.lungeStop);
+        beep(300, 0.2, 'square', 0.08);
       } else if (m.b <= 0) {
         z.bossState = 'sow';
         z.bossT = 0.55;
@@ -727,15 +809,15 @@ function tickDevourer(z: Zombie, dt: number, m: Mem) {
         m.c = DEVOURER.choirCd;
       }
   }
-  // En el eclipse también llueve fuego y canta el coro, más espaciado.
+  // En el eclipse también llueve fuego y canta el coro.
   if (z.phase === 3 && z.bossState === 'spiral') {
     if (m.a <= 0) {
-      rain(5);
-      m.a = 8;
+      rain(DEVOURER.eclipseRain);
+      m.a = DEVOURER.eclipseRainCd;
     }
     if (m.c <= 0) {
-      choir(4);
-      m.c = 13;
+      choir(DEVOURER.eclipseChoir);
+      m.c = DEVOURER.eclipseChoirCd;
     }
   }
 }
@@ -832,9 +914,28 @@ export function drawBossGround() {
     x.setLineDash([]);
   }
   // Cono del tijeretazo.
+  // Carril de la zancada: se llena hasta el salto.
+  if (z && z.boss === 2 && z.bossState === 'lungewind') {
+    const m = z.bx,
+      k = 1 - Math.max(0, (z.bossT || 0) / m.wind),
+      w = z.r + 14;
+    x.save();
+    x.translate(z.x, z.y);
+    x.rotate(z.chargeA || 0);
+    x.fillStyle = 'rgba(200,255,120,' + (0.08 + 0.1 * pulse(12)) + ')';
+    x.fillRect(0, -w, m.len, w * 2);
+    x.fillStyle = 'rgba(230,255,170,.26)';
+    x.fillRect(0, -w, m.len * k, w * 2);
+    x.strokeStyle = 'rgba(220,255,150,.9)';
+    x.lineWidth = 2;
+    x.setLineDash([12, 8]);
+    x.strokeRect(0, -w, m.len, w * 2);
+    x.setLineDash([]);
+    x.restore();
+  }
   if (z && z.boss === 2 && z.bossState === 'snipwind') {
     const a = z.chargeA || 0,
-      total = nightmare() ? GARDENER.snipWindNightmare : GARDENER.snipWind,
+      total = z.bx.wind,
       k = 1 - Math.max(0, (z.bossT || 0) / total);
     x.fillStyle = 'rgba(200,255,120,' + (0.1 + 0.18 * k) + ')';
     x.beginPath();

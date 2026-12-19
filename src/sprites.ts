@@ -32,7 +32,7 @@ import { ACT_NAMES, ACT_WAVES, actOf, romanAct } from './campaign';
 import { benchReady, benchStart } from './bench';
 import { HELL_ROCK, hellGround, parkGround } from './scenery';
 import { artSize, drawDevourer, drawGardener } from './bossart';
-import { clearBossFx, eclipseLevel } from './bosses';
+import { DEVOURER, clearBossFx, eclipseLevel } from './bosses';
 import { dropRun, loadRun, type RunSave } from './runsave';
 import { fadeFromBlack, teachWave } from './render';
 import { CU, G, R, S, SAVE_V, SIEGE_COUNT, TAU, c, db, menu, pz, s, storeSave, xo, xu } from './state';
@@ -330,8 +330,10 @@ function actBossSpec(z: Zombie, col: string, dead: number): ActorSpec | null {
       p.face = face;
       p.gait = z.gait || 0;
       p.amt = z.gaitAmt || 0;
-      p.open = st === 'snipwind' ? 1 : st === 'recover' ? 0 : 0.15 + 0.1 * Math.sin(G.now * 3);
-      p.glow = st === 'snipwind' || st === 'rootwind' ? 0.5 + 0.5 * Math.sin(G.now * 18) : 0;
+      p.open =
+        st === 'snipwind' || st === 'lunge' ? 1 : st === 'recover' ? 0 : 0.15 + 0.1 * Math.sin(G.now * 3);
+      p.glow =
+        st === 'snipwind' || st === 'rootwind' || st === 'lungewind' ? 0.5 + 0.5 * Math.sin(G.now * 18) : 0;
       p.bloom = z.phase === 2 ? (st === 'bloom' ? 1 - T / 1.2 : 1) : 0;
       p.rooted = z.phase === 2 && (st === 'exposed' || st === 'roots') ? 1 : 0;
       img = drawGardener(p, overlay);
@@ -340,7 +342,7 @@ function actBossSpec(z: Zombie, col: string, dead: number): ActorSpec | null {
     const p = DEVOURER_POSE;
     p.face = face;
     p.feed = st === 'feed' ? 1 : 0;
-    p.maw = st === 'maw' ? 1 - T / 1.5 : st === 'exposed' && z.phase === 3 ? 0.4 : 0;
+    p.maw = st === 'maw' ? 1 - T / DEVOURER.mawTime : st === 'exposed' && z.phase === 3 ? 0.4 : 0;
     p.reach = st === 'maw' ? 1 : 0.3 + 0.3 * Math.sin(G.now * 2.2);
     p.eclipse = z.phase === 3 ? eclipseLevel() : 0;
     p.rage = (z.phase || 1) >= 2 ? 1 : 0;

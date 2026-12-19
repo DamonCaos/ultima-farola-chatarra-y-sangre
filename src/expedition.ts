@@ -943,7 +943,7 @@ export function rogueEnemy(z: Zombie) {
 /* El jefe del acto sustituye a uno de los últimos zombis de su oleada.
    El Capataz (acto 1) pasó de la oleada 12 a la 10: su vida baja en
    la misma proporción que la de los zombis (1080 -> 960). */
-export const BOSS_HP = [960, 2200, 3600];
+export const BOSS_HP = [3300, 21500, 50000];
 export function spawnBoss(z: Zombie, act: number) {
   Object.assign(z, {
     boss: act,

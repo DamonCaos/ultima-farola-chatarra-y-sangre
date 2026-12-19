@@ -13,7 +13,7 @@ import type { Zombie } from './types';
    solapar tres amenazas imposibles de leer. */
 export const BOSS_FURY = {
   threshold: 0.5, // entra en furia al bajar de media vida
-  speedMult: 1.32, // 72 -> ~95 px/s en expedición
+  speedMult: 1.32, // 72 -> ~95 px/s
   speedMultNightmare: 1.42,
   windup: 0.8, // aviso de la carga, dirección bloqueada al final
   windupNightmare: 0.68,
@@ -28,21 +28,52 @@ export const BOSS_FURY = {
   roarCd: 9,
   roarCdNightmare: 7.5,
   roarLampDrain: 8, // puntos de energía que el rugido le quita a la farola
+  // Fase 1: cada cuánto alterna ácido, embestida y llamada, y orbes del anillo de ácido.
+  cycle: 3.2,
+  acidRing: 14,
+  secondWind: 0, // sin carga doble
 };
+/* En la expedición el Capataz es el jefe del acto I, el primero de
+   tres que van de menos a más: entra antes en furia, carga y ruge más
+   a menudo y castiga más; expuesto dura menos. Las variantes clásicas
+   siguen con BOSS_FURY. */
+export const BOSS_FURY_RUN = {
+  ...BOSS_FURY,
+  threshold: 0.6,
+  speedMult: 1.4, // 72 -> ~100 px/s
+  speedMultNightmare: 1.5,
+  windup: 0.7,
+  windupNightmare: 0.6,
+  chargeSpeed: 500,
+  chargeCd: 3.2,
+  chargeCdNightmare: 2.7,
+  exposed: 2.0,
+  exposedCrash: 2.4,
+  roarCd: 7,
+  roarCdNightmare: 6,
+  roarLampDrain: 10,
+  cycle: 2.6,
+  acidRing: 18,
+  // Carga doble: si esquivas la primera, vuelve a cargar con un aviso
+  // más corto; después sí queda expuesto.
+  secondWind: 0.5,
+};
+export const fury = () => (G.runR ? BOSS_FURY_RUN : BOSS_FURY);
 
 const nightmare = () => G.runR?.diff === 'pesadilla';
 
 /* Daño de la carga si te pilla: fuerte y con empuje, pero un solo
    golpe telegrafiado, no un fundido de vida por contacto. */
 export function bossChargeDamage() {
-  if (G.runR) return 24 * (nightmare() ? 1.25 : 1);
+  if (G.runR) return 32 * (nightmare() ? 1.25 : 1);
   return 18 + Math.min(12, G.wave * 0.8);
 }
 
-/* Mini-horda del rugido: 5 cuerpos (3 normales y 2 rápidos), 7 en
-   Pesadilla. (El extra de la oleada 13 se fue con el doble o nada.) */
+/* Mini-horda del rugido: 5 cuerpos (3 normales y 2 rápidos) en las
+   variantes clásicas; en la expedición 6, y 8 en Pesadilla. (El extra
+   de la oleada 13 se fue con el doble o nada.) */
 export function bossMiniHordeSize() {
-  return nightmare() ? 7 : 5;
+  return G.runR ? (nightmare() ? 8 : 6) : 5;
 }
 
 function steam(z: Zombie, n: number, col: string) {
@@ -64,7 +95,7 @@ export function enterBossFury(z: Zombie) {
   z.enraged = true;
   z.phase = 2;
   z.bossBaseSp = z.sp;
-  z.sp = z.sp * (nightmare() ? BOSS_FURY.speedMultNightmare : BOSS_FURY.speedMult);
+  z.sp = z.sp * (nightmare() ? fury().speedMultNightmare : fury().speedMult);
   z.bossState = 'enrage';
   z.bossT = 0.9;
   z.chargeCd = 1.4;
@@ -80,7 +111,8 @@ export function enterBossFury(z: Zombie) {
   hint(
     'boss-fury',
     'El Capataz se enfurece',
-    'A media vida entra en furia: corre más, se para y brilla antes de cargar en línea recta, y ruge para llamar a la horda' +
+    (G.runR ? 'Herido' : 'A media vida') +
+      ' entra en furia: corre más, se para y brilla antes de cargar en línea recta, y ruge para llamar a la horda' +
       (G.runR ? ' haciendo temblar la farola y estrechando la luz' : '') +
       '. Si esquivas la carga, queda expuesto unos segundos y recibe daño extra: ese es tu momento.',
   );
@@ -124,23 +156,32 @@ function summonMiniHorde() {
   // El rugido hace temblar la farola: la luz se estrecha un punto,
   // recuperable recogiendo chatarra. Suelo como el del Apagador.
   if (G.runR && G.lamp && G.lamp.installed === 3) {
-    G.lamp.energy = Math.max(18, G.lamp.energy - BOSS_FURY.roarLampDrain);
+    G.lamp.energy = Math.max(18, G.lamp.energy - fury().roarLampDrain);
     G.fx.msg = { t: 1.8, n: '¡El rugido estrecha la luz!', col: '#ffb35c' };
   }
 }
 
 function endCharge(z: Zombie, crashed: boolean) {
+  if (!z.chargeHit && fury().secondWind && !z.second) {
+    z.second = true;
+    z.bossState = 'windup';
+    z.bossT = fury().secondWind;
+    z.chargeA = Math.atan2(G.p.y - z.y, G.p.x - z.x);
+    beep(150, 0.3, 'square', 0.1);
+    return;
+  }
+  z.second = false;
   if (z.chargeHit) {
     z.bossState = 'recover';
     z.bossT = 0.8;
   } else {
     z.bossState = 'exposed';
-    z.bossT = crashed ? BOSS_FURY.exposedCrash : BOSS_FURY.exposed;
+    z.bossT = crashed ? fury().exposedCrash : fury().exposed;
     G.fx.msg = { t: 1.6, n: '¡CAPATAZ EXPUESTO!', col: '#ffd23b' };
     steam(z, 14, '#cfd6e688');
     beep(190, 0.3, 'triangle', 0.12);
   }
-  z.chargeCd = nightmare() ? BOSS_FURY.chargeCdNightmare : BOSS_FURY.chargeCd;
+  z.chargeCd = nightmare() ? fury().chargeCdNightmare : fury().chargeCd;
 }
 
 /* Un paso de la segunda fase. Devuelve true si el Capataz ya está
@@ -149,7 +190,7 @@ export function tickBoss(dt: number) {
   const z = G.Z.find((o) => o.boss === 1 && o.hp > 0);
   if (!z) return false;
   if (!z.max) z.max = z.hp;
-  if (!z.enraged && z.hp <= z.max * BOSS_FURY.threshold) enterBossFury(z);
+  if (!z.enraged && z.hp <= z.max * fury().threshold) enterBossFury(z);
   if (!z.enraged) return false;
   if (G.fx.hielo > 0) return true; // congelado: ni timers ni carga
 
@@ -176,13 +217,13 @@ export function tickBoss(dt: number) {
       // Persigue la dirección solo el primer cuarto de segundo y
       // luego la bloquea: quedan ~0,55 s de carril fijo para
       // apartarse andando, y el aviso rojo dice la verdad.
-      if (z.bossT > (nightmare() ? BOSS_FURY.windupNightmare : BOSS_FURY.windup) - 0.25) z.chargeA = toPlayer;
+      if (z.bossT > (nightmare() ? fury().windupNightmare : fury().windup) - 0.25) z.chargeA = toPlayer;
       z.face = z.chargeA;
       if ((z.bossT -= dt) <= 0) {
         z.bossState = 'charge';
         // Llega hasta donde estabas y un poco más: si te quedas
         // quieto te pilla, si te apartas pasa de largo y se expone.
-        z.bossT = Math.max(0.45, Math.min(BOSS_FURY.chargeTime, (dist + 90) / BOSS_FURY.chargeSpeed));
+        z.bossT = Math.max(0.45, Math.min(fury().chargeTime, (dist + 90) / fury().chargeSpeed));
         z.chargeHit = false;
         G.shake = Math.max(G.shake, 5);
         beep(64, 0.4, 'sawtooth', 0.16);
@@ -192,8 +233,8 @@ export function tickBoss(dt: number) {
     case 'charge': {
       const a = z.chargeA || 0;
       z.face = a;
-      z.x += Math.cos(a) * BOSS_FURY.chargeSpeed * dt;
-      z.y += Math.sin(a) * BOSS_FURY.chargeSpeed * dt;
+      z.x += Math.cos(a) * fury().chargeSpeed * dt;
+      z.y += Math.sin(a) * fury().chargeSpeed * dt;
       if (G.F.length < 420)
         G.F.push({
           x: z.x - Math.cos(a) * z.r,
@@ -238,7 +279,7 @@ export function tickBoss(dt: number) {
       z.face = toPlayer;
       if ((z.bossT -= dt) <= 0) {
         summonMiniHorde();
-        z.roarCd = nightmare() ? BOSS_FURY.roarCdNightmare : BOSS_FURY.roarCd;
+        z.roarCd = nightmare() ? fury().roarCdNightmare : fury().roarCd;
         z.bossState = 'idle';
       }
       break;
@@ -253,14 +294,14 @@ export function tickBoss(dt: number) {
           break;
         } // ya hay horda de sobra
         z.bossState = 'roar';
-        z.bossT = BOSS_FURY.roarTime;
+        z.bossT = fury().roarTime;
         G.fx.msg = { t: 1.4, n: '¡EL CAPATAZ RUGE!', col: '#ff8a5c' };
         G.shake = Math.max(G.shake, 6);
         beep(70, 0.7, 'sawtooth', 0.17);
       } else if (z.chargeCd <= 0) {
         if (dist >= 150 && dist <= 520) {
           z.bossState = 'windup';
-          z.bossT = nightmare() ? BOSS_FURY.windupNightmare : BOSS_FURY.windup;
+          z.bossT = nightmare() ? fury().windupNightmare : fury().windup;
           z.chargeA = toPlayer;
           beep(120, 0.35, 'square', 0.09);
         } else {

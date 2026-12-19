@@ -84,7 +84,7 @@ import {
   nightHp,
   nightBombCut,
 } from './expedition';
-import { bounceOff, nearestZombie, targetScore, tickRescue, update } from './loop';
+import { POWER_VS_BOSS, bounceOff, nearestZombie, targetScore, tickRescue, update } from './loop';
 import { spitMarkerRadius, teachWave } from './render';
 import {
   RUN_KEY,
@@ -102,6 +102,7 @@ import {
   CORPSE_TIME,
   corpseAlpha,
   corpseFall,
+  dash,
   dashAngle,
   layerTransform,
   next,
@@ -127,6 +128,7 @@ import {
   GARDENER,
   actBossDown,
   bossFxState,
+  bossHazards,
   bossHolds,
   clearBossFx,
   dawnPending,
@@ -310,6 +312,9 @@ import { BENCH_ESCORT, benchBudget, benchStart, bossBench } from './bench';
   benchStart,
   bossBench,
   update,
+  bossHazards,
+  dash,
+  POWER_VS_BOSS,
 };
 
 /* Phaser lleva el bucle, la entrada y el escalado (engine.ts). Si no

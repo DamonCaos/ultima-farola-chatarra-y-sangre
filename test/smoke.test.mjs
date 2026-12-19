@@ -305,19 +305,19 @@ function bossScene(F) {
   return boss;
 }
 
-test('el Capataz entra en furia al cruzar el 50 %, una sola vez y con aviso', () => {
+test('el Capataz entra en furia al cruzar el 60 % (50 % en las clásicas), una sola vez y con aviso', () => {
   const { sandbox } = loadGame();
   const F = sandbox.window.Farola;
   const boss = bossScene(F);
-  boss.hp = 541;
+  boss.hp = 649;
   F.tickBoss(.016);
-  assert.ok(!boss.enraged, 'por encima de media vida sigue en fase 1');
+  assert.ok(!boss.enraged, 'por encima del 60 % sigue en fase 1');
   assert.equal(F.G.modal, null);
-  boss.hp = 540;
+  boss.hp = 648;
   F.tickBoss(.016);
   assert.equal(boss.phase, 2);
   assert.ok(boss.enraged);
-  assert.ok(boss.sp > 94 && boss.sp < 96, `corre más: ${boss.sp}`);
+  assert.ok(boss.sp > 100 && boss.sp < 102, `corre más: ${boss.sp}`);
   assert.equal(F.G.modal.title, 'El Capataz se enfurece');
   F.confirmHint();
   // No se re-dispara: ni modal nuevo ni más velocidad.
@@ -325,6 +325,16 @@ test('el Capataz entra en furia al cruzar el 50 %, una sola vez y con aviso', ()
   for (let i = 0; i < 30; i++) F.tickBoss(.1);
   assert.equal(F.G.modal, null);
   assert.equal(boss.sp, sp);
+  // En las variantes clásicas sigue entrando a media vida.
+  const classic = bossScene(F);
+  F.G.runR = null;
+  classic.hp = 541;
+  F.tickBoss(.016);
+  assert.ok(!classic.enraged);
+  classic.hp = 540;
+  F.tickBoss(.016);
+  assert.ok(classic.enraged);
+  assert.ok(classic.sp > 94 && classic.sp < 96, `clásico: ${classic.sp}`);
 });
 
 test('la carga se telegrafía, se esquiva y deja al Capataz expuesto', () => {
@@ -342,8 +352,15 @@ test('la carga se telegrafía, se esquiva y deja al Capataz expuesto', () => {
   // línea: la carga pasa de largo y falla.
   for (let i = 0; i < 6; i++) F.tickBoss(.1);
   F.G.p.y = 650;
+  for (let i = 0; i < 40 && !boss.second; i++) F.tickBoss(.1);
+  // En la expedición, tras fallar, carga otra vez con un aviso corto.
+  assert.equal(boss.bossState, 'windup', 'segunda carga');
+  assert.ok(boss.bossT <= 0.5);
+  for (let i = 0; i < 2; i++) F.tickBoss(.1);
+  F.G.p.y = 150;
   for (let i = 0; i < 40 && boss.bossState !== 'exposed'; i++) F.tickBoss(.1);
-  assert.equal(boss.bossState, 'exposed');
+  assert.equal(boss.bossState, 'exposed', 'esquivadas las dos, queda expuesto');
+  assert.ok(!boss.second, 'la siguiente vuelve a empezar por la primera');
   assert.equal(F.G.p.hp, 100, 'esquivada: sin daño');
   assert.ok(boss.bossT > 1.5, `ventana de castigo: ${boss.bossT}s`);
 });
@@ -357,19 +374,22 @@ test('si la carga pilla, daño fuerte y empuje; el rugido llama a la horda y est
   F.confirmHint();
   boss.bossState = 'idle'; boss.chargeCd = 0; boss.roarCd = 99;
   for (let i = 0; i < 40 && boss.bossState !== 'recover'; i++) F.tickBoss(.1);
-  assert.equal(F.G.p.hp, 100 - 24, 'carga de la oleada 12 en Normal: 24 de daño');
+  assert.equal(F.G.p.hp, 100 - 32, 'carga en Normal: 32 de daño');
   assert.ok(F.G.p.x > 820, `empuje en la dirección de la carga: ${F.G.p.x}`);
-  // Rugido: mini-horda desde los bordes y -8 de energía de farola.
+  // Rugido: mini-horda desde los bordes y -10 de energía de farola.
   boss.bossState = 'idle'; boss.roarCd = 0; boss.chargeCd = 99;
   F.tickBoss(.016);
   assert.equal(boss.bossState, 'roar', 'primero ruge con aviso');
   for (let i = 0; i < 20 && F.G.Z.length === 1; i++) F.tickBoss(.1);
-  assert.equal(F.G.Z.length, 1 + 5, 'cinco cuerpos en Normal');
-  assert.equal(F.G.lamp.energy, 72);
+  assert.equal(F.G.Z.length, 1 + 6, 'seis cuerpos en Normal');
+  assert.equal(F.G.lamp.energy, 70);
   // Pesadilla pega y llama más.
   F.G.runR.diff = 'pesadilla';
-  assert.equal(F.bossChargeDamage(), 30);
-  assert.equal(F.bossMiniHordeSize(), 7);
+  assert.equal(F.bossChargeDamage(), 40);
+  assert.equal(F.bossMiniHordeSize(), 8);
+  // Las variantes clásicas siguen con cinco.
+  F.G.runR = null;
+  assert.equal(F.bossMiniHordeSize(), 5);
 });
 
 test('anti-softlock: el Apagador no canaliza fuera de pantalla en móvil estrecho', () => {
@@ -2020,6 +2040,42 @@ test('jefes de acto: al caer el Devorador arde la horda, amanece y se gana la ex
   F.rogueClear();
   assert.equal(F.G.state, 'royal');
   assert.equal(F.META.wins, 1);
+});
+
+test('jefes de acto: la zancada del Jardinero cierra distancia con aviso y corta al caer', () => {
+  const F = loadGame().sandbox.Farola;
+  const z = actBossScene(F, 2);
+  z.x = 200;
+  z.y = 500;
+  F.G.p.x = 650;
+  F.G.p.y = 500;
+  z.bx.a = 0;
+  z.bx.b = 99;
+  F.tickActBoss(0.016);
+  assert.equal(z.bossState, 'lungewind', 'lejos de las tijeras, primero el carril');
+  assert.ok(Math.abs(z.bx.len - (450 - F.GARDENER.lungeStop)) < 5, `largo del salto: ${z.bx.len}`);
+  tickFor(F, 2, () => z.bossState === 'snipwind');
+  const d = Math.hypot(F.G.p.x - z.x, F.G.p.y - z.y);
+  assert.ok(d > 100 && d < 150, `cae cerca, con el cono encima: ${d}`);
+  assert.equal(F.G.p.hp, 1000, 'fuera del carril el salto no pega');
+  tickFor(F, 1, () => z.bossState === 'recover');
+  assert.equal(1000 - F.G.p.hp, F.GARDENER.snipDamage, 'quieto en el cono: tijeretazo');
+  assert.ok(z.bx.a > F.GARDENER.snipCd, 'la zancada tiene su propio enfriamiento');
+});
+
+test('jefes: el gigante y el láser no tumban a un jefe de golpe', () => {
+  const F = loadGame().sandbox.Farola;
+  const z = actBossScene(F, 3);
+  z.bossState = 'stalk';
+  z.x = F.G.p.x + 30;
+  z.y = F.G.p.y;
+  F.G.fx.gigante = 1;
+  const before = z.hp;
+  F.update(0.1);
+  const lost = before - z.hp;
+  assert.ok(lost >= F.POWER_VS_BOSS * 0.1 - 1, `el gigante le hace daño: ${lost}`);
+  assert.ok(lost < 400, `pero no proporcional a su vida: ${lost}`);
+  assert.ok(z.hp > 0);
 });
 
 test('jefes de acto: la red de seguridad no se lleva al Devorador mientras come la farola', () => {
