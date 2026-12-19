@@ -1,10 +1,11 @@
+import { BOMB_WAVE, hideBombPanel, spawnBomb, tickBomb } from './bomb';
 import { settingsScreen, statsLine } from './menus';
 import { SV, blood, hurt, save, shop } from './classic';
 import { clearLog, formatLogEntry, logText, readLog } from './diag';
 import { blackout, circle, hint, siege, streetDetails, trialMenu, vision } from './core';
 import { outlinedText, popScale } from './render';
 import { IMG, beep, best, ground, next, screen, start, tinted } from './sprites';
-import { G, R, S, SIEGE_COUNT, TAU, hud, loadSave, menu, s, storeSave, x } from './state';
+import { G, R, REDUCED, S, SIEGE_COUNT, TAU, hud, loadSave, menu, s, storeSave, x } from './state';
 import type { Kit, KitId, Difficulty, MenuOption, Meta, Run, ScrapDrop, Vec, Zombie, Upgrade } from './types';
 
 /* ===== Expedición (modo principal): kits, contratos, taller ===== */
@@ -108,6 +109,7 @@ export function newRun(kit: KitId, practice: boolean, diff: Difficulty | undefin
     burnT: 0,
     caravan: null,
     caravanRewarded: false,
+    bomb: null,
   };
 }
 export function rank(k: string) {
@@ -447,6 +449,20 @@ export function rogueBegin() {
       'Un carrito cruza la arena soltando chatarra y los zombis lo atacan. Si cruza o sobrevive la oleada, premio de chatarra y fichas.',
     );
   }
+  if (G.wave === BOMB_WAVE) {
+    const l = loc();
+    q.bomb = spawnBomb(
+      Math.max(60, Math.min(G.W - 60, l.x + 150)),
+      Math.max(90, Math.min(G.H - 60, l.y + 95)),
+      q.diff,
+    );
+    G.fx.msg = { t: 2.6, n: '💣 ¡Hay una bomba junto a la farola!', col: '#ff9c76' };
+    hint(
+      'bomb',
+      'La bomba',
+      'Alguien ha dejado una bomba junto a la farola y el reloj ya corre: no se pausa nunca, ni siquiera mientras la desactivas. Acércate para abrir el panel y corta los 4 cables en el orden de símbolos. Los zombis seguirán viniendo: si se acercan, sal a luchar con el botón del panel y vuelve cuando despejes la zona; tu progreso se guarda. Desactivarla paga chatarra, una ficha y luz al máximo. La oleada no termina hasta desactivar la bomba o que explote, aunque acabes con todos los zombis. Si explota, dolerá, pero la partida sigue.',
+    );
+  }
   if (G.wave === 12 || G.wave === 13)
     G.fx.msg = { t: 2, n: G.wave === 12 ? 'El capataz' : 'DOBLE O NADA', col: '#ff9c76' };
 }
@@ -538,6 +554,8 @@ export function rogueClear() {
   q.cleared = G.wave;
   if (q.caravan && q.caravan.hp > 0) payCaravan(false);
   q.caravan = null;
+  q.bomb = null;
+  hideBombPanel();
   if (G.wave === 13) {
     roguePayout(true);
     return;
@@ -716,7 +734,7 @@ export function discharge() {
 }
 export function rogueKill(z: Zombie) {
   const q = G.runR;
-  if (++q.serial % 4 === 0 || z.boss || z.sapper || z.kind === 'dimmer') {
+  if (!z.drip && (++q.serial % 4 === 0 || z.boss || z.sapper || z.kind === 'dimmer')) {
     // Tumbar al Capataz tras su furia paga más: 16 de chatarra y
     // +1 ficha sobre lo que ya daba la oleada.
     q.drops.push({
@@ -876,6 +894,7 @@ export function dimmerDrain(channeling: number) {
   return Math.min(10, channeling * 5);
 }
 export function tickRogue(dt: number) {
+  tickBomb(dt);
   const q = G.runR,
     isDrone = q.kit === 'drone';
   q.chainTime -= dt;
@@ -1075,6 +1094,54 @@ export function paintRogue() {
     x.fillStyle = '#ffe8b0';
     x.fillText('CARAVANA', caravan.x, caravan.y - 58);
   }
+  if (q.bomb) {
+    // La bomba: caja oscura con luz roja que parpadea más rápido
+    // según se acerca el cero, anillo de aviso y cuenta atrás.
+    const bomb = q.bomb,
+      urgent = bomb.t <= 15,
+      blink = REDUCED ? 1 : Math.sin(G.now * (urgent ? 14 : 6)) > 0 ? 1 : 0.25;
+    x.save();
+    x.strokeStyle = 'rgba(255,90,60,' + (0.35 + 0.3 * blink) + ')';
+    x.lineWidth = 2;
+    x.setLineDash([7, 6]);
+    x.beginPath();
+    x.arc(bomb.x, bomb.y, 34 + (REDUCED ? 0 : Math.sin(G.now * 4) * 3), 0, TAU);
+    x.stroke();
+    x.setLineDash([]);
+    x.fillStyle = 'rgba(0,0,0,.55)';
+    x.beginPath();
+    x.ellipse(bomb.x + 3, bomb.y + 17, 27, 7, 0, 0, TAU);
+    x.fill();
+    x.fillStyle = '#1a2233';
+    x.strokeStyle = '#ff8a5c';
+    x.lineWidth = 2;
+    x.beginPath();
+    x.roundRect(bomb.x - 24, bomb.y - 15, 48, 32, 6);
+    x.fill();
+    x.stroke();
+    x.strokeStyle = '#0c1220';
+    x.lineWidth = 3;
+    x.beginPath();
+    x.moveTo(bomb.x - 24, bomb.y - 4);
+    x.lineTo(bomb.x + 24, bomb.y - 4);
+    x.moveTo(bomb.x - 24, bomb.y + 7);
+    x.lineTo(bomb.x + 24, bomb.y + 7);
+    x.stroke();
+    x.shadowColor = '#ff3b30';
+    x.shadowBlur = 14 * blink;
+    circle(x, bomb.x, bomb.y - 21, 5, 'rgba(255,59,48,' + blink + ')');
+    x.shadowBlur = 0;
+    x.font = '900 15px system-ui';
+    x.textAlign = 'center';
+    outlinedText(
+      '💣 ' + Math.max(0, Math.ceil(bomb.t)) + ' s',
+      bomb.x,
+      bomb.y - 34,
+      urgent ? '#ff8a7a' : '#ffe0b0',
+      '900 15px system-ui',
+    );
+    x.restore();
+  }
   for (const o of q.arcs) {
     x.globalAlpha = Math.min(1, o.t * 6);
     x.strokeStyle = o.violet ? '#d8a6ff' : '#a2ffe8';
@@ -1135,33 +1202,40 @@ export function renderRogueHUD() {
     ? 'CAPATAZ EXPUESTO · Daño +50%: castígalo ahora'
     : G.Z.some((z) => z.boss && z.enraged)
       ? 'CAPATAZ EN FURIA · Esquiva la carga roja y castiga la exposición'
-      : q.caravan
-        ? 'CARAVANA · ' + Math.ceil(q.caravan.hp) + ' vida · premio +12 ⚙ y +1 ficha si cruza'
-        : G.Z.some((z) => z.kind === 'dimmer' && z.channel)
-          ? 'APAGADOR · Está estrechando la luz'
-          : blackout()
-            ? 'APAGÓN · Relés ' +
-              G.lamp.relay.done +
-              '/2 · ' +
-              (G.lamp.relay.progress > 0 ? 'Mantente quieto' : 'Sigue la señal cian')
-            : siege()
-              ? 'ASEDIO · Farola ' +
-                Math.ceil(G.lamp.guard.hp) +
-                '%' +
-                (G.lamp.guard.repair > 0
-                  ? ' · Reparando…'
-                  : G.lamp.guard.spare && G.lamp.guard.hp <= 63
-                    ? ' · Acércate para reparar'
-                    : '')
-              : q.active === 'acid'
-                ? 'LLUVIA ÁCIDA · Sal de los círculos verdes'
-                : q.active === 'bonus'
-                  ? 'DOBLE O NADA · ' + q.earned + ' fichas en juego'
-                  : q.active === 'swarm'
-                    ? 'HORDA · Prioriza las cadenas'
-                    : q.active === 'quick'
-                      ? 'CARRERA DE MUERTOS · No dejes que te encierren'
-                      : '';
+      : q.bomb
+        ? '💣 BOMBA · ' +
+          Math.max(0, Math.ceil(q.bomb.t)) +
+          ' s · ' +
+          (q.bomb.open
+            ? 'corta los cables: el reloj no para'
+            : 'la oleada no termina hasta desactivarla (' + q.bomb.cut + '/4)')
+        : q.caravan
+          ? 'CARAVANA · ' + Math.ceil(q.caravan.hp) + ' vida · premio +12 ⚙ y +1 ficha si cruza'
+          : G.Z.some((z) => z.kind === 'dimmer' && z.channel)
+            ? 'APAGADOR · Está estrechando la luz'
+            : blackout()
+              ? 'APAGÓN · Relés ' +
+                G.lamp.relay.done +
+                '/2 · ' +
+                (G.lamp.relay.progress > 0 ? 'Mantente quieto' : 'Sigue la señal cian')
+              : siege()
+                ? 'ASEDIO · Farola ' +
+                  Math.ceil(G.lamp.guard.hp) +
+                  '%' +
+                  (G.lamp.guard.repair > 0
+                    ? ' · Reparando…'
+                    : G.lamp.guard.spare && G.lamp.guard.hp <= 63
+                      ? ' · Acércate para reparar'
+                      : '')
+                : q.active === 'acid'
+                  ? 'LLUVIA ÁCIDA · Sal de los círculos verdes'
+                  : q.active === 'bonus'
+                    ? 'DOBLE O NADA · ' + q.earned + ' fichas en juego'
+                    : q.active === 'swarm'
+                      ? 'HORDA · Prioriza las cadenas'
+                      : q.active === 'quick'
+                        ? 'CARRERA DE MUERTOS · No dejes que te encierren'
+                        : '';
   const stat =
     q.kit === 'marks'
       ? q.chainTime > 0
@@ -1269,6 +1343,7 @@ export function logScreen(back: () => void, note: string = '') {
   );
 }
 export function home() {
+  hideBombPanel();
   G.state = 'menu';
   G.p = undefined;
   hud.innerHTML = '';
@@ -1281,7 +1356,7 @@ export function home() {
   x.drawImage(S, 0, 0);
   screen(
     'Chatarra<br>y sangre',
-    'Defiende la última farola de la calle durante doce oleadas. La luz se apaga si no la alimentas con chatarra.\n\nDisparas solo · muévete con el dedo o WASD · esquiva con ⚡ o Espacio',
+    'VISTA PREVIA · mecánica de la bomba en la oleada 4.\nDefiende la última farola de la calle durante doce oleadas. La luz se apaga si no la alimentas con chatarra.\n\nDisparas solo · muévete con el dedo o WASD · esquiva con ⚡ o Espacio',
     [
       ['Nueva expedición · 12 oleadas', () => pickKit(false)],
       ['Laboratorio · prueba los cuatro kits sin arriesgar nada', () => pickKit(true), 'aux'],
