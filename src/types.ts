@@ -342,6 +342,9 @@ export interface Bomb extends Vec {
 export interface Run {
   kit: KitId;
   practice: boolean;
+  // Banco de jefes (bench.ts): el acto del jefe; ausente en el resto.
+  // Nunca se guarda ni toca la expedición guardada.
+  bench?: number;
   diff: Difficulty;
   bursts: number[];
   bossDone: boolean;

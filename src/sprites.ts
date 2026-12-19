@@ -28,7 +28,8 @@ import {
   rogueDash,
   restoreRun,
 } from './expedition';
-import { ACT_NAMES, actOf, romanAct } from './campaign';
+import { ACT_NAMES, ACT_WAVES, actOf, romanAct } from './campaign';
+import { benchReady, benchStart } from './bench';
 import { HELL_ROCK, hellGround, parkGround } from './scenery';
 import { artSize, drawDevourer, drawGardener } from './bossart';
 import { clearBossFx, eclipseLevel } from './bosses';
@@ -628,9 +629,11 @@ export function play() {
 export function pauseScreen() {
   G.state = 'pause';
   const restart = () =>
-    G.runR
-      ? start('rogue', 0, G.runR.kit, G.runR.practice, G.runR.diff, undefined, G.runR.night)
-      : start(G.mode, G.trial ? G.wave : 0);
+    G.runR?.bench
+      ? benchStart(G.runR.bench)
+      : G.runR
+        ? start('rogue', 0, G.runR.kit, G.runR.practice, G.runR.diff, undefined, G.runR.night)
+        : start(G.mode, G.trial ? G.wave : 0);
   screen('Pausa', runSummary(), [
     ['Seguir', play],
     ['Reiniciar', () => confirmLeave(restart, pauseScreen)],
@@ -638,7 +641,8 @@ export function pauseScreen() {
     ['Registro de errores', () => logScreen(pauseScreen), 'aux'],
     // En la expedición, si ya hay taller guardado, se puede salir y
     // continuar luego (repitiendo esta oleada) o abandonarla del todo.
-    ...((G.runR && loadRun()
+    // El banco de jefes no es la expedición guardada: no la ofrece.
+    ...((G.runR && !G.runR.bench && loadRun()
       ? [
           ['Salir y continuar luego · repetirás esta oleada', home, 'aux'],
           [
@@ -725,14 +729,17 @@ export function start(
   diff?: Difficulty,
   resume?: RunSave,
   nightN: number = 0,
+  bench: number = 0,
 ) {
   // Empezar otra expedición (o reiniciarla) descarta la guardada;
   // continuar la guardada la vuelca al final, en vez de la oleada 1.
-  if (kind === 'rogue' && !resume) dropRun();
+  // El banco de jefes (bench.ts) no la toca.
+  if (kind === 'rogue' && !resume && !bench) dropRun();
   clearBossFx();
   G.mode = kind;
   G.trial = !!scene;
   G.runR = kind === 'rogue' ? newRun(kit, practice, diff, nightN) : null;
+  if (G.runR && bench) G.runR.bench = bench;
   if (G.runR) {
     G.diffSel = G.runR.diff;
     if (!practice) G.nightSel = G.runR.night;
@@ -795,7 +802,9 @@ export function start(
     SHOP.forEach((s) => {
       for (let i = 0; i < (SV.lv[s[0]] || 0); i++) s[4]();
     });
-  G.wave = scene ? scene - 1 : 0;
+  // El banco empieza en la oleada anterior al jefe: el suelo ya es el
+  // de su acto.
+  G.wave = scene ? scene - 1 : bench ? bench * ACT_WAVES - 1 : 0;
   G.score = 0;
   if (scene) {
     G.lamp.installed = scene === 3 ? 1 : 3;
@@ -810,6 +819,7 @@ export function start(
   fadeFromBlack();
   snapCamera();
   if (resume) restoreRun(resume);
+  else if (bench) benchReady();
   else next();
 }
 export function next() {

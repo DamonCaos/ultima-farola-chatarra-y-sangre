@@ -2033,3 +2033,105 @@ test('jefes de acto: la red de seguridad no se lleva al Devorador mientras come 
   assert.equal(z.x, l.x, 'sigue en la farola');
   assert.ok(!(z.rescueT > 0), 'no se le marca como atascado');
 });
+
+/* ===== Banco de jefes ===== */
+
+test('banco de jefes: empieza en el taller antes del jefe, con el equipo del acto y sin tocar la guardada', () => {
+  const { sandbox, storage, elements } = loadGame();
+  const F = sandbox.Farola;
+  clearedFirstWave(F);
+  const saved = storage[F.RUN_KEY];
+  assert.ok(saved, 'hay una expedición guardada');
+  F.home();
+  button(elements, 'Banco de jefes').onclick();
+  button(elements, 'El Jardinero').onclick();
+  const q = F.G.runR;
+  assert.equal(F.G.state, 'work', 'abre el taller');
+  assert.equal(F.G.wave, 19, 'la oleada anterior al jefe');
+  assert.equal(q.bench, 2);
+  assert.equal(q.practice, true, 'es práctica: sin fichas ni legados');
+  assert.equal(Object.keys(q.ev).length, 2, 'una evolución por acto');
+  assert.equal(q.diff, 'pesadilla', 'la dificultad elegida (la de la última partida)');
+  assert.equal(q.invest + q.scrap, F.benchBudget(2, q.diff), 'gasta el presupuesto del acto');
+  assert.ok(q.lvl.dmg >= 2 && q.lvl.cad >= 2 && q.lvl.barrel >= 1, 'las mejoras base van primero');
+  assert.ok(!q.lvl.pact, 'el pacto no se compra solo');
+  assert.equal(F.G.p.hp, F.G.p.max);
+  assert.ok(button(elements, 'Salir al inicio'), 'no promete guardar');
+  assert.equal(storage[F.RUN_KEY], saved, 'la guardada sigue igual');
+  // El presupuesto crece con el acto y «a tope» lo compra todo.
+  assert.ok(F.benchBudget(1, 'normal') < F.benchBudget(2, 'normal'));
+  assert.ok(F.benchBudget(2, 'normal') < F.benchBudget(3, 'normal'));
+  F.home();
+  button(elements, 'Banco de jefes').onclick();
+  button(elements, 'Equipo:').onclick();
+  button(elements, 'El Capataz').onclick();
+  assert.equal(F.G.wave, 9);
+  assert.equal(F.G.runR.lvl.dmg, 3);
+  assert.equal(F.G.runR.lvl.barrel, 2);
+  assert.equal(F.G.runR.scrap, 0);
+  assert.equal(storage[F.RUN_KEY], saved);
+});
+
+test('banco de jefes: el jefe sale al empezar la oleada y al terminar se repite sin cobrar', () => {
+  const { sandbox, storage, elements } = loadGame();
+  const F = sandbox.Farola;
+  clearedFirstWave(F);
+  const saved = storage[F.RUN_KEY];
+  F.benchStart(3);
+  button(elements, 'Luchar contra el Devorador de luz · Oleada 30').onclick();
+  assert.equal(F.G.wave, 30);
+  assert.equal(F.G.left, F.BENCH_ESCORT + 1, 'el jefe y su escolta');
+  assert.deepEqual([...F.G.runR.bursts], [], 'sin tandas por los flancos tras el jefe');
+  for (let i = 0; i < 20 && F.G.modal; i++) F.confirmHint();
+  for (let i = 0; i < 200 && !F.G.Z.some((z) => z.boss); i++) F.update(0.05);
+  const boss = F.G.Z.find((z) => z.boss);
+  assert.ok(boss, 'el jefe sale con el primer cuerpo');
+  assert.equal(boss.boss, 3);
+  assert.ok(F.G.taught.has('t-spit'), 'los consejos de zombis ya se dan por vistos');
+  F.G.p.hp = F.G.p.max = 99999;
+  for (let i = 0; i < 200 && !F.G.taught.has('devourer'); i++) F.update(0.05);
+  assert.ok(F.G.taught.has('devourer'), 'el consejo del Devorador sale al terminar su entrada');
+  // La pausa no ofrece abandonar la guardada (la borraría).
+  F.G.modal = null;
+  F.G.modalQ = [];
+  elements.pz.onclick();
+  assert.equal(button(elements, 'Abandonar la expedición'), undefined);
+  button(elements, 'Seguir').onclick();
+  // Ganar: ni fichas, ni victoria, ni amanecer de expedición.
+  F.clearBossFx();
+  F.G.Z = [];
+  F.G.left = 0;
+  F.rogueClear();
+  assert.equal(F.G.state, 'royal');
+  assert.match(elements.menu.innerHTML, /Has tumbado al Devorador de luz/);
+  assert.ok(button(elements, 'Repetir · El Devorador de luz'));
+  assert.equal(F.META.wins, 0);
+  assert.equal(F.META.best, 0);
+  assert.equal(F.META.bank, 0);
+  assert.equal(storage[F.RUN_KEY], saved, 'la guardada sigue igual');
+  // Repetir vuelve al taller del mismo jefe, sin repetir sus consejos.
+  button(elements, 'Repetir').onclick();
+  assert.equal(F.G.runR.bench, 3);
+  assert.equal(F.G.wave, 29);
+  assert.ok(F.G.taught.has('devourer') && F.G.taught.has('t-spit'), 'ni los suyos ni los de zombis');
+  // Caer: sin legados y la guardada intacta.
+  F.G.p.hp = 0;
+  F.lose();
+  assert.equal(F.G.state, 'over');
+  assert.ok(button(elements, 'Repetir · El Devorador de luz'));
+  assert.equal(F.META.legacy || null, null);
+  assert.equal(storage[F.RUN_KEY], saved);
+});
+
+test('banco de jefes: la segunda mecha no marca la expedición guardada', () => {
+  const { sandbox, storage } = loadGame({ farolaRogue3: metaWith({ perm: { second: 1 } }) });
+  const F = sandbox.Farola;
+  clearedFirstWave(F);
+  const saved = storage[F.RUN_KEY];
+  F.benchStart(1);
+  F.G.p.hp = 0;
+  F.lose();
+  assert.equal(F.G.runR.revived, true, 'te levanta en el banco');
+  assert.equal(storage[F.RUN_KEY], saved, 'la guardada no se entera');
+  assert.equal(F.loadRun().revived, false);
+});

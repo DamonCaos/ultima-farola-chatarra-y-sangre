@@ -99,7 +99,8 @@ npm run format        # prettier sobre src/ (format:check para comprobar)
 - `classic.ts`: variantes clásicas (fusibles, asedio, sin final, tienda), además de `hurt()` y `shoot()`.
 - `core.ts`: encuentros y derrota.
 - Para comprobaciones visuales rápidas: menú «Variantes clásicas» → «Banco de pruebas» → «Asedio» → «Aguantar».
-- Para ver un jefe de acto en el navegador: `Farola.start('rogue', 0, 'marks', false, 'normal')`; luego `G.wave = 10` (o 20) y `next()` para pintar el suelo del acto, `G.wave = 19` (o 29) y `next()` otra vez, y `G.left = 9` para que salga el jefe.
+- Para ver un jefe de acto en el navegador: menú «Banco de jefes», o `Farola.benchStart(1 | 2 | 3)` y el botón «Luchar contra…» del taller.
+- Banco de jefes (`bench.ts`): run de práctica con `Run.bench` = acto. Empieza en el taller de la oleada anterior (`start(..., bench)` pone la oleada y el suelo; `benchReady` equipa y abre el taller) y `rogueBegin` saca al jefe con su escolta (`BENCH_ESCORT`), sin tandas por los flancos. No se guarda ni toca la expedición guardada: `storeRun`, `markRevived` y el `dropRun` de `start()` lo respetan, y `rogueClear`/`rogueFail` acaban en `benchEnd` en vez de cobrar.
 
 ### Tests
 

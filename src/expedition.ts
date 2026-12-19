@@ -1,3 +1,4 @@
+import { BENCH_ESCORT, benchEnd, bossBench } from './bench';
 import { BOMB_WAVE, hideBombPanel, spawnBomb, tickBomb } from './bomb';
 import { actBossDown, bossTag, clearBossFx, initActBoss } from './bosses';
 import {
@@ -713,26 +714,36 @@ export function workbench() {
     ];
   });
   const decide = mustDecide(),
-    nextTitle = decide
-      ? 'Decidir si extraer'
-      : contractsAt(G.wave + 1)
-        ? 'Elegir contrato'
-        : 'Seguir · Oleada ' + (G.wave + 1);
+    nextTitle = q.bench
+      ? 'Luchar contra ' + BOSS_NAMES[q.bench - 1].replace(/^El /, 'el ') + ' · Oleada ' + (G.wave + 1)
+      : decide
+        ? 'Decidir si extraer'
+        : contractsAt(G.wave + 1)
+          ? 'Elegir contrato'
+          : 'Seguir · Oleada ' + (G.wave + 1);
   screen(
-    'Taller de campaña',
-    'Chatarra: ' +
-      G.runR.scrap +
-      ' · Fichas en juego: ' +
-      stakeNow() +
-      (G.runR.onward ? ' (la mitad del botín: seguiste tras un jefe)' : '') +
-      ' · Vida ' +
-      Math.ceil(G.p.hp) +
-      '/' +
-      G.p.max +
-      '. Puedes comprar varias mejoras o ahorrar para evolucionar.' +
-      (G.wave === 1
-        ? ' La evolución cuesta ' + evolveCost() + ' ⚙: aún no llegas, tú decides si guardas.'
-        : ''),
+    q.bench ? 'Banco de jefes' : 'Taller de campaña',
+    q.bench
+      ? 'Llevas el equipo de una partida a estas alturas (lo ves en la pausa). Chatarra que sobra: ' +
+          q.scrap +
+          ' · Vida ' +
+          Math.ceil(G.p.hp) +
+          '/' +
+          G.p.max +
+          '.'
+      : 'Chatarra: ' +
+          G.runR.scrap +
+          ' · Fichas en juego: ' +
+          stakeNow() +
+          (G.runR.onward ? ' (la mitad del botín: seguiste tras un jefe)' : '') +
+          ' · Vida ' +
+          Math.ceil(G.p.hp) +
+          '/' +
+          G.p.max +
+          '. Puedes comprar varias mejoras o ahorrar para evolucionar.' +
+          (G.wave === 1
+            ? ' La evolución cuesta ' + evolveCost() + ' ⚙: aún no llegas, tú decides si guardas.'
+            : ''),
     [
       [nextTitle, () => (decide ? extractMenu() : advanceRogue())] as MenuOption,
       ...(canEvolve
@@ -766,7 +777,7 @@ export function workbench() {
             ] as MenuOption,
           ]
         : []),
-      ['Guardar y salir al inicio', home, 'aux'],
+      [q.bench ? 'Salir al inicio' : 'Guardar y salir al inicio', home, 'aux'],
     ],
   );
   const first = canEvolve ? 2 : 1;
@@ -826,8 +837,17 @@ export function spawnInterval(wave: number, active: string | null, diff: string)
 }
 export function rogueBegin() {
   const q = G.runR;
-  q.waveSize = Math.round(waveSizeFor(G.wave, q.active, q.diff) * nightHorde());
-  q.bursts = [Math.ceil(q.waveSize * 0.75), Math.ceil(q.waveSize * 0.5), Math.ceil(q.waveSize * 0.25)];
+  // En el banco de jefes el jefe sale con el primer cuerpo de la oleada
+  // (rogueEnemy lo saca al quedar 9), seguido de su escolta. Las
+  // tandas por los flancos de una oleada de jefe llegan antes que él,
+  // así que en el banco no hay.
+  const benchBoss = q.bench && bossWave(G.wave);
+  q.waveSize = benchBoss
+    ? BENCH_ESCORT + 1
+    : Math.round(waveSizeFor(G.wave, q.active, q.diff) * nightHorde());
+  q.bursts = benchBoss
+    ? []
+    : [Math.ceil(q.waveSize * 0.75), Math.ceil(q.waveSize * 0.5), Math.ceil(q.waveSize * 0.25)];
   q.bossDone = false;
   clearBossFx();
   G.lamp.energy = Math.max(G.lamp.energy, 80 + 5 * perm('thick'));
@@ -962,6 +982,10 @@ export function payCaravan(crossed: boolean) {
 export function rogueClear() {
   const q = G.runR,
     active = q.active;
+  if (q.bench) {
+    benchEnd(true);
+    return;
+  }
   q.scrap += Math.floor(q.drops.reduce((sum, d) => sum + d.val, 0) * 0.15) + 1 + Math.floor(G.wave / 6);
   q.drops = [];
   q.contracts += active ? 1 : 0;
@@ -1089,6 +1113,11 @@ export function roguePayout(kind: 'extract' | 'win') {
   );
 }
 export function rogueFail() {
+  // El banco de jefes no paga ni descarta la expedición guardada.
+  if (G.runR.bench) {
+    benchEnd(false);
+    return;
+  }
   const q = G.runR,
     n = stakeNow(),
     // Al caer en una expedición de verdad eliges un legado para la
@@ -1958,6 +1987,7 @@ export function home() {
       ...(saved ? [[resumeLabel(saved), resumeRun] as MenuOption] : []),
       ['Nueva expedición · ' + CAMPAIGN_WAVES + ' oleadas', fresh(false), saved ? 'aux' : undefined],
       ['Laboratorio · prueba los cuatro kits sin arriesgar nada', fresh(true), 'aux'],
+      ['Banco de jefes · lucha contra cualquier jefe sin jugar las oleadas', bossBench, 'aux'],
       ['Potenciadores eternos · ' + META.bank + ' fichas para gastar', () => permScreen(), 'aux'],
       ['Variantes clásicas', classicMenu, 'aux'],
       ['Ajustes · volumen, sacudida y efectos', () => settingsScreen(home), 'aux'],

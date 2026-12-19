@@ -84,7 +84,7 @@ import {
   nightHp,
   nightBombCut,
 } from './expedition';
-import { bounceOff, nearestZombie, targetScore, tickRescue } from './loop';
+import { bounceOff, nearestZombie, targetScore, tickRescue, update } from './loop';
 import { spitMarkerRadius, teachWave } from './render';
 import {
   RUN_KEY,
@@ -138,6 +138,7 @@ import { frameSteps, loop } from './render';
 import { OPTS, readOpts, saveOpts } from './settings';
 import { confirmLeave, formatTime, runSummary, settingsScreen, statsLine, volumeLabel } from './menus';
 import { pips } from './expedition';
+import { BENCH_ESCORT, benchBudget, benchStart, bossBench } from './bench';
 
 // Guardado versionado expuesto en window.Farola para los tests de
 // humo, que verifican el build real.
@@ -304,6 +305,11 @@ import { pips } from './expedition';
   initActBoss,
   playerSpeedMult,
   tickActBoss,
+  BENCH_ESCORT,
+  benchBudget,
+  benchStart,
+  bossBench,
+  update,
 };
 
 /* Phaser lleva el bucle, la entrada y el escalado (engine.ts). Si no

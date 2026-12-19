@@ -1,0 +1,168 @@
+/* ===== Banco de jefes =====
+   Práctica para luchar contra el jefe de un acto sin jugar las
+   oleadas de antes. Es una run de laboratorio (sin fichas, legados ni
+   récord) marcada con Run.bench = acto, que:
+   - no se guarda ni toca la expedición guardada: storeRun, markRevived
+     y el dropRun de start() la respetan, y rogueFail/rogueClear acaban
+     aquí en vez de pagar (payRogue la borraría);
+   - empieza en el taller de la oleada anterior al jefe, con el suelo
+     de su acto y el equipo que tendría una partida a esas alturas;
+   - saca al jefe con el primer cuerpo de la oleada, seguido de su
+     escolta (rogueBegin), y al terminar ofrece repetirlo. */
+import { ACT_WAVES, BOSS_NAMES, romanAct } from './campaign';
+import { statsLine } from './menus';
+import { COMMON, KITS, SPECIAL, evolutionList, home, rank, waveSizeFor, workbench } from './expedition';
+import { screen, start } from './sprites';
+import { G } from './state';
+import type { Difficulty, KitId, MenuOption, Upgrade } from './types';
+
+export type BenchGear = 'typical' | 'full';
+/* Zombis que acompañan al jefe: los que quedan en una oleada de jefe
+   normal cuando aparece (sale al quedar 9). */
+export const BENCH_ESCORT = 8;
+const sel: { kit: KitId; gear: BenchGear } = { kit: 'marks', gear: 'typical' };
+/* Consejos que una partida ya habría enseñado antes del jefe: en el
+   banco interrumpirían su entrada. Los del jefe sí salen, pero solo
+   la primera vez en la sesión (benchSeen), no en cada «Repetir». */
+const TAUGHT = [
+  'scrap',
+  'move',
+  'dash',
+  'kit',
+  'lampdim',
+  't-fast',
+  't-brute',
+  't-spit',
+  't-dimmer',
+  't-sapper',
+];
+const benchSeen = new Set<string>();
+
+/* Chatarra que habría juntado una partida hasta la oleada anterior al
+   jefe: la del laboratorio (22), ~0,4 por zombi (cada cuarto suelta 2
+   y no todo se recoge) y el premio de fin de oleada (1 + oleada/6).
+   Sin contratos, caravanas ni tiradas: unos 180, 470 y 830. */
+export function benchBudget(act: number, diff: Difficulty) {
+  let scrap = 22;
+  for (let w = 1; w < act * ACT_WAVES; w++)
+    scrap += Math.round(0.4 * waveSizeFor(w, null, diff)) + 1 + Math.floor(w / 6);
+  return scrap;
+}
+/* Peso de compra: precio × peso, la más barata primero. Las mejoras
+   base pesan menos porque el taller garantiza una en cada tirada; el
+   Pacto de sombra (drena la farola) no se compra solo. */
+const WEIGHT: Record<string, number> = { dmg: 0.7, cad: 0.7, barrel: 0.5, hp: 0.9 };
+function weight(key: string, kit: Upgrade[]) {
+  return WEIGHT[key] ?? (kit.some((u) => u[0] === key) ? 1 : 1.4);
+}
+/* Equipa la run del banco: evoluciones (una por acto ya jugado, como
+   las de los contratos; la del laboratorio ya va puesta) y mejoras
+   compradas con el presupuesto del acto. «A tope» lo da todo. Lo que
+   sobra queda en el taller. No consume R(). */
+export function benchGear(act: number, gear: BenchGear) {
+  const q = G.runR,
+    evos = evolutionList();
+  evos.slice(0, gear === 'full' ? evos.length : act).forEach(([key]) => (q.ev[key] = true));
+  const kit = SPECIAL[q.kit],
+    ups = [...kit, ...COMMON.filter((u) => u[0] !== 'pact')];
+  let left = gear === 'full' ? Infinity : benchBudget(act, q.diff);
+  for (;;) {
+    let best: Upgrade = null,
+      bestScore = Infinity;
+    for (const u of ups) {
+      const cost = u[3] + rank(u[0]) * 6;
+      if (rank(u[0]) >= u[4] || cost > left) continue;
+      const score = cost * weight(u[0], kit);
+      if (score < bestScore) {
+        best = u;
+        bestScore = score;
+      }
+    }
+    if (!best) break;
+    const cost = best[3] + rank(best[0]) * 6;
+    left -= cost;
+    q.invest += cost;
+    q.lvl[best[0]] = rank(best[0]) + 1;
+    best[5]();
+  }
+  q.scrap = gear === 'full' ? 0 : left;
+}
+/* Tras start(): la run ya está en la oleada anterior al jefe. Se
+   equipa y se abre el taller, que deja gastar lo que sobra y lleva
+   a la oleada del jefe. */
+export function benchReady() {
+  const q = G.runR;
+  q.cleared = G.wave;
+  for (const k of [...TAUGHT, ...benchSeen]) G.taught.add(k);
+  benchGear(q.bench, sel.gear);
+  G.p.hp = G.p.max;
+  workbench();
+}
+export function benchStart(act: number) {
+  start('rogue', 0, sel.kit, true, G.diffSel, undefined, 0, act);
+}
+export function bossBench() {
+  G.state = 'menu';
+  const keys = Object.keys(KITS) as KitId[];
+  const boss = (act: number): MenuOption => [
+    BOSS_NAMES[act - 1] + ' · Acto ' + romanAct(act) + ' · Oleada ' + act * ACT_WAVES,
+    () => benchStart(act),
+  ];
+  screen(
+    'Banco de jefes',
+    'Lucha directamente contra el jefe de un acto: empiezas en el taller de la oleada anterior y el jefe sale nada más empezar, con su escolta. Es práctica: no da fichas, no cuenta para el récord y no toca tu expedición guardada.',
+    [
+      boss(1),
+      boss(2),
+      boss(3),
+      [
+        'Kit: ' + KITS[sel.kit].name + ' — tocar para cambiar',
+        () => {
+          sel.kit = keys[(keys.indexOf(sel.kit) + 1) % keys.length];
+          bossBench();
+        },
+        'aux',
+      ],
+      [
+        'Equipo: ' +
+          (sel.gear === 'full'
+            ? 'A tope · todas las mejoras y evoluciones'
+            : 'El de una partida normal a esas alturas') +
+          ' — tocar para cambiar',
+        () => {
+          sel.gear = sel.gear === 'full' ? 'typical' : 'full';
+          bossBench();
+        },
+        'aux',
+      ],
+      [
+        'Dificultad: ' + (G.diffSel === 'pesadilla' ? 'Pesadilla' : 'Normal') + ' — tocar para cambiar',
+        () => {
+          G.diffSel = G.diffSel === 'pesadilla' ? 'normal' : 'pesadilla';
+          bossBench();
+        },
+        'aux',
+      ],
+      ['Volver al inicio', home, 'aux'],
+    ],
+  );
+}
+/* Final del combate (lo llaman rogueClear y rogueFail). */
+export function benchEnd(won: boolean) {
+  const act = G.runR.bench,
+    name = BOSS_NAMES[act - 1];
+  G.taught.forEach((k) => benchSeen.add(k));
+  G.state = won ? 'royal' : 'over';
+  screen(
+    won ? '¡Jefe abatido!' : 'Has caído',
+    // «El Capataz» -> «Has tumbado al Capataz».
+    (won ? 'Has tumbado ' + name.replace(/^El /, 'al ') : name + ' te ha tumbado') +
+      '. Banco de jefes: sin fichas ni récord.\n\n' +
+      statsLine(),
+    [
+      ['Repetir · ' + name, () => benchStart(act)],
+      ['Elegir otro jefe', bossBench, 'aux'],
+      ['Volver al inicio', home, 'aux'],
+    ],
+  );
+}

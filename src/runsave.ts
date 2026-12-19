@@ -106,7 +106,8 @@ export function runSnapshot(pending: RunPending): RunSave {
 }
 
 export function storeRun(pending: RunPending) {
-  if (!G.runR || !G.p) return;
+  // El banco de jefes no se guarda: pisaría la expedición guardada.
+  if (!G.runR || !G.p || G.runR.bench) return;
   storeSave(RUN_KEY, runSnapshot(pending));
 }
 
@@ -187,6 +188,7 @@ export function dropRun() {
    es la del taller anterior: se marca también ahí, para que salir y
    continuar (que repite la oleada) no la devuelva. */
 export function markRevived() {
+  if (G.runR?.bench) return;
   const s = loadRun();
   if (s && !s.revived) storeSave(RUN_KEY, { ...s, revived: true });
 }

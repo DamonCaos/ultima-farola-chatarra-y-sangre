@@ -37,6 +37,8 @@ Cada acto tiene contratos en sus oleadas 3, 6 y 9 y la caravana en la 8; la bomb
 
 **El Devorador de luz** (oleada 30) se presenta con cartel de cine y va directo a la farola **a comérsela**: la luz baja mientras come (nunca del todo) hasta que le haces daño suficiente, momento en que la suelta, retrocede y queda expuesto. A dos tercios **arde**: te persigue, llueve fuego en círculos avisados, gira espirales de sombra con huecos y saca un coro de muertos de la lava. A un tercio llega el **eclipse**: oscurece la noche y se traga parte de la luz, gira espirales de cuatro brazos y abre unas **fauces** que te arrastran y muerden; después del mordisco queda expuesto. Al caer estalla en luz, la horda arde con él y amanece.
 
+**Banco de jefes.** Desde el inicio puedes luchar contra cualquiera de los tres jefes sin jugar las oleadas de antes. Eliges jefe, kit, dificultad y equipo: el de una partida normal a esas alturas (la chatarra que se habría juntado hasta la oleada anterior, unas 180, 470 y 830, gastada sobre todo en mejoras base, más una evolución por acto) o todo a tope. Empiezas en el taller de la oleada anterior, donde puedes gastar lo que sobra, y el jefe sale nada más empezar con sus 8 de escolta. Es práctica: no da fichas, no cuenta para el récord, no se guarda y no toca tu expedición guardada. Al terminar puedes repetirlo o elegir otro.
+
 ## Evento: la bomba (oleada 4)
 
 En la oleada 4 aparece una bomba junto a la farola con 60 s de cuenta atrás (48 en Pesadilla). El reloj **no se pausa nunca** en partida: al acercarte se abre el panel de cables a pantalla completa y el mundo sigue corriendo detrás, con los zombis acercándose y pudiendo dañarte inmóvil (con las manos en los cables no te mueves ni disparas). Corta los 4 cables en el orden de símbolos indicado; equivocarte resta 5 s. Un aviso crece cuando la horda se acerca y el botón «Volver a luchar» siempre está visible: sales, despejas la zona y reentras acercándote de nuevo, con el progreso intacto. La oleada **no termina hasta desactivar la bomba o que explote**, aunque acabes con todos los zombis (si se acaban los refuerzos, entra un goteo lento que no da chatarra ni orbes, para que esperar no sea farmeo). Desactivarla paga 14 de chatarra, 1 ficha y la luz al máximo; si explota, daño fuerte con suelo de vida y la luz cae al mínimo, pero la partida sigue.
@@ -150,6 +152,7 @@ src/classic.ts        Variantes clásicas: mejoras, powerups y tienda
 src/boss.ts           Segunda fase del Capataz: furia, carga y rugido
 src/bosses.ts         El Jardinero y el Devorador de luz: patrones, peligros y su dibujo
 src/bossart.ts        Arte procedural de esos dos jefes y brillos precocinados
+src/bench.ts          Banco de jefes: práctica contra un jefe sin jugar las oleadas de antes
 src/scenery.ts        Suelos procedurales del parque y del infierno
 src/loop.ts           Bucle de juego con delta-time y anti-softlock
 src/diag.ts           Registro local de errores y eventos anómalos
