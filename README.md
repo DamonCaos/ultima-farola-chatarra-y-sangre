@@ -40,6 +40,39 @@ En la oleada 8 una caravana cruza la arena soltando chatarra. Los zombis cercano
 
 Modos: expedición de 12 oleadas como modo principal, variantes clásicas (fusibles, asedio y oleadas sin final) y selector de dificultad Normal/Pesadilla.
 
+## Guardar y continuar
+
+La expedición (y el laboratorio) se guarda sola en cada parada entre oleadas: el taller, la tienda de evoluciones y la decisión de la oleada 12 (extraer o doble o nada). Si cierras la pestaña o el móvil mata el navegador, al volver el inicio ofrece **Continuar expedición** con el kit, la oleada, la dificultad y la noche, y retomas en el mismo punto, con la misma tirada del taller. Desde la pausa puedes **salir y continuar luego** (repetirás la oleada en curso desde su comienzo) o **abandonar la expedición**, que borra la partida guardada. Empezar una expedición nueva con una guardada pide confirmación. Al cobrar o caer se borra la partida guardada. No se guardan los powerups activos ni los orbes del suelo, y la bomba de la oleada 4 nunca llega a guardarse porque la oleada no termina hasta resolverla.
+
+## Taller aleatorio
+
+Las mejoras del kit siempre están en el taller; de las comunes salen **3 al azar** entre las que no tienes al máximo. Puedes:
+
+- **Volver a tirar** por 3 ⚙, y 2 ⚙ más cada vez en la misma visita: salen comunes nuevas y evita repetir las de la tirada anterior.
+- **Reservar** una mejora (📌): se queda en el taller las siguientes visitas, aunque vuelvas a tirar, hasta que la quites o llegue al máximo.
+
+Siete mejoras comunes nuevas para que el taller tenga de dónde elegir:
+
+| Mejora            | Efecto                                                | Precio | Máx. |
+| ----------------- | ----------------------------------------------------- | ------ | ---- |
+| Contraluz         | +12 % de daño a los zombis dentro de la luz           | 12 ⚙   | 3    |
+| Ojos de gato      | Fuera de la luz disparas un 8 % más rápido            | 12 ⚙   | 3    |
+| Chatarra al rojo  | Cada recogida da +4 % de daño durante 4 s, hasta ×5   | 13 ⚙   | 2    |
+| Mecha de repuesto | Cada chatarra da un 3 % más de luz                    | 10 ⚙   | 2    |
+| Reflejos          | Esquiva perfecta: +1 ⚙ y algo más de invulnerabilidad | 11 ⚙   | 2    |
+| Rebote            | Tus balas rebotan en cajas y rocas                    | 12 ⚙   | 2    |
+| Pacto de sombra   | +35 % de daño, pero la farola drena un 25 % más       | 16 ⚙   | 1    |
+
+## Noches
+
+Escalones de dificultad para la expedición, al estilo de los niveles de ascensión. Sobrevivir a las 12 oleadas en tu noche más alta desbloquea la siguiente, hasta la Noche 5. Cada noche suma su regla a las anteriores y da un 20 % más de fichas (se multiplica con el ×1,5 de Pesadilla). Se elige en la pantalla de kits; el laboratorio siempre es sin noche.
+
+1. **Mecha corta:** la luz drena un 20 % más y puede bajar hasta el 10 % (en vez del 16 %).
+2. **Apagadores tempranos:** el Apagador aparece desde la oleada 3.
+3. **Horda espesa:** un 15 % más de zombis en cada oleada.
+4. **Carne dura:** los zombis tienen un 12 % más de vida.
+5. **Reloj corto:** la bomba de la oleada 4 tiene 12 segundos menos.
+
 ## Desarrollo
 
 Requiere Node 22 o similar.
@@ -67,6 +100,7 @@ src/state.ts          Estado compartido tipado (objeto G), DOM y guardado
 src/types.ts          Tipos de entidades: jugador, zombi, farola, run...
 src/core.ts           Encuentros especiales, derrota y escenario
 src/expedition.ts     Modo principal: kits, contratos, taller y oleadas
+src/runsave.ts        Guardado de la expedición entre oleadas: foto, validación y restauración
 src/sprites.ts        Actores como datos (ActorSpec), menús y flujo de partida
 src/soldier.ts        El soldado: esqueleto 3D proyectado a la vista 3/4 y pintado cada fotograma
 src/fxbus.ts          Bus de eventos de efectos (muerte, disparo, paso, aparición, impacto)
@@ -83,7 +117,7 @@ public/assets/sprites/ Sprites PNG (se sirven tal cual)
 test/smoke.test.mjs   Tests de humo contra el bundle de dist/
 ```
 
-El progreso (fichas, tienda y récords) se guarda en `localStorage` con guardado versionado y migración desde las claves de las primeras versiones.
+El progreso (fichas, tienda, récords y noches desbloqueadas) se guarda en `localStorage` con guardado versionado y migración desde las claves de las primeras versiones. La expedición en curso va aparte, en `farolaRun1`, y se valida entera al cargarla: si está corrupta o es de una versión que no encaja, se descarta sin tocar el progreso.
 
 ## Aspecto
 
@@ -109,7 +143,7 @@ Además hay una red anti-softlock: ningún enemigo puede quedar inalcanzable par
 
 ## Tests
 
-Tests de humo con el runner nativo de Node contra el build real: cargan el bundle de `dist/` con un DOM simulado, comprueban que el menú se construye y que el guardado versionado migra y resiste datos corruptos. GitHub Actions ejecuta typecheck, tests y build en cada push, y despliega `dist/` en GitHub Pages.
+Tests de humo con el runner nativo de Node contra el build real: cargan el bundle de `dist/` con un DOM simulado, comprueban que el menú se construye, que el guardado versionado migra y resiste datos corruptos, que la expedición se guarda y se retoma en cada parada, el taller aleatorio (tirada, reserva, precio de volver a tirar) y las reglas y el desbloqueo de las noches. GitHub Actions ejecuta typecheck, tests y build en cada push, y despliega `dist/` en GitHub Pages.
 
 ```bash
 npm test

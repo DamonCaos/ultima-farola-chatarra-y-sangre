@@ -43,6 +43,7 @@ npm run format        # prettier sobre src/ (format:check para comprobar)
   - mundo `G.W/H`, ventana `G.VW/VH`, cámara `G.cam` y `G.view` (cámara más sacudida).
 - `strictNullChecks` está desactivado a propósito: `G.p`, la farola y la run solo existen durante la partida. `noUnusedLocals` y `noUnusedParameters` están activos.
 - El guardado (`loadSave`/`storeSave`, `SAVE_V`) está versionado, con validación y migración, y los tests lo cubren. No romper la compatibilidad.
+- La expedición en curso se guarda aparte (`runsave.ts`, clave `farolaRun1`) en cada parada entre oleadas: taller (`'work'`), evoluciones (`'evo'`) y doble o nada (`'bonus'`). `validRunSave` lo valida entero; un campo nuevo de `Run` que deba sobrevivir a una recarga va en `runSnapshot`, `validRunSave` y `applyRunSave`. `payRogue` y empezar otra expedición la borran (`dropRun`).
 
 ### Dibujo: ActorSpec y capas
 
@@ -81,6 +82,9 @@ npm run format        # prettier sobre src/ (format:check para comprobar)
 ### Modos
 
 - `expedition.ts`: modo principal (kits, contratos, taller).
+  - Taller aleatorio: las mejoras del kit siempre salen; de las comunes, 3 tiradas con `rollOffers` y guardadas en `G.runR.shop` (tirada, reserva, veces que se ha vuelto a tirar). Los efectos de las mejoras comunes nuevas no van en su `apply` sino en sus puntos de uso (`upgradeDamage`, `fireRateMult`, `takeScrap`, `rogueDash`, `tickRogue`).
+  - Noches (`NIGHTS`, `MAX_NIGHT`, `G.runR.night`): reglas acumulativas consultadas con `lightFloor`, `nightDrain`, `dimmerWave`, `nightHorde`, `nightHp` y `nightBombCut`; con la noche 0 todas devuelven el valor base. `META.nights` sube al ganar en la noche más alta.
+- `bomb.ts`: la bomba de la oleada 4. Nunca se guarda: `rogueClear` la anula antes del taller.
 - `classic.ts`: variantes clásicas (fusibles, asedio, sin final, tienda), además de `hurt()` y `shoot()`.
 - `core.ts`: encuentros y derrota. `boss.ts`: furia del Capataz.
 - Para comprobaciones visuales rápidas: menú «Variantes clásicas» → «Banco de pruebas» → «Asedio» → «Aguantar».
