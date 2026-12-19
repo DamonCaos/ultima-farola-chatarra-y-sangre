@@ -1,0 +1,92 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+«Última farola · Chatarra y sangre»: supervivencia contra zombis vista desde arriba, en TypeScript + Vite + Phaser 3. Se juega en GitHub Pages (https://damoncaos.github.io/ultima-farola-chatarra-y-sangre/). Comentarios, textos del juego, README y mensajes de commit van en español.
+
+## Comandos
+
+```bash
+npm run dev           # servidor de desarrollo
+npm run build         # tsc --noEmit + vite build a dist/
+npm run preview       # sirve dist/ (vite preview)
+npm run typecheck
+npm test              # vite build y luego node --test test/smoke.test.mjs
+npm run format        # prettier sobre src/ (format:check para comprobar)
+```
+
+- Un solo test: `npm run build && node --test --test-name-pattern="<parte del nombre>" test/smoke.test.mjs`. Los tests cargan el bundle de `dist/`, así que sin build se prueba código viejo.
+- CI (`.github/workflows/`): `tests.yml` pasa typecheck, tests y build en cada push a main y en cada PR. `deploy.yml` publica `dist/` en Pages **en cada push a main**: subir a main es publicar.
+
+## Cómo trabaja el autor
+
+- Commits pequeños y descriptivos en español, uno por paso lógico, con el porqué en el cuerpo.
+- Los experimentos van en su propia rama. No se fusiona ni se sube a main (que despliega) sin su aprobación expresa.
+- Al terminar, typecheck, tests, build y format:check, informando del resultado real de cada uno.
+- El trabajo visual no toca balance, mecánicas, controles, guardado ni el consumo del RNG (`R()`). Si algo no se puede hacer con el arte o la arquitectura actuales, se dice claramente en vez de simularlo.
+- Se juega mucho en móvil: nada de crear objetos por fotograma en caminos calientes (pools reutilizados); se mide el fps en emulación de móvil.
+- Los efectos respetan `REDUCED` (`prefers-reduced-motion`, en `state.ts`) y los ajustes `OPTS.shake` y `OPTS.lite` (`settings.ts`).
+
+## Arquitectura
+
+### Arranque y motor
+
+- `main.ts` intenta `bootPhaser()` (`engine.ts`); si no hay Phaser, entra el respaldo con el canvas del DOM y `requestAnimationFrame`. Ese respaldo es el que corre en los tests de Node.
+- Phaser no va en el bundle: el plugin `phaserVendor` de `vite.config.ts` copia `phaser.min.js` a `dist/vendor/` y lo inyecta con un `<script>`. `import Phaser from 'phaser'` es externo y resuelve a `window.Phaser`.
+- El renderizador por defecto es **CANVAS**, porque en WebGL las capas de canvas se subían a la GPU en cada fotograma (23 fps frente a 60). `?render=webgl` lo fuerza. Consecuencia: no hay `tint` ni FX de WebGL; los tintes son canvas pretintados (`tinted()` en `sprites.ts`).
+- Cada fotograma, `tick()` (`render.ts`) hace subpasos con `frameSteps`, llama a `update(dt)` (`loop.ts`) y luego a `draw()`. Con modal, pausa o hitstop (`G.fx.stop`) solo se dibuja.
+
+### Estado
+
+- Todo el estado de partida es el objeto mutable global `G` (`state.ts`):
+  - `G.p` (jugador), `G.Z` (zombis), `G.B` (balas), `G.F` (partículas), `G.dead` (abatidos), `G.fx` (temporizadores);
+  - mundo `G.W/H`, ventana `G.VW/VH`, cámara `G.cam` y `G.view` (cámara más sacudida).
+- `strictNullChecks` está desactivado a propósito: `G.p`, la farola y la run solo existen durante la partida. `noUnusedLocals` y `noUnusedParameters` están activos.
+- El guardado (`loadSave`/`storeSave`, `SAVE_V`) está versionado, con validación y migración, y los tests lo cubren. No romper la compatibilidad.
+
+### Dibujo: ActorSpec y capas
+
+- `render.ts` construye cada fotograma una lista de `ActorSpec` (`sprites.ts`): imagen, punto de los pies, tamaño, giro y escala, alfa, profundidad, y formas sueltas `pre`/`post`.
+  - Con Phaser, `engine.syncActors` la vuelca en un pool de imágenes por índice.
+  - Sin Phaser, `drawSpec` la pinta en canvas.
+  - Un actor nuevo debe pasar por `ActorSpec` para que funcionen los dos caminos.
+- Profundidades: suelo del mundo (−3e6), capa canvas «under» `CU`/`xu` (−2e6, lo de ras de suelo), cadáveres (−1e6+y), actores por la y de los pies y capa canvas «over» `c`/`xo` (1e7: noche, luz, partículas, balas y avisos). `render.ts` pinta en `x`; se cambia de capa con `useLayer('under'|'over')`.
+- Texturas:
+  - La clave de una imagen sale de `texKey()` (WeakMap `KEY` en `sprites.ts`). Una imagen o canvas sin registrar no se ve en Phaser.
+  - Un canvas que se redibuja cada fotograma lleva `dynamic: true`, y el engine lo refresca una vez por fotograma.
+- El mundo es mayor que la ventana (`camera.ts`):
+  - El mundo se pinta trasladado por `-G.view`; lo de pantalla va dentro de `inScreen()`.
+  - La cámara de Phaser tiene zoom = dpr, y las capas de canvas (scrollFactor 0) van escaladas 1/dpr.
+  - El tirón de zoom de `phaserfx` desplaza esas capas para que encajen.
+- Convención de entidades: `(x, y)` es el centro lógico (colisiones); los pies están en `y + r*0.95`. Se ordena por los pies y `spriteScale(y)` da la escala de profundidad.
+
+### Animación y el soldado
+
+- Ciclo de paso: `advanceGait` (`anim.ts`) avanza la fase con la distancia recorrida, no con el reloj, y hay un apoyo al cruzar cada múltiplo de π. `GAIT` tiene un perfil por tipo.
+- Zombis: hojas `<base>-ms<N>.png`, cargadas según la tabla `MS` de `sprites.ts`; `zombieFrame` elige el frame.
+- Soldado (`soldier.ts`): no es una hoja de sprites, sino un esqueleto 3D (X este, Y sur, Z arriba).
+  - Se proyecta con `KY=0.6`, `KZ=0.8` y se pinta en un canvas pequeño por fotograma: una sola vez por `G.now`, compartido con los clones. El alfa se umbraliza para que los bordes queden nítidos.
+  - El ángulo de pantalla se «desproyecta», así el cañón proyectado cae justo en la línea de tiro.
+  - `GAIT.player` se mide en unidades del modelo (`ky`) para que los pies no patinen.
+  - `playerMuzzle()` da la boca del arma y su altura `hz`. `G.p.va` es la puntería visual y no interviene en la mecánica.
+- Balas: salen y colisionan desde el jugador (`shoot()` en `classic.ts`). Solo el dibujo sube `b.hz` y se oculta hasta pasar la boca (`b.mx`/`b.my`).
+
+### Efectos
+
+- La lógica de juego emite `fx({ t: 'kill' | 'shot' | 'step' | 'spawn' | 'punch' })` (`fxbus.ts`), siempre protegido con `fxOn()`.
+- `phaserfx.ts` (clase `Effects`, creada en el engine) los convierte en emisores de partículas, cadáveres en pool con tweens, restos con física y el tirón de zoom. Se congela (timeScale 0) en pausa, modal o hitstop.
+- Sin Phaser nadie escucha y el canvas pinta lo de antes; por ejemplo, `render.ts` dibuja `G.dead` solo si `!fxOn()`.
+- Emitir eventos no debe cambiar ni la mecánica ni el uso del RNG; hay tests de ello.
+
+### Modos
+
+- `expedition.ts`: modo principal (kits, contratos, taller).
+- `classic.ts`: variantes clásicas (fusibles, asedio, sin final, tienda), además de `hurt()` y `shoot()`.
+- `core.ts`: encuentros y derrota. `boss.ts`: furia del Capataz.
+- Para comprobaciones visuales rápidas: menú «Variantes clásicas» → «Banco de pruebas» → «Asedio» → «Aguantar».
+
+### Tests
+
+- `test/smoke.test.mjs` ejecuta el bundle en `vm` con un DOM simulado. El contexto 2D es un Proxy de funciones vacías (`getImageData` devuelve `undefined`), así que el código de canvas tiene que tolerarlo.
+- Lo que prueban los tests se expone en el objeto `window.Farola` de `main.ts`: para probar una función, añádela ahí.
+- En el navegador, `Farola.G` y `Farola.fx` sirven también para manejar el juego desde Playwright (`vite preview`).
