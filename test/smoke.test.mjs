@@ -14,12 +14,14 @@ function bundleCode() {
   return readFileSync(new URL(file, assets), 'utf8');
 }
 
-function loadGame(storage = {}) {
+function loadGame(storage = {}, { dpr = 1 } = {}) {
   const elements = {};
   const listeners = {};
+  const transforms = [];
   const gradient = { addColorStop() {} };
   const ctx = new Proxy(
     {
+      setTransform: (...m) => transforms.push(m),
       measureText: () => ({ width: 10 }),
       createRadialGradient: () => gradient,
       createLinearGradient: () => gradient,
@@ -50,7 +52,7 @@ function loadGame(storage = {}) {
     console,
     innerWidth: 1280,
     innerHeight: 800,
-    devicePixelRatio: 1,
+    devicePixelRatio: dpr,
     matchMedia: () => ({ matches: false }),
     addEventListener: (type, fn) => { (listeners[type] ??= []).push(fn); },
     requestAnimationFrame() {},
@@ -75,7 +77,7 @@ function loadGame(storage = {}) {
   sandbox.self = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(bundleCode(), sandbox, { filename: 'dist bundle' });
-  return { sandbox, elements, storage, listeners };
+  return { sandbox, elements, storage, listeners, transforms };
 }
 
 test('el bundle arranca y el menú se construye', () => {
@@ -758,4 +760,22 @@ test('balas: salen del cañón al dibujarse, pero colisionan desde el jugador co
   // Los disparos sin apuntar (nova, tormenta...) van a la altura del arma, sin boca.
   assert.ok(c.hz > 10);
   assert.equal(c.mx, undefined);
+});
+
+test('capas: la escala a píxeles físicos se repone con la del último resize', () => {
+  // Al girar el móvil, Phaser reasigna width/height a las texturas de capa
+  // y su contexto vuelve a la identidad: draw() la repone cada fotograma.
+  const { sandbox, transforms } = loadGame({}, { dpr: 1.5 });
+  const F = sandbox.Farola;
+  sandbox.innerWidth = 412;
+  sandbox.innerHeight = 915;
+  F.size();
+  // Si el dpr cambia sin resize, manda el tamaño con el que se hizo el canvas.
+  sandbox.devicePixelRatio = 2;
+  transforms.length = 0;
+  F.layerTransform();
+  assert.deepEqual(transforms, [
+    [1.5, 0, 0, 1.5, 0, 0],
+    [1.5, 0, 0, 1.5, 0, 0],
+  ]);
 });

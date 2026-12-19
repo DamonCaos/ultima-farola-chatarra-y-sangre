@@ -8,7 +8,7 @@ import { onFx } from './fxbus';
 import { Effects } from './phaserfx';
 import { keyDown, keyUp, pointerDown, pointerMove, pointerUp, releaseAll } from './input';
 import { tick } from './render';
-import { groundRes, size, texKey } from './sprites';
+import { groundRes, layerTransform, size, texKey } from './sprites';
 import type { ActorSpec, Prim } from './sprites';
 import { CU, G, S, c, hud } from './state';
 
@@ -115,8 +115,11 @@ export function bootPhaser(): boolean {
         this.scale.resize(c.width, c.height);
         this.scale.setZoom(1 / dpr());
         this.cameras.main.setSize(c.width, c.height).setZoom(dpr());
+        // setSize reasigna width/height y eso borra la escala de los
+        // contextos: se repone aquí y, por si acaso, en cada draw().
         this.fx.setSize(c.width, c.height);
         this.under.setSize(CU.width, CU.height);
+        layerTransform();
         this.view.setScale(1 / dpr());
         this.underView.setScale(1 / dpr());
       };

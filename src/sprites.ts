@@ -420,6 +420,18 @@ IMG.road.onload = () => {};
 Promise.all(Object.values(IMG).map((i) => i.decode()))
   .then(ground)
   .catch(() => {});
+/* Escala de las capas de canvas a píxeles físicos, la misma con la que
+   size() les dio tamaño. Hay que reaplicarla cada fotograma: asignar
+   width o height a un canvas devuelve su contexto a la identidad, y eso
+   lo hace Phaser al redimensionar las texturas de capa cuando se gira el
+   móvil (y el navegador al perder el contexto en segundo plano). Sin
+   ella, todo se pintaba a media escala en el cuarto superior izquierdo
+   y el resto de la capa no se limpiaba nunca. */
+let layerDpr = 1;
+export function layerTransform() {
+  xo.setTransform(layerDpr, 0, 0, layerDpr, 0, 0);
+  xu.setTransform(layerDpr, 0, 0, layerDpr, 0, 0);
+}
 export function size() {
   const d = Math.min(2, devicePixelRatio || 1),
     oldW = G.W,
@@ -454,8 +466,8 @@ export function size() {
   c.height = CU.height = G.VH * d;
   c.style.width = G.VW + 'px';
   c.style.height = G.VH + 'px';
-  xo.setTransform(d, 0, 0, d, 0, 0);
-  xu.setTransform(d, 0, 0, d, 0, 0);
+  layerDpr = d;
+  layerTransform();
   ground();
   snapCamera();
 }

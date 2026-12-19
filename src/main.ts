@@ -28,7 +28,15 @@ import {
 import { nearestZombie, targetScore, tickRescue } from './loop';
 import { spitMarkerRadius, teachWave } from './render';
 import { classicZombieHpFor, expectedOrbsFor, hurt, orbNeedFor, shoot } from './classic';
-import { CORPSE_TIME, corpseAlpha, corpseFall, dashAngle, playerMuzzle, size } from './sprites';
+import {
+  CORPSE_TIME,
+  corpseAlpha,
+  corpseFall,
+  dashAngle,
+  layerTransform,
+  playerMuzzle,
+  size,
+} from './sprites';
 import {
   tickAnim,
   GAIT,
@@ -121,6 +129,7 @@ import { pips } from './expedition';
   fx,
   playerMuzzle,
   shoot,
+  layerTransform,
 };
 
 /* Phaser lleva el bucle, la entrada y el escalado (engine.ts). Si no

@@ -16,7 +16,17 @@ import {
   renderHUD,
 } from './expedition';
 import { update } from './loop';
-import { CORPSE_TIME, IMG, bodySpec, drawSpec, play, playerMuzzle, screen, zombieSpec } from './sprites';
+import {
+  CORPSE_TIME,
+  IMG,
+  bodySpec,
+  drawSpec,
+  layerTransform,
+  play,
+  playerMuzzle,
+  screen,
+  zombieSpec,
+} from './sprites';
 import type { ActorSpec } from './sprites';
 import { G, R, S, TAU, db, useLayer, x, xo, xu } from './state';
 import type { Zombie } from './types';
@@ -492,6 +502,7 @@ export function draw(dt: number) {
   }
   if (G.shake > 0) G.shake = decayShake(G.shake, dt);
   const phaser = G.engine === 'phaser';
+  layerTransform();
   // Capa de suelo. Con Phaser es una textura transparente sobre la
   // imagen del suelo del mundo; sin Phaser, el mismo canvas de todo.
   useLayer('under');
@@ -903,9 +914,8 @@ export function tick(frame: number) {
       logEvent('error', 'Frame fallido en oleada ' + G.wave + ': ' + msg);
     }
     try {
-      const d = Math.min(2, devicePixelRatio || 1);
+      layerTransform();
       for (const g of [xo, xu]) {
-        g.setTransform(d, 0, 0, d, 0, 0);
         g.globalAlpha = 1;
         g.globalCompositeOperation = 'source-over';
       }
