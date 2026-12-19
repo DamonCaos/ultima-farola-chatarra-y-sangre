@@ -586,7 +586,9 @@ export function update(dt: number) {
         X = G.p.x + Math.cos(a) * 55,
         Y = G.p.y + Math.sin(a) * 55;
       G.Z.forEach((z) => {
-        if (Math.hypot(z.x - X, z.y - Y) < z.r + 12) hurt(z, 160 * dt);
+        // En la expedición crecen con tu daño: con la vida de los zombis
+        // de las últimas oleadas, 160 fijos no harían nada.
+        if (Math.hypot(z.x - X, z.y - Y) < z.r + 12) hurt(z, (G.runR ? G.p.dmg * 8 : 160) * dt);
       });
     }
   G.B = G.B.filter((b) => !b.dead && b.x > -70 && b.x < G.W + 70 && b.y > -70 && b.y < G.H + 70);

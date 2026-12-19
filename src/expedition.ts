@@ -12,13 +12,34 @@ import {
   actWave,
   bossWave,
 } from './campaign';
-import { PERMS, cleanPerms, isLegacy, legacyInfo, permCost, permMax, rollLegacies } from './eternal';
+import { PERMS, cleanPerms, isLegacy, legacyInfo, permCost, permMax } from './eternal';
+import {
+  MARKS,
+  cleanPrestige,
+  emptyPrestige,
+  levelNeed,
+  levelOf,
+  markInfo,
+  markMax,
+  rollMarks,
+  runXp,
+  xpForLevel,
+} from './prestige';
 import { settingsScreen, statsLine } from './menus';
-import { SV, blood, hurt, save, shop } from './classic';
+import { SV, blood, hurt, pool, save, shop, take } from './classic';
 import { clearLog, formatLogEntry, logText, readLog } from './diag';
 import { blackout, circle, hint, siege, streetDetails, trialMenu, vision } from './core';
 import { outlinedText, popScale } from './render';
-import { applyRunSave, dropRun, loadRun, markRevived, onwardOf, storeRun, type RunSave } from './runsave';
+import {
+  applyRunSave,
+  dropRun,
+  loadRun,
+  markRevived,
+  markRisen,
+  onwardOf,
+  storeRun,
+  type RunSave,
+} from './runsave';
 import { IMG, beep, best, ground, next, screen, start, tinted } from './sprites';
 import { G, R, REDUCED, S, SIEGE_COUNT, TAU, hud, loadSave, menu, s, storeSave, x } from './state';
 import type { Kit, KitId, Difficulty, MenuOption, Meta, Run, ScrapDrop, Vec, Zombie, Upgrade } from './types';
@@ -93,6 +114,7 @@ export function rootMeta(): Meta {
     nights: 0,
     perm: {},
     legacy: null,
+    prestige: emptyPrestige(),
   };
   const d = loadSave<Meta & Record<string, unknown>>(
     'farolaRogue3',
@@ -111,6 +133,8 @@ export function rootMeta(): Meta {
     // Guardados anteriores a los potenciadores eternos: ninguno comprado.
     perm: cleanPerms(d.perm),
     legacy: isLegacy(d.legacy) ? d.legacy : null,
+    // Guardados anteriores al prestigio: nivel 0, sin mejoras.
+    prestige: cleanPrestige(d.prestige),
   };
 }
 export const META: Meta = rootMeta();
@@ -253,6 +277,7 @@ export function configureKit() {
     G.runR.ev[e[0]] = true;
   }
   applyPerms();
+  applyPrestige();
 }
 /* ===== Potenciadores eternos =====
    Rangos comprados con fichas (eternal.ts) que valen para todas las
@@ -275,25 +300,35 @@ export function shopOffers() {
 }
 /* Segunda mecha: la primera vez que caes en una expedición te levantas
    con el 40 % de vida y un momento de invulnerabilidad para salir del
-   corro. Devuelve true si te ha levantado (lose() no sigue). */
+   corro. Gastada (o sin ella), el Fénix del prestigio te levanta otra
+   vez por rango. Devuelve true si te ha levantado (lose() no sigue). */
 export function secondWick() {
   const q = G.runR;
-  if (!q || q.revived || !perm('second') || G.p.hp > 0) return false;
-  q.revived = true;
-  markRevived();
+  if (!q || G.p.hp > 0) return false;
+  let msg: string;
+  if (!q.revived && perm('second')) {
+    q.revived = true;
+    markRevived();
+    msg = '🕯 ¡Segunda mecha!';
+  } else if ((q.rises || 0) < mark('fenix')) {
+    q.rises = (q.rises || 0) + 1;
+    markRisen();
+    msg = '🔥 ¡Fénix!';
+  } else return false;
   G.p.hp = Math.ceil(G.p.max * 0.4);
   G.fx.inv = Math.max(G.fx.inv || 0, 2.5);
   G.flash = Math.max(G.flash, 0.5);
-  G.fx.msg = { t: 2.2, n: '🕯 ¡Segunda mecha!', col: '#ffe08a' };
+  G.fx.msg = { t: 2.2, n: msg, col: '#ffe08a' };
   beep(660, 0.35, 'triangle', 0.13);
   return true;
 }
 /* ===== Legados =====
-   Al caer en una expedición eliges uno de tres para la siguiente
-   (META.legacy). Se gasta al empezar una expedición nueva, no al
-   continuar una guardada ni en el laboratorio; la run lo recuerda
-   (Run.legacy) para los efectos que duran toda la partida: luz por
-   chatarra (takeScrap), fichas (fichaMult) y tiradas (rerollCost). */
+   Antes del prestigio, al caer se elegía un legado para la siguiente
+   expedición (META.legacy). Ya no se ofrecen: el prestigio ocupa su
+   sitio. El que quedara pendiente en un guardado se gasta igual al
+   empezar una expedición nueva (no al continuar ni en el laboratorio),
+   y la run lo recuerda (Run.legacy) para sus efectos: luz por chatarra
+   (takeScrap), fichas (fichaMult) y tiradas (rerollCost). */
 export function legacy() {
   return G.runR?.legacy || null;
 }
@@ -319,17 +354,143 @@ function legacyLabel(id: string) {
   const [, name, detail] = legacyInfo(id);
   return name + ' · ' + detail;
 }
-function legacyChosen(id: string, practice: boolean) {
-  META.legacy = id;
-  saveR();
+/* ===== Prestigio (prestige.ts) =====
+   Rango de una mejora de prestigio. Valen en cualquier expedición,
+   también en el laboratorio y el banco de jefes, como los
+   potenciadores eternos. */
+export function mark(id: string) {
+  return META.prestige.marks[id] || 0;
+}
+/* Las de inicio se aplican aquí, al final de configureKit (al
+   continuar una partida guardada, applyRunSave pone lo guardado, que
+   ya las incluía). El resto actúa donde ocurre: daño (prestigeDamage,
+   desde hurt), críticos (rogueHit), chatarra (takeScrap), luz
+   (tickRogue y lampRadius), powerups al empezar oleada (rogueBegin),
+   esquiva (dash) y Fénix (secondWick). */
+function applyPrestige() {
+  const p = G.p;
+  p.max += 20 * mark('vida');
+  p.hp = p.max;
+  p.rate *= Math.pow(0.9, mark('cadencia'));
+  p.shots += mark('canon');
+  p.crit += 0.06 * mark('critico');
+  p.pierce += mark('perfora');
+  p.twin += mark('gemelo');
+  if (mark('sierras')) p.saw = 1;
+  p.storm += mark('tormenta');
+  p.gren += mark('granada');
+  p.boom += mark('cadaver');
+  p.arm *= Math.pow(0.92, mark('blindaje'));
+  p.vamp += mark('vampiro');
+  p.regen += 0.5 * mark('regen');
+  p.sp *= 1 + 0.05 * mark('esquiva');
+  p.dur *= Math.pow(1.25, mark('alquimia'));
+  p.luck += 0.05 * mark('suerte');
+  G.runR.scrap += 20 * mark('fondos');
+}
+/* Multiplicador de todo tu daño en la expedición: Mano dura siempre y
+   Cazajefes contra los jefes. Lo aplica hurt() (classic.ts). */
+export function prestigeDamage(z: Zombie) {
+  return (1 + 0.15 * mark('fuerza')) * (z.boss ? 1 + 0.25 * mark('jefes') : 1);
+}
+/* Se ofrecen al ir a elegir kit una vez; «Elegir más tarde» no insiste. */
+let pickLater = false;
+/* Lo que ganó la última expedición, para el resumen del final. */
+let lastGain = { xp: 0, from: 0, to: 0 };
+function addPrestige(cleared: number) {
+  const pr = META.prestige,
+    xp = runXp(cleared, ACT_WAVES),
+    from = pr.lvl;
+  pr.xp += xp;
+  pr.lvl = levelOf(pr.xp);
+  pr.pending += pr.lvl - from;
+  lastGain = { xp, from, to: pr.lvl };
+}
+export function prestigeProgress() {
+  const pr = META.prestige;
+  return pr.xp - xpForLevel(pr.lvl) + '/' + levelNeed(pr.lvl) + ' XP';
+}
+export function prestigeLine() {
+  const g = lastGain;
+  if (!g.xp) return '';
+  return (
+    '\n\n✦ Prestigio +' +
+    g.xp +
+    ' XP' +
+    (g.to > g.from
+      ? ' · ¡nivel ' +
+        g.to +
+        '! ' +
+        (g.to - g.from > 1 ? g.to - g.from + ' mejoras nuevas' : 'Una mejora nueva')
+      : '') +
+    ' · al siguiente nivel: ' +
+    prestigeProgress()
+  );
+}
+/* Botón para elegir las mejoras pendientes, si las hay. */
+function prestigeOption(after: () => void): MenuOption[] {
+  const n = META.prestige.pending;
+  return n > 0
+    ? [
+        [
+          '✦ Elegir mejora de prestigio · ' + (n > 1 ? n + ' por elegir' : 'Una por elegir'),
+          () => prestigeScreen(after),
+        ],
+      ]
+    : [];
+}
+/* Elegir las mejoras pendientes de una en una. Las tres que se
+   ofrecen se guardan en META hasta elegir, así salir y volver no da
+   otra tirada. */
+export function prestigeScreen(after: () => void) {
+  const pr = META.prestige;
+  if (pr.pending > 0 && !pr.offer.length) {
+    pr.offer = rollMarks(R, pr.marks);
+    // Todo al máximo: no queda nada que ofrecer.
+    if (!pr.offer.length) pr.pending = 0;
+    saveR();
+  }
+  if (pr.pending <= 0) {
+    after();
+    return;
+  }
   screen(
-    'Legado guardado',
-    legacyLabel(id).replace(' · ', ': ') +
-      '. Se gasta al empezar tu próxima expedición (el laboratorio no lo toca).',
+    'Prestigio ' + pr.lvl,
+    'Elige una mejora permanente: vale para todas tus expediciones, también en el laboratorio y el banco de jefes.' +
+      (pr.pending > 1 ? ' Te quedan ' + pr.pending + ' por elegir.' : ''),
     [
-      ['Otra expedición', () => pickKit(practice)],
-      ['Volver al inicio', home],
+      ...pr.offer.map((id): MenuOption => {
+        const m = markInfo(id)!,
+          r = mark(id);
+        return [
+          m.name + ' · ' + m.detail + ' · Rango ' + pips(r, m.max),
+          () => {
+            pr.marks[id] = r + 1;
+            pr.pending--;
+            pr.offer = [];
+            saveR();
+            prestigeScreen(after);
+          },
+        ];
+      }),
+      ['Elegir más tarde', after, 'aux'],
     ],
+  );
+}
+/* Tus mejoras de prestigio, desde el inicio. */
+export function prestigeView(back: () => void = home) {
+  G.state = 'menu';
+  const pr = META.prestige,
+    owned = MARKS.filter((m) => mark(m.id));
+  screen(
+    'Prestigio ' + pr.lvl,
+    'Cada expedición da experiencia por cada oleada superada (más cuanto más lejos) y un extra por cada jefe. Cada nivel, una mejora permanente a elegir entre tres. Al siguiente nivel: ' +
+      prestigeProgress() +
+      '.\n\n' +
+      (owned.length
+        ? owned.map((m) => m.name + ' ' + pips(mark(m.id), markMax(m.id)) + ': ' + m.detail).join('\n')
+        : 'Aún no tienes mejoras: cae, aprende y vuelve más fuerte.'),
+    [...prestigeOption(() => prestigeView(back)), ['Volver', back, 'aux']],
   );
 }
 export function permScreen(back: () => void = home) {
@@ -387,6 +548,13 @@ export function addLock(i: number, disabled: boolean) {
   if (b && disabled) b.disabled = true;
 }
 export function pickKit(practice: boolean) {
+  // Mejoras de prestigio sin elegir: primero eso (se puede dejar para luego).
+  if (!practice && META.prestige.pending > 0 && !pickLater) {
+    pickLater = true;
+    prestigeScreen(() => pickKit(practice));
+    return;
+  }
+  pickLater = false;
   G.state = 'menu';
   G.p = undefined;
   hud.innerHTML = '';
@@ -859,6 +1027,12 @@ export function rogueBegin() {
   q.motes = [];
   q.heat = 0;
   q.heatT = 0;
+  // Arsenal (prestigio): la oleada empieza con powerups al azar, de los
+  // que duran (la bomba, el botiquín y la onda no harían nada aún).
+  for (let i = 0; i < mark('arsenal'); i++) {
+    const kinds = pool().filter((k) => k !== 'bomba' && k !== 'vida' && k !== 'empuje');
+    take(kinds[(R() * kinds.length) | 0]);
+  }
   const label = contractsAt(G.wave)?.find((c) => c[0] === q.active)?.[1];
   if (label) G.fx.msg = { t: 2.2, n: label, col: '#ffb980' };
   if (actWave(G.wave) === 8) {
@@ -1070,7 +1244,9 @@ export function payRogue(amount: number, won: boolean) {
   dropRun();
   if (G.runR.paid) return;
   G.runR.paid = true;
+  lastGain = { xp: 0, from: 0, to: 0 };
   if (G.runR.practice) return;
+  addPrestige(G.runR.cleared);
   META.bank += amount;
   META.best = Math.max(META.best, G.runR.cleared);
   if (won) META.wins++;
@@ -1104,10 +1280,25 @@ export function roguePayout(kind: 'extract' | 'win') {
       q.invest +
       ' chatarra invertida.' +
       opened +
+      prestigeLine() +
       '\n\n' +
       statsLine(),
     [
+      ...prestigeOption(() => runOver(false)),
       ['Nueva expedición', () => pickKit(false)],
+      ['Volver al inicio', home],
+    ],
+  );
+}
+/* Tras elegir las mejoras de prestigio del final de una expedición. */
+function runOver(practice: boolean) {
+  G.state = 'over';
+  screen(
+    'Prestigio ' + META.prestige.lvl,
+    'Más fuerte para la próxima. Al siguiente nivel: ' + prestigeProgress() + '.',
+    [
+      [practice ? 'Otra vez al laboratorio' : 'Otra expedición', () => pickKit(practice)],
+      ['Ver tus mejoras de prestigio', () => prestigeView(() => runOver(practice)), 'aux'],
       ['Volver al inicio', home],
     ],
   );
@@ -1119,10 +1310,7 @@ export function rogueFail() {
     return;
   }
   const q = G.runR,
-    n = stakeNow(),
-    // Al caer en una expedición de verdad eliges un legado para la
-    // siguiente; en el laboratorio no hay nada que heredar.
-    legacies = q.practice ? [] : rollLegacies(R);
+    n = stakeNow();
   payRogue(n, false);
   G.state = 'over';
   screen(
@@ -1137,15 +1325,14 @@ export function rogueFail() {
         : q.onward
           ? 'Seguiste tras un jefe: cobras la mitad, ' + n + ' fichas al almacén.'
           : n + ' fichas al almacén.') +
+      prestigeLine() +
       '\n\n' +
-      statsLine() +
-      (legacies.length ? '\n\nElige un legado para tu próxima expedición:' : ''),
-    legacies.length
-      ? legacies.map((id): MenuOption => [legacyLabel(id), () => legacyChosen(id, q.practice)])
-      : [
-          ['Otra expedición', () => pickKit(q.practice)],
-          ['Volver al inicio', home],
-        ],
+      statsLine(),
+    [
+      ...prestigeOption(() => runOver(q.practice)),
+      ['Otra expedición', () => pickKit(q.practice)],
+      ['Volver al inicio', home],
+    ],
   );
 }
 
@@ -1157,7 +1344,8 @@ export function rogueHit(z: Zombie) {
   const q = G.runR,
     crit = R() < G.p.crit;
   if (crit && q.kit === 'marks') z.mark = true;
-  const damage = G.p.dmg * (G.fx.furia > 0 ? 3 : 1) * (crit ? 2.45 : 1) * upgradeDamage(z);
+  const damage =
+    G.p.dmg * (G.fx.furia > 0 ? 3 : 1) * (crit ? 2.45 + 0.25 * mark('critico') : 1) * upgradeDamage(z);
   if (crit) {
     // Hitstop del crítico con enfriamiento: con mucha cadencia y
     // muchos críticos, congelar cada uno daba un juego a trompicones.
@@ -1327,7 +1515,8 @@ export function droneShot(o: Vec, amount: number) {
 }
 export function takeScrap(d: ScrapDrop) {
   const q = G.runR;
-  q.scrap += d.val;
+  // Ojo para la chatarra (prestigio): cada recogida vale más.
+  q.scrap += d.val + mark('botin');
   G.lamp.energy = Math.min(
     100,
     G.lamp.energy + scrapLightGain(d.val, G.wave) + 3 * rank('spare') + (q.legacy === 'oilcan' ? 3 : 0),
@@ -1451,7 +1640,12 @@ export function tickRogue(dt: number) {
     const floor = lightFloor();
     G.lamp.energy = Math.max(
       floor,
-      G.lamp.energy - lampDrain(G.wave, q.diff, nearLamp) * (rank('pact') ? 1.25 : 1) * nightDrain() * dt,
+      G.lamp.energy -
+        lampDrain(G.wave, q.diff, nearLamp) *
+          (rank('pact') ? 1.25 : 1) *
+          nightDrain() *
+          (1 - 0.2 * mark('llama')) *
+          dt,
     );
     if (G.lamp.energy <= 34)
       hint(
@@ -1988,6 +2182,16 @@ export function home() {
       ['Nueva expedición · ' + CAMPAIGN_WAVES + ' oleadas', fresh(false), saved ? 'aux' : undefined],
       ['Laboratorio · prueba los cuatro kits sin arriesgar nada', fresh(true), 'aux'],
       ['Banco de jefes · lucha contra cualquier jefe sin jugar las oleadas', bossBench, 'aux'],
+      [
+        '✦ Prestigio ' +
+          META.prestige.lvl +
+          ' · ' +
+          (META.prestige.pending > 0
+            ? (META.prestige.pending > 1 ? META.prestige.pending + ' mejoras' : 'Una mejora') + ' por elegir'
+            : 'tus mejoras permanentes'),
+        () => prestigeView(),
+        META.prestige.pending > 0 ? undefined : 'aux',
+      ],
       ['Potenciadores eternos · ' + META.bank + ' fichas para gastar', () => permScreen(), 'aux'],
       ['Variantes clásicas', classicMenu, 'aux'],
       ['Ajustes · volumen, sacudida y efectos', () => settingsScreen(home), 'aux'],
@@ -2006,7 +2210,8 @@ export function lampRadius() {
   return (
     Math.min(163, Math.max(58, Math.min(G.VW, G.VH) * 0.24)) *
     (0.49 + (0.51 * (G.lamp?.energy || 0)) / 100) *
-    keeper
+    keeper *
+    (G.runR ? 1 + 0.1 * mark('llama') : 1)
   );
 }
 export function underLamp(o: Vec) {

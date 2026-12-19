@@ -1517,39 +1517,177 @@ test('eternos: la segunda mecha te levanta una vez por expedición y se guarda',
 
 /* Botones de legado del menú simulado (en una partida nueva solo los
    pinta la pantalla de caída). */
-const legacyButtons = (F, elements) => {
-  const names = F.LEGACIES.map((l) => l[1]);
-  return elements.menu.children.filter((b) => names.some((n) => label(b)?.startsWith?.(n + ' · ')));
-};
+const optLabels = (F) => F.menuOptions().map((o) => o[0]);
+const pickOpt = (F, re) => F.menuOptions().find((o) => re.test(o[0]));
 
-test('legados: al caer eliges uno de tres distintos; en el laboratorio, no', () => {
-  const { sandbox, elements, storage } = loadGame();
+test('prestigio: la experiencia crece con la oleada y premia a los jefes', () => {
+  const F = loadGame().sandbox.Farola;
+  assert.equal(F.runXp(0), 0);
+  assert.equal(F.runXp(7), 28, 'oleadas 1 a 7');
+  assert.equal(F.runXp(9), 45);
+  assert.equal(F.runXp(10), 55 + 20, 'el Capataz da 20 más');
+  assert.equal(F.runXp(20), 210 + 20 + 40);
+  assert.equal(F.runXp(30), 465 + 20 + 40 + 80);
+  assert.ok(F.runXp(8) > F.runXp(3) * 4, 'caer pronto aposta no compensa');
+  for (let n = 0; n < 40; n++) {
+    assert.equal(F.levelOf(F.xpForLevel(n)), n);
+    assert.equal(F.levelOf(F.xpForLevel(n + 1) - 1), n);
+    assert.equal(F.xpForLevel(n + 1) - F.xpForLevel(n), F.levelNeed(n));
+  }
+  // Una primera expedición que cae hacia la oleada 8 da un nivel.
+  assert.equal(F.levelOf(F.runXp(7)), 1);
+});
+
+test('prestigio: al caer se gana nivel y se elige una mejora entre tres; el laboratorio no da', () => {
+  const { sandbox, storage } = loadGame();
   const F = sandbox.Farola;
   F.start('rogue', 0, 'marks', false, 'normal');
+  F.G.wave = 8;
+  F.G.runR.cleared = 7;
   F.G.p.hp = 0;
   F.lose();
   assert.equal(F.G.state, 'over');
-  const offered = legacyButtons(F, elements);
-  assert.equal(offered.length, 3);
-  assert.equal(new Set(offered.map(label)).size, 3, 'distintos');
-  assert.equal(button(elements, 'Otra expedición'), undefined, 'primero se elige el legado');
-  const pick = offered[1];
-  const id = F.LEGACIES.find((l) => label(pick).startsWith(l[1] + ' · '))[0];
-  pick.onclick();
-  assert.equal(F.META.legacy, id);
-  assert.equal(JSON.parse(storage.farolaRogue3).legacy, id, 'queda guardado');
-  assert.ok(button(elements, 'Otra expedición'));
-  // Los tres salen del repertorio completo, al azar.
+  assert.equal(F.META.prestige.xp, 28);
+  assert.equal(F.META.prestige.lvl, 1);
+  assert.equal(F.META.prestige.pending, 1);
+  assert.match(F.menuOptions()[0][0], /^✦ Elegir mejora de prestigio/);
+  assert.ok(pickOpt(F, /^Otra expedición/), 'también se puede seguir sin elegir');
+  F.menuOptions()[0][1]();
+  const offer = [...F.META.prestige.offer];
+  assert.equal(offer.length, 3);
+  assert.equal(new Set(offer).size, 3, 'distintas');
+  assert.deepEqual(JSON.parse(storage.farolaRogue3).prestige.offer, offer, 'la tirada queda guardada');
+  // Salir y volver no da otra tirada.
+  const again = loadGame({ ...storage }).sandbox.Farola;
+  again.prestigeScreen(() => {});
+  assert.deepEqual([...again.META.prestige.offer], offer);
+  const id = offer[1],
+    name = F.MARKS.find((m) => m.id === id).name;
+  pickOpt(F, new RegExp('^' + name + ' · '))[1]();
+  assert.equal(F.META.prestige.marks[id], 1);
+  assert.equal(F.META.prestige.pending, 0);
+  assert.equal(JSON.parse(storage.farolaRogue3).prestige.marks[id], 1, 'queda guardada');
+  assert.ok(pickOpt(F, /^Otra expedición/));
+  // Las tres salen del repertorio completo, al azar, y nunca una al máximo.
   const seen = new Set();
-  for (let i = 0; i < 200; i++) F.rollLegacies(Math.random).forEach((k) => seen.add(k));
-  assert.equal(seen.size, F.LEGACIES.length);
-  // En el laboratorio no hay legado.
-  const lab = loadGame();
-  lab.sandbox.Farola.start('rogue', 0, 'marks', true, 'normal');
-  lab.sandbox.Farola.G.p.hp = 0;
-  lab.sandbox.Farola.lose();
-  assert.equal(legacyButtons(lab.sandbox.Farola, lab.elements).length, 0);
-  assert.ok(button(lab.elements, 'Otra expedición'));
+  for (let i = 0; i < 300; i++) F.rollMarks(Math.random, {}).forEach((k) => seen.add(k));
+  assert.equal(seen.size, F.MARKS.length);
+  const full = Object.fromEntries(F.MARKS.map((m) => [m.id, m.max]));
+  delete full.canon;
+  assert.deepEqual([...F.rollMarks(Math.random, full)], ['canon']);
+  // En el laboratorio no se gana prestigio.
+  const lab = loadGame().sandbox.Farola;
+  lab.start('rogue', 0, 'marks', true, 'normal');
+  lab.G.runR.cleared = 9;
+  lab.G.p.hp = 0;
+  lab.lose();
+  assert.equal(lab.META.prestige.xp, 0);
+  assert.ok(!optLabels(lab).some((l) => /prestigio/.test(l)));
+});
+
+test('prestigio: un guardado raro se corrige y uno viejo empieza en cero', () => {
+  const old = JSON.stringify({ v: 1, bank: 5, best: 7, wins: 1, opened: { marks: true } });
+  assert.deepEqual(plain(loadGame({ farolaRogue3: old }).sandbox.Farola.META.prestige), {
+    xp: 0,
+    lvl: 0,
+    pending: 0,
+    offer: [],
+    marks: {},
+  });
+  const odd = metaWith({
+    prestige: {
+      xp: 100.7,
+      lvl: 99,
+      pending: 50,
+      offer: ['canon', 'canon', 'bogus', 'sierras', 7, 'vida', 'fuerza'],
+      marks: { fuerza: 2, canon: 9, sierras: 1, bogus: 3, vida: 'x', regen: -1 },
+    },
+  });
+  const pr = loadGame({ farolaRogue3: odd }).sandbox.Farola.META.prestige;
+  assert.equal(pr.xp, 100);
+  assert.equal(pr.lvl, 4, 'el nivel sale de la experiencia');
+  assert.deepEqual(plain(pr.marks), { fuerza: 2, canon: 2, sierras: 1 });
+  assert.equal(pr.pending, 0, 'no puede haber más pendientes que niveles sin gastar');
+  assert.deepEqual([...pr.offer], []);
+  const ok = metaWith({ prestige: { xp: 100, pending: 2, offer: ['canon', 'canon', 'bogus', 'vida', 'fuerza'], marks: { fuerza: 1 } } });
+  const pr2 = loadGame({ farolaRogue3: ok }).sandbox.Farola.META.prestige;
+  assert.equal(pr2.pending, 2);
+  assert.deepEqual([...pr2.offer], ['canon', 'vida', 'fuerza'], 'sin repetidas ni desconocidas');
+});
+
+test('prestigio: las mejoras de inicio se aplican en la expedición, el laboratorio y el banco', () => {
+  const base = loadGame().sandbox.Farola;
+  base.start('rogue', 0, 'marks', false, 'normal');
+  const marks = { vida: 2, canon: 1, cadencia: 2, fondos: 1, sierras: 1, blindaje: 1, critico: 1, gemelo: 1 };
+  for (const practice of [false, true]) {
+    const F = loadGame({ farolaRogue3: metaWith({ prestige: { xp: 500, marks } }) }).sandbox.Farola;
+    F.start('rogue', 0, 'marks', practice, 'normal');
+    assert.equal(F.G.p.max, base.G.p.max + 40);
+    assert.equal(F.G.p.hp, F.G.p.max);
+    assert.equal(F.G.p.shots, base.G.p.shots + 1);
+    assert.ok(Math.abs(F.G.p.rate - base.G.p.rate * 0.81) < 1e-9);
+    assert.equal(F.G.runR.scrap, base.G.runR.scrap + (practice ? 22 : 0) + 20);
+    assert.equal(F.G.p.saw, 1);
+    assert.ok(Math.abs(F.G.p.arm - 0.92) < 1e-9);
+    assert.ok(Math.abs(F.G.p.crit - (base.G.p.crit + 0.06)) < 1e-9);
+    assert.equal(F.G.p.twin, 1);
+  }
+  const B = loadGame({ farolaRogue3: metaWith({ prestige: { xp: 500, marks } }) }).sandbox.Farola;
+  B.benchStart(1);
+  assert.equal(B.G.p.shots, base.G.p.shots + 1 + (B.G.runR.lvl.barrel || 0), 'el banco lleva tu prestigio');
+});
+
+test('prestigio: Mano dura y Cazajefes multiplican el daño, Ojo para la chatarra paga más', () => {
+  const F = loadGame({ farolaRogue3: metaWith({ prestige: { xp: 500, marks: { fuerza: 2, jefes: 1, botin: 2 } } }) })
+    .sandbox.Farola;
+  F.start('rogue', 0, 'marks', false, 'normal');
+  const z = { x: 9999, y: 9999, r: 14, hp: 1000, max: 1000, hit: 0 };
+  F.G.Z = [z];
+  F.hurt(z, 100);
+  assert.ok(Math.abs(z.hp - (1000 - 130)) < 1e-9, '+30 %');
+  const b = { x: 9999, y: 9999, r: 35, hp: 1000, max: 1000, hit: 0, boss: 1, bossState: 'idle' };
+  F.G.Z = [b];
+  F.hurt(b, 100);
+  assert.ok(Math.abs(b.hp - (1000 - 130 * 1.25)) < 1e-9, 'y +25 % al jefe');
+  const before = F.G.runR.scrap;
+  F.takeScrap({ x: 10, y: 10, val: 2, t0: 0 });
+  assert.equal(F.G.runR.scrap, before + 4);
+  // Sin prestigio, todo igual que antes.
+  const P = loadGame().sandbox.Farola;
+  P.start('rogue', 0, 'marks', false, 'normal');
+  const w = { x: 9999, y: 9999, r: 14, hp: 1000, max: 1000, hit: 0 };
+  P.G.Z = [w];
+  P.hurt(w, 100);
+  assert.equal(w.hp, 900);
+});
+
+test('prestigio: el Fénix levanta una vez más por rango, también tras la segunda mecha', () => {
+  const { sandbox, storage } = loadGame({
+    farolaRogue3: metaWith({ perm: { second: 1 }, prestige: { xp: 500, marks: { fenix: 1 } } }),
+  });
+  const F = sandbox.Farola;
+  F.start('rogue', 0, 'marks', false, 'normal');
+  F.storeRun('work');
+  F.G.p.hp = 0;
+  F.lose();
+  assert.equal(F.G.state, 'play');
+  assert.ok(F.G.runR.revived, 'primero la segunda mecha');
+  F.G.p.hp = 0;
+  F.lose();
+  assert.equal(F.G.state, 'play');
+  assert.equal(F.G.runR.rises, 1, 'luego el Fénix');
+  assert.equal(JSON.parse(storage.farolaRun1).rises, 1, 'y la partida guardada lo sabe');
+  F.G.p.hp = 0;
+  F.lose();
+  assert.equal(F.G.state, 'over');
+});
+
+test('prestigio: Arsenal empieza cada oleada con un powerup que dura', () => {
+  const F = loadGame({ farolaRogue3: metaWith({ prestige: { xp: 500, marks: { arsenal: 2 } } }) }).sandbox.Farola;
+  F.start('rogue', 0, 'marks', false, 'normal');
+  const active = Object.keys(F.PW).filter((k) => F.G.fx[k] > 0);
+  assert.ok(active.length >= 1 && active.length <= 2, 'uno o dos (pueden coincidir)');
+  assert.ok(!active.some((k) => k === 'bomba' || k === 'vida' || k === 'empuje'));
 });
 
 test('legados: se gastan al empezar la siguiente expedición, cada uno con su efecto', () => {

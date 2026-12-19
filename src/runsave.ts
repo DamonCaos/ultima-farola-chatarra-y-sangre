@@ -73,6 +73,8 @@ export interface RunSave {
   night?: number;
   // Segunda mecha ya gastada (sin el campo, no).
   revived?: boolean;
+  // Veces que el Fénix ya te ha levantado (sin el campo, ninguna).
+  rises?: number;
   // Legado de la partida (sin el campo, ninguno).
   legacy?: string | null;
   // Jefe tras el que se eligió seguir (sin el campo, ver onwardOf).
@@ -100,6 +102,7 @@ export function runSnapshot(pending: RunPending): RunSave {
     shop: q.shop ? { ...q.shop, offers: [...q.shop.offers] } : undefined,
     night: q.night || 0,
     revived: !!q.revived,
+    rises: q.rises || 0,
     legacy: q.legacy || null,
     onward: q.onward || 0,
   };
@@ -146,6 +149,12 @@ export function validRunSave(d: Record<string, unknown>): boolean {
   )
     return false;
   if (d.revived !== undefined && typeof d.revived !== 'boolean') return false;
+  // 2 = rango máximo del Fénix (prestige.ts).
+  if (
+    d.rises !== undefined &&
+    !(Number.isInteger(d.rises) && (d.rises as number) >= 0 && (d.rises as number) <= 2)
+  )
+    return false;
   if (d.legacy !== undefined && d.legacy !== null && !isLegacy(d.legacy)) return false;
   // Solo oleadas de jefe ya superadas y anteriores a la última.
   if (d.onward !== undefined) {
@@ -193,6 +202,13 @@ export function markRevived() {
   if (s && !s.revived) storeSave(RUN_KEY, { ...s, revived: true });
 }
 
+/* Lo mismo para el Fénix del prestigio: cada vez que te levanta. */
+export function markRisen() {
+  if (G.runR?.bench) return;
+  const s = loadRun();
+  if (s) storeSave(RUN_KEY, { ...s, rises: G.runR.rises || 0 });
+}
+
 /* Vuelca la instantánea sobre una partida recién creada con start():
    la run, el jugador y la farola ya existen con los valores del kit. */
 export function applyRunSave(s: RunSave) {
@@ -200,6 +216,7 @@ export function applyRunSave(s: RunSave) {
   for (const k of RUN_NUM) q[k] = s.run[k];
   q.night = s.practice ? 0 : s.night || 0;
   q.revived = !!s.revived;
+  q.rises = s.rises || 0;
   q.legacy = s.legacy || null;
   q.onward = onwardOf(s);
   q.lvl = { ...s.run.lvl };

@@ -2,7 +2,7 @@ import { OPTS, sfxBoom, sfxKill } from './settings';
 import { fx, fxOn } from './fxbus';
 import { BOSS_FURY } from './boss';
 import { hint, siege, siegeEntry } from './core';
-import { home, rank, rogueEnemy, rogueKill } from './expedition';
+import { home, prestigeDamage, rank, rogueEnemy, rogueKill } from './expedition';
 import { beep, playerMuzzle, screen } from './sprites';
 import { G, R, SIEGE_COUNT, TAU, loadSave, menu, s, storeSave } from './state';
 import type { MenuOption, ShopItem, ClassicSave, Vec, Zombie } from './types';
@@ -296,6 +296,7 @@ export function expectedOrbsFor(wave: number, waveSize: number) {
 export function hurt(z: Zombie, d: number, crit = false) {
   if (z.hp <= 0) return;
   if (z.boss && z.bossState === 'exposed') d *= BOSS_FURY.exposedDamageMult; // expuesto tras fallar la carga (boss.ts)
+  if (G.runR) d *= prestigeDamage(z); // Mano dura y Cazajefes (prestigio)
   z.hp -= d;
   z.hit = 0.13;
   blood(z.x, z.y - z.r * 1.1, '#a3121c', 3, z.hitA);

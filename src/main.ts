@@ -142,7 +142,8 @@ import {
 import { frameSteps, loop } from './render';
 import { OPTS, readOpts, saveOpts } from './settings';
 import { confirmLeave, formatTime, runSummary, settingsScreen, statsLine, volumeLabel } from './menus';
-import { evolutionList, pips, rank } from './expedition';
+import { evolutionList, mark, pips, prestigeDamage, prestigeScreen, prestigeView, rank } from './expedition';
+import { MARKS, cleanPrestige, levelNeed, levelOf, rollMarks, runXp, xpForLevel } from './prestige';
 import { BENCH_ESCORT, benchBudget, benchStart, bossBench } from './bench';
 
 // Guardado versionado expuesto en window.Farola para los tests de
@@ -325,6 +326,17 @@ import { BENCH_ESCORT, benchBudget, benchStart, bossBench } from './bench';
   rank,
   lampRadius,
   bombActive,
+  MARKS,
+  runXp,
+  levelOf,
+  xpForLevel,
+  levelNeed,
+  cleanPrestige,
+  rollMarks,
+  prestigeDamage,
+  prestigeScreen,
+  prestigeView,
+  mark,
 };
 
 /* Phaser lleva el bucle, la entrada y el escalado (engine.ts). Si no

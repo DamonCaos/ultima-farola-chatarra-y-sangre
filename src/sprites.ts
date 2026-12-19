@@ -19,6 +19,7 @@ import {
   takeLegacy,
   home,
   logScreen,
+  mark,
   newRun,
   nightRoad,
   placeFuse,
@@ -706,8 +707,10 @@ export function dash() {
   G.fx.trail = G.fx.trail || [];
   for (let i = 0; i <= 8; i++)
     G.fx.trail.push({ x: ox + ((G.p.x - ox) * i) / 8, y: oy + ((G.p.y - oy) * i) / 8, t: 0.34 });
+  // Pies ligeros (prestigio) acorta la espera un 12 % por rango.
   G.fx.dcd = G.fx.dmax = G.runR
-    ? Math.max(0.7, 3 - (G.runR.kit === 'coil' ? 0.85 : 0) - 0.46 * rank('dash'))
+    ? Math.max(0.6, 3 - (G.runR.kit === 'coil' ? 0.85 : 0) - 0.46 * rank('dash')) *
+      (1 - 0.12 * mark('esquiva'))
     : 3;
   G.fx.inv = 0.5;
   if (near > 0) {

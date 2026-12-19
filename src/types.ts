@@ -1,6 +1,7 @@
 // Tipos de las entidades y del estado del juego.
 // El código heredado era JavaScript con globales; aquí cada entidad
 // tiene su forma explícita para que TypeScript cace errores al escribir.
+import type { Prestige } from './prestige';
 
 export interface Vec {
   x: number;
@@ -395,6 +396,8 @@ export interface Run {
   night: number;
   // Segunda mecha (potenciador eterno) ya gastada en esta expedición.
   revived: boolean;
+  // Veces que el Fénix (prestigio) te ha levantado en esta expedición.
+  rises?: number;
   // Legado que se gastó al empezar esta expedición (o null).
   legacy: string | null;
 }
@@ -417,8 +420,11 @@ export interface Meta {
   nights: number;
   // Potenciadores eternos comprados: id de eternal.ts → rango.
   perm: Record<string, number>;
-  // Legado elegido al caer, para la próxima expedición (eternal.ts).
+  // Legado pendiente de un guardado anterior al prestigio (eternal.ts):
+  // ya no se ofrecen, pero el que quedara se gasta en la próxima.
   legacy: string | null;
+  // Prestigio: experiencia, nivel y mejoras permanentes (prestige.ts).
+  prestige: Prestige;
 }
 
 export interface ClassicSave {
