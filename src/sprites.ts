@@ -584,7 +584,14 @@ function buttonLabel(b: HTMLButtonElement, l: string) {
   b.append(t, d);
 }
 let lastScreen = '';
+/* Opciones de la última pantalla: los tests y el simulador de
+   expediciones (tools/) pulsan botones con ellas sin DOM. */
+let lastOpts: MenuOption[] = [];
+export function menuOptions() {
+  return lastOpts;
+}
 export function screen(title: string, text: string, opts: MenuOption[]) {
+  lastOpts = opts;
   // Pantalla nueva: entra con fundido escalonado. Si es la misma que
   // se refresca (comprar en el taller o la tienda), sin animación.
   const fresh = title !== lastScreen || menu.style.display !== 'flex';

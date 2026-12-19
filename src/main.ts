@@ -5,6 +5,7 @@ import './style.css';
 import { G, c, loadSave, storeSave } from './state';
 import {
   BOMB_WAVE,
+  bombActive,
   bombBlocksWaveClear,
   bombOpen,
   bombTime,
@@ -50,6 +51,7 @@ import {
   takeScrap,
   rogueDash,
   tickRogue,
+  lampRadius,
   loc,
   underLamp,
   COMMON,
@@ -97,7 +99,7 @@ import {
   validRunSave,
 } from './runsave';
 import { ACT_PAYOUT, CAMPAIGN_WAVES, ONWARD_LOSS, actOf, actWave, bossWave } from './campaign';
-import { classicZombieHpFor, expectedOrbsFor, hurt, orbNeedFor, shoot } from './classic';
+import { PW, classicZombieHpFor, expectedOrbsFor, hurt, orbNeedFor, shoot, take } from './classic';
 import {
   CORPSE_TIME,
   corpseAlpha,
@@ -105,6 +107,7 @@ import {
   dash,
   dashAngle,
   layerTransform,
+  menuOptions,
   next,
   playerMuzzle,
   size,
@@ -139,7 +142,7 @@ import {
 import { frameSteps, loop } from './render';
 import { OPTS, readOpts, saveOpts } from './settings';
 import { confirmLeave, formatTime, runSummary, settingsScreen, statsLine, volumeLabel } from './menus';
-import { pips } from './expedition';
+import { evolutionList, pips, rank } from './expedition';
 import { BENCH_ESCORT, benchBudget, benchStart, bossBench } from './bench';
 
 // Guardado versionado expuesto en window.Farola para los tests de
@@ -315,6 +318,13 @@ import { BENCH_ESCORT, benchBudget, benchStart, bossBench } from './bench';
   bossHazards,
   dash,
   POWER_VS_BOSS,
+  menuOptions,
+  take,
+  PW,
+  evolutionList,
+  rank,
+  lampRadius,
+  bombActive,
 };
 
 /* Phaser lleva el bucle, la entrada y el escalado (engine.ts). Si no

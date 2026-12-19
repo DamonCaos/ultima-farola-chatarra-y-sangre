@@ -12,6 +12,7 @@
     "dev": "vite",
     "preview": "vite preview",
     "test": "vite build && node --test test/smoke.test.mjs",
+    "sim": "vite build && node tools/expedicion.mjs",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write \"src/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.ts\""
