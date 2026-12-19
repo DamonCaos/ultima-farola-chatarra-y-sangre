@@ -1249,6 +1249,18 @@ export function tickRogue(dt: number) {
   q.rings = q.rings.filter((o) => (o.t -= dt) > 0);
   q.motes = q.motes.filter((o) => (o.t -= dt) > 0);
 }
+/* Caja redondeada trazada con arcTo en el contexto de capa actual.
+   roundRect no existe antes de iOS 16 (ni en Chrome < 99): lanzaba en
+   cada fotograma de la oleada 4 y, al tercer fotograma fallido
+   seguido, el juego se pausaba con aviso. arcTo está en todos. */
+function roundBox(x0: number, y0: number, w: number, h: number, r: number) {
+  x.moveTo(x0 + r, y0);
+  x.arcTo(x0 + w, y0, x0 + w, y0 + h, r);
+  x.arcTo(x0 + w, y0 + h, x0, y0 + h, r);
+  x.arcTo(x0, y0 + h, x0, y0, r);
+  x.arcTo(x0, y0, x0 + w, y0, r);
+  x.closePath();
+}
 export function paintRogue() {
   const q = G.runR,
     col = KITS[q.kit].color;
@@ -1383,7 +1395,7 @@ export function paintRogue() {
     x.strokeStyle = '#ff8a5c';
     x.lineWidth = 2;
     x.beginPath();
-    x.roundRect(bomb.x - 24, bomb.y - 15, 48, 32, 6);
+    roundBox(bomb.x - 24, bomb.y - 15, 48, 32, 6);
     x.fill();
     x.stroke();
     x.strokeStyle = '#0c1220';

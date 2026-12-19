@@ -816,6 +816,13 @@ function bombScene(F, diff = 'normal') {
   return F.G.runR.bomb;
 }
 
+test('compatibilidad: el bundle no llama a roundRect, que no existe antes de iOS 16', () => {
+  // El contexto simulado acepta cualquier método, así que esto solo se
+  // puede vigilar en el código: en un iPhone con iOS 15 la bomba
+  // lanzaba en cada fotograma y el juego se pausaba con aviso.
+  assert.ok(!/\.roundRect\(/.test(bundleCode()), 'usa un trazado con arcTo (roundBox en expedition.ts)');
+});
+
 test('bomba: 60 s en Normal y 48 en Pesadilla, orden de cables válido', () => {
   const { sandbox } = loadGame();
   const F = sandbox.window.Farola;
