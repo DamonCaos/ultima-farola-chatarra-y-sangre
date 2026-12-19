@@ -1153,8 +1153,11 @@ test('taller: la tirada se mantiene al comprar, cambia en cada visita y recargar
   // Comprar una mejora común no cambia la tirada de esta visita.
   F.G.runR.scrap = 200;
   const [, name] = F.COMMON.find((u) => u[0] === offers[0]);
+  // La partida de prueba trae Munición pesada en rango 2: se compara
+  // con el rango previo, no con 0 (la primera oferta puede ser esa).
+  const before = F.G.runR.lvl[offers[0]] || 0;
   button(first.elements, name).onclick();
-  assert.equal(F.G.runR.lvl[offers[0]], 1, 'comprada');
+  assert.equal(F.G.runR.lvl[offers[0]], before + 1, 'comprada');
   assert.deepEqual([...F.G.runR.shop.offers], offers, 'misma tirada tras comprar');
   // Cerrar y continuar: la misma tirada, no una nueva gratis.
   const again = loadGame(first.storage);
