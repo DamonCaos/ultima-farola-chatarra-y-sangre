@@ -12,7 +12,7 @@ import {
   solveSoldier,
 } from './soldier';
 import { SHOP, SV, blood, th } from './classic';
-import { beginEncounter, circle, clearHints, showEncounter, showNextHint, siege } from './core';
+import { beginEncounter, clearHints, showEncounter, showNextHint, siege } from './core';
 import {
   configureKit,
   home,
@@ -26,7 +26,7 @@ import {
   rogueDash,
 } from './expedition';
 import { fadeFromBlack, teachWave } from './render';
-import { CU, G, R, S, SAVE_V, SIEGE_COUNT, TAU, c, db, menu, pz, s, storeSave, x, xo, xu } from './state';
+import { CU, G, R, S, SAVE_V, SIEGE_COUNT, TAU, c, db, menu, pz, s, storeSave, xo, xu } from './state';
 import type { GameMode, KitId, Difficulty, MenuOption, Vec, Zombie } from './types';
 
 /* ===== Sprites (assets/sprites) =====
@@ -39,9 +39,7 @@ import type { GameMode, KitId, Difficulty, MenuOption, Vec, Zombie } from './typ
    volteo horizontal según la componente x, inclinación y escala
    según la componente y (profundidad ±8 %, anim.ts) y orden de
    dibujo por y en render.ts: quien está delante tapa a quien
-   está detrás. Nada de rotación completa: no se tumban. Los
-   sets anteriores (ilustrado y pixel tres cuartos) quedan en el
-   repo por si se revierte. */
+   está detrás. Nada de rotación completa: no se tumban. */
 const MS: Record<string, number> = {
   zom: 4,
   'zom-fast': 4,
@@ -51,8 +49,7 @@ const MS: Record<string, number> = {
 };
 export const IMG: Record<string, HTMLImageElement> = {};
 const KEY = new WeakMap<object, string>();
-// Solo lo que se dibuja: los sets anteriores (sin sufijo y -px)
-// siguen en public/ por si se revierte, pero ya no se descargan.
+// Solo lo que se dibuja (los sets anteriores están en el historial).
 for (const k of ['lamp', 'cart', 'road', 'crate', 'bush', 'rock', 'junk']) {
   IMG[k] = new Image();
   IMG[k].src = 'assets/sprites/' + k + '.png';
@@ -298,10 +295,6 @@ export function zombieSpec(z: Zombie, col: string, dead = -1): ActorSpec | null 
     s.post.push({ t: 'ring', x: z.x, y: z.y, r: z.r + 7, c: 0xffffff, a: hitK * 0.35, w: 2 });
   return s;
 }
-export function zombie(z: Zombie, col: string, dead = -1) {
-  const s = zombieSpec(z, col, dead);
-  if (s) drawSpec(x, s);
-}
 /* El soldado (soldier.ts) se dibuja cada fotograma desde su
    esqueleto: entrada común para el sprite y para la punta del rifle. */
 function soldierInput(va: number): SoldierInput {
@@ -334,10 +327,7 @@ export function playerMuzzle(r = 15) {
     x: G.p.x + t.x,
     y: fy + t.y,
     hz: t.lift - r * 0.95,
-    flip: Math.cos(va) < 0 ? -1 : 1,
-    depth: spriteScale(G.p.y),
     va,
-    ba: va,
   };
 }
 export function bodySpec(o: Vec, a: number, r: number, alpha = 1): ActorSpec | null {
@@ -373,10 +363,6 @@ export function bodySpec(o: Vec, a: number, r: number, alpha = 1): ActorSpec | n
     ],
     post: [],
   };
-}
-export function body(o: Vec, a: number, r: number) {
-  const s = bodySpec(o, a, r);
-  if (s) drawSpec(x, s);
 }
 /* Resolución del suelo: la del dpr, sin pasar de 4096 px de lado
    (límite de textura de muchas GPU móviles) ahora que es el mundo

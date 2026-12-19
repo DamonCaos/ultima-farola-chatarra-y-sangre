@@ -87,7 +87,7 @@ export function enterBossFury(z: Zombie) {
   return true;
 }
 
-function summonMiniHorde(z: Zombie) {
+function summonMiniHorde() {
   const total = bossMiniHordeSize();
   const fast = Math.round(total * 0.4);
   // Vida algo por debajo de la base de la oleada: presión que se
@@ -237,7 +237,7 @@ export function tickBoss(dt: number) {
     case 'roar':
       z.face = toPlayer;
       if ((z.bossT -= dt) <= 0) {
-        summonMiniHorde(z);
+        summonMiniHorde();
         z.roarCd = nightmare() ? BOSS_FURY.roarCdNightmare : BOSS_FURY.roarCd;
         z.bossState = 'idle';
       }

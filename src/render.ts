@@ -646,8 +646,8 @@ export function draw(dt: number) {
     x.fill();
   }
   if (G.p.cd > G.p.rate * 0.7) {
-    // El fogonazo sigue al cañón dibujado, no a la línea de tiro.
-    const va = muz.ba,
+    // El cañón dibujado va sobre la línea de tiro: el fogonazo, también.
+    const va = muz.va,
       mx = muz.x + Math.cos(va) * 6,
       my = muz.y + Math.sin(va) * 6;
     const mg = x.createRadialGradient(mx, my, 0, mx, my, 20);

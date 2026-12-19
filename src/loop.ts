@@ -308,7 +308,6 @@ export function update(dt: number) {
   if (G.p.regen) G.p.hp = Math.min(G.p.max, G.p.hp + G.p.regen * dt);
   if (G.fx.rayo > 0 && (G.fx.rt = (G.fx.rt || 0) - dt) <= 0) {
     G.fx.rt = 0.45;
-    let o = G.p;
     G.fx.arc = [G.p];
     G.Z.filter((z) => Math.hypot(z.x - G.p.x, z.y - G.p.y) < 300)
       .slice(0, 6)

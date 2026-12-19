@@ -19,7 +19,11 @@
     // en src/types.ts y no hay any de atajo.
     "strict": true,
     "strictNullChecks": false,
-    "noUncheckedIndexedAccess": false
+    "noUncheckedIndexedAccess": false,
+    // Que no vuelva a acumularse código muerto: imports, variables y
+    // parámetros sin usar son error.
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
   },
   "include": ["src", "vite.config.ts"]
 }
