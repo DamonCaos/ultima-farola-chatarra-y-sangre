@@ -29,6 +29,7 @@ import {
   restoreRun,
 } from './expedition';
 import { ACT_NAMES, actOf, romanAct } from './campaign';
+import { HELL_ROCK, hellGround, parkGround } from './scenery';
 import { dropRun, loadRun, type RunSave } from './runsave';
 import { fadeFromBlack, teachWave } from './render';
 import { CU, G, R, S, SAVE_V, SIEGE_COUNT, TAU, c, db, menu, pz, s, storeSave, xo, xu } from './state';
@@ -55,7 +56,7 @@ const MS: Record<string, number> = {
 export const IMG: Record<string, HTMLImageElement> = {};
 const KEY = new WeakMap<object, string>();
 // Solo lo que se dibuja (los sets anteriores están en el historial).
-for (const k of ['lamp', 'cart', 'road', 'crate', 'bush', 'rock', 'junk']) {
+for (const k of ['lamp', 'cart', 'crate', 'bush', 'rock', 'junk']) {
   IMG[k] = new Image();
   IMG[k].src = 'assets/sprites/' + k + '.png';
   KEY.set(IMG[k], k);
@@ -385,43 +386,12 @@ export function ground() {
     nightRoad();
     return;
   }
-  if (!IMG.road.width) {
-    s.fillStyle = '#4a4a4a';
-    s.fillRect(0, 0, G.W, G.H);
-  } else {
-    for (let X = 0; X < G.W; X += 64) for (let Y = 0; Y < G.H; Y += 64) s.drawImage(IMG.road, X, Y);
+  if (th() === 1) {
+    parkGround(s, G.W, G.H, IMG.bush);
+    return;
   }
-  s.fillStyle = '#0004';
-  for (let i = 0; i < (G.W * G.H) / 120; i++) s.fillRect(R() * G.W, R() * G.H, 1 + R() * 3, 1 + R() * 3);
-  if (th()) {
-    s.fillStyle = th() == 1 ? '#2f7a3599' : '#8a100c77';
-    s.fillRect(0, 0, G.W, G.H);
-  } else {
-    s.fillStyle = '#d9c27a66';
-    for (let j = 0; j < G.H; j += 70) s.fillRect(G.W / 2 - 4, j, 8, 36);
-  }
-  for (const [n, q, z] of [
-    ['bush', 6, 64],
-    ['rock', 8, 52],
-    ['junk', 8, 58],
-  ] as [string, number, number][])
-    for (let i = 0; i < q; i++) {
-      const m = IMG[n];
-      if (!m.width) continue;
-      const w = z,
-        h = (z * m.height) / m.width;
-      s.save();
-      s.translate(R() < 0.5 ? R() * G.W * 0.25 : G.W - R() * G.W * 0.25, R() * G.H);
-      s.rotate((R() - 0.5) * 0.24);
-      s.scale(R() < 0.5 ? -1 : 1, 1);
-      s.shadowColor = '#000a';
-      s.shadowBlur = 8;
-      s.shadowOffsetY = 5;
-      s.drawImage(m, -w / 2, -h / 2, w, h);
-      s.restore();
-    }
+  hellGround(s, G.W, G.H, IMG.rock.width ? tinted(IMG.rock, HELL_ROCK) : undefined);
 }
-IMG.road.onload = () => {};
 Promise.all(Object.values(IMG).map((i) => i.decode()))
   .then(ground)
   .catch(() => {});

@@ -26,8 +26,10 @@ import {
   play,
   playerMuzzle,
   screen,
+  tinted,
   zombieSpec,
 } from './sprites';
+import { HELL_ROCK } from './scenery';
 import type { ActorSpec } from './sprites';
 import { G, R, S, TAU, db, useLayer, x, xo, xu } from './state';
 import type { Zombie } from './types';
@@ -461,8 +463,9 @@ function vignette() {
 }
 /* Caja, arbusto o roca del escenario como actor ordenado por y. */
 export function obsSpec(o: { x: number; y: number; r: number }): ActorSpec | null {
-  const m = [IMG.crate, IMG.bush, IMG.rock][th()];
-  if (!m.width) return null;
+  const raw = [IMG.crate, IMG.bush, IMG.rock][th()];
+  if (!raw.width) return null;
+  const m = th() === 2 ? tinted(raw, HELL_ROCK) : raw;
   const k = o.r / 24,
     h = 66 * k * depthScale(o.y - G.cam.y, G.VH),
     w = (h * m.width) / m.height;
