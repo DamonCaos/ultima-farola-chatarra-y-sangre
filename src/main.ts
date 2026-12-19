@@ -98,7 +98,7 @@ import {
   storeRun,
   validRunSave,
 } from './runsave';
-import { ACT_PAYOUT, CAMPAIGN_WAVES, ONWARD_LOSS, actOf, actWave, bossWave } from './campaign';
+import { ACT_PAYOUT, CAMPAIGN_WAVES, ONWARD_LOSS, TUNE, actOf, actWave, bossWave, threat } from './campaign';
 import { PW, classicZombieHpFor, expectedOrbsFor, hurt, orbNeedFor, shoot, take } from './classic';
 import {
   CORPSE_TIME,
@@ -337,6 +337,8 @@ import { BENCH_ESCORT, benchBudget, benchStart, bossBench } from './bench';
   prestigeScreen,
   prestigeView,
   mark,
+  TUNE,
+  threat,
 };
 
 /* Phaser lleva el bucle, la entrada y el escalado (engine.ts). Si no

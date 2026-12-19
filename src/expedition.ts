@@ -8,9 +8,11 @@ import {
   BOSS_NAMES,
   CAMPAIGN_WAVES,
   ONWARD_LOSS,
+  TUNE,
   actOf,
   actWave,
   bossWave,
+  threat,
 } from './campaign';
 import { PERMS, cleanPerms, isLegacy, legacyInfo, permCost, permMax } from './eternal';
 import {
@@ -1063,18 +1065,33 @@ export function rogueBegin() {
   }
   if (bossWave(G.wave)) G.fx.msg = { t: 2, n: BOSS_NAMES[actOf(G.wave) - 1], col: '#ff9c76' };
 }
-/* Vida base de expedición: matar cuesta y las mejoras de daño se
-   notan necesarias. Oleada 1 ~41, oleada 6 ~77, oleada 10 ~106; tras
-   el acto 1 sube algo más despacio: ~166 en la 20 y ~226 en la 30. */
+/* En el asedio, los zombis que no van a por el poste son relleno: con
+   la vida de una oleada normal tapaban a los zapadores y el poste caía
+   siempre sin prestigio (0 de 6 en el simulador del asedio; con ×0,6,
+   2 de 6, y con 5 mejoras de prestigio, casi siempre aguanta). */
+const SIEGE_FODDER = 0.6;
+/* Vida de expedición: una base que sube con la oleada (41 en la 1,
+   106 en la 10, 166 en la 20 y 226 en la 30) por la amenaza (threat,
+   campaign.ts). Con la curva de TUNE queda en ~162 en la 6, ~403 en
+   la 10, ~2.140 en la 20 y ~7.570 en la 30: sin prestigio no se pasa
+   del primer acto; con mucho, el daño lo compensa de sobra. */
 export function zombieHpFor(wave: number, diff: string = 'normal', active: string | null = null) {
   const base = 34 + Math.min(wave, ACT_WAVES) * 7.2 + Math.max(0, wave - ACT_WAVES) * 6;
-  return base * (active === 'swarm' ? 0.73 : 1) * (diff === 'pesadilla' ? 1.22 : 1);
+  return (
+    base *
+    threat(wave) *
+    (active === 'swarm' ? 0.73 : active === 'siege' ? SIEGE_FODDER : 1) *
+    (diff === 'pesadilla' ? 1.22 : 1)
+  );
 }
 export function rogueEnemy(z: Zombie) {
   const q = G.runR,
     r = R();
   if (z.sapper) {
-    z.hp = (105 + (z.push || 0) * 24) * diffF() * nightHp();
+    // Los zapadores del asedio siguen la amenaza desde el primero (oleada
+    // 6): el de la calle es el de siempre y los de los actos 2 y 3
+    // crecen con los demás zombis.
+    z.hp = (105 + (z.push || 0) * 24) * (threat(Math.max(6, G.wave)) / threat(6)) * diffF() * nightHp();
     z.sp = 82 + (z.push || 0) * 7;
     z.max = z.hp;
     return;
@@ -1123,7 +1140,7 @@ export function spawnBoss(z: Zombie, act: number) {
     boss: act,
     kind: 'boss',
     r: 35,
-    hp: BOSS_HP[act - 1] * diffF(),
+    hp: BOSS_HP[act - 1] * TUNE.boss[act - 1] * diffF(),
     sp: 72,
     col: '#e45b52',
   });

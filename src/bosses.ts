@@ -23,6 +23,7 @@
    OPTS.lite (menos partículas, como blood()) y la sacudida (G.shake
    pasa por OPTS.shake al dibujar). */
 import { FIRE_BASE, dawnSky, fireColumn, fireball, glow, shadowOrb, starburst } from './bossart';
+import { TUNE, actOf } from './campaign';
 import { hint } from './core';
 import { hurt } from './classic';
 import { lightFloor, loc, zombieHpFor } from './expedition';
@@ -205,9 +206,11 @@ function fire(x0: number, y0: number, a: number, sp: number) {
   o.t = 7;
   o.live = true;
 }
+/* Daño de los ataques del jefe vivo según su acto (TUNE.bite). */
+const bite = () => TUNE.bite[Math.max(1, Math.min(3, (G.runR && G.runR.bench) || actOf(G.wave))) - 1];
 function hitPlayer(dmg: number, shake: number, push = 0, a = 0) {
   if (shielded()) return false;
-  G.p.hp -= dmg * G.p.arm * (nightmare() ? 1.25 : 1);
+  G.p.hp -= dmg * bite() * G.p.arm * (nightmare() ? 1.25 : 1);
   G.fx.inv = Math.max(G.fx.inv || 0, 0.6);
   G.shake = Math.max(G.shake, shake);
   if (push) {
@@ -371,7 +374,7 @@ function tickHazards(dt: number) {
   if (G.p && !shielded())
     for (const p of patches)
       if (Math.hypot(G.p.x - p.x, G.p.y - p.y) < GARDENER.patchR) {
-        G.p.hp -= GARDENER.patchDps * G.p.arm * dt;
+        G.p.hp -= GARDENER.patchDps * bite() * G.p.arm * dt;
         break;
       }
   for (let i = flames.length - 1; i >= 0; i--) {

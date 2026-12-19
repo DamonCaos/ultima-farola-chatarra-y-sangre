@@ -1,3 +1,4 @@
+import { TUNE } from './campaign';
 import { hint } from './core';
 import { beep } from './sprites';
 import { G, R } from './state';
@@ -65,7 +66,7 @@ const nightmare = () => G.runR?.diff === 'pesadilla';
 /* Daño de la carga si te pilla: fuerte y con empuje, pero un solo
    golpe telegrafiado, no un fundido de vida por contacto. */
 export function bossChargeDamage() {
-  if (G.runR) return 32 * (nightmare() ? 1.25 : 1);
+  if (G.runR) return 32 * TUNE.bite[0] * (nightmare() ? 1.25 : 1);
   return 18 + Math.min(12, G.wave * 0.8);
 }
 

@@ -8,6 +8,7 @@ import { bossHolds, dawnPending, playerSpeedMult, tickActBoss } from './bosses';
 import { PW, UP, block, blood, hurt, los, obs, shoot, spawn, take } from './classic';
 import { blackout, lose, siege, tickEncounter, vision, wrapEncounter } from './core';
 import { logEvent } from './diag';
+import { TUNE } from './campaign';
 import {
   dimmerChanneling,
   fireRateMult,
@@ -626,7 +627,7 @@ export function update(dt: number) {
       caravan.hp = Math.max(0, caravan.hp - 7 * dt);
       caravan.hit = 0.18;
     } else if (hitLamp) {
-      G.lamp.guard.hp = Math.max(0, G.lamp.guard.hp - 8 * dt);
+      G.lamp.guard.hp = Math.max(0, G.lamp.guard.hp - (G.runR ? TUNE.siegeBite : 8) * dt);
       G.lamp.guard.hit = 0.18;
     } else if (bossHolds(z)) {
       /* lo mueve su patrón (boss.ts, bosses.ts) o está plantado (aviso, rugido, expuesto) */

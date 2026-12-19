@@ -299,7 +299,8 @@ test('si la carga pilla, daño fuerte y empuje; el rugido llama a la horda y est
   F.confirmHint();
   boss.bossState = 'idle'; boss.chargeCd = 0; boss.roarCd = 99;
   for (let i = 0; i < 40 && boss.bossState !== 'recover'; i++) F.tickBoss(.1);
-  assert.equal(F.G.p.hp, 100 - 32, 'carga en Normal: 32 de daño');
+  assert.equal(F.G.p.hp, 100 - F.bossChargeDamage(), 'carga en Normal: 32 de daño por la mordida del acto');
+  assert.equal(F.bossChargeDamage(), 32 * F.TUNE.bite[0]);
   assert.ok(F.G.p.x > 820, `empuje en la dirección de la carga: ${F.G.p.x}`);
   // Rugido: mini-horda desde los bordes y -10 de energía de farola.
   boss.bossState = 'idle'; boss.roarCd = 0; boss.chargeCd = 99;
@@ -310,7 +311,7 @@ test('si la carga pilla, daño fuerte y empuje; el rugido llama a la horda y est
   assert.equal(F.G.lamp.energy, 70);
   // Pesadilla pega y llama más.
   F.G.runR.diff = 'pesadilla';
-  assert.equal(F.bossChargeDamage(), 40);
+  assert.equal(F.bossChargeDamage(), 32 * F.TUNE.bite[0] * 1.25);
   assert.equal(F.bossMiniHordeSize(), 8);
   // Las variantes clásicas siguen con cinco.
   F.G.runR = null;
@@ -1520,6 +1521,30 @@ test('eternos: la segunda mecha te levanta una vez por expedición y se guarda',
 const optLabels = (F) => F.menuOptions().map((o) => o[0]);
 const pickOpt = (F, re) => F.menuOptions().find((o) => re.test(o[0]));
 
+test('amenaza: la horda crece por acto, el asedio aligera el relleno y los jefes muerden según su acto', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  // Cada oleada multiplica la vida por el crecimiento de su acto.
+  assert.equal(F.threat(1), 1);
+  assert.ok(near(F.threat(3), F.TUNE.growth[0] ** 2));
+  assert.ok(near(F.threat(12) / F.threat(10), F.TUNE.growth[1] ** 2));
+  assert.ok(near(F.threat(22) / F.threat(20), F.TUNE.growth[2] ** 2));
+  assert.ok(F.TUNE.growth[0] > F.TUNE.growth[1] && F.TUNE.growth[1] > F.TUNE.growth[2], 'la calle crece más deprisa');
+  assert.ok(near(F.zombieHpFor(6, 'normal', 'siege') / F.zombieHpFor(6), 0.6), 'relleno del asedio');
+  // Zapadores: los de la calle como siempre; los del parque crecen con la amenaza.
+  F.start('rogue', 0, 'marks', false, 'normal');
+  for (const [wave, k] of [[6, 1], [16, F.threat(16) / F.threat(6)]]) {
+    F.G.wave = wave;
+    const z = { sapper: true, push: 0, x: 0, y: 0, r: 15, kind: 'sapper' };
+    F.rogueEnemy(z);
+    assert.ok(near(z.hp, 105 * k), `zapador de la oleada ${wave}: ${z.hp}`);
+  }
+  // Jefes: más vida y más daño de menos a más.
+  for (const k of ['boss', 'bite']) assert.ok(F.TUNE[k][0] <= F.TUNE[k][1] && F.TUNE[k][1] <= F.TUNE[k][2], k);
+  assert.equal(F.bossChargeDamage(), 32 * F.TUNE.bite[0]);
+});
+
 test('prestigio: la experiencia crece con la oleada y premia a los jefes', () => {
   const F = loadGame().sandbox.Farola;
   assert.equal(F.runXp(0), 0);
@@ -1775,7 +1800,7 @@ test('campaña: el jefe de cada acto aparece al final de su oleada', () => {
     const z = { x: 0, y: 0, r: 13, kind: 'normal', hp: 1, max: 1, sp: 1, col: '#fff', hit: 0, ph: 0 };
     F.rogueEnemy(z);
     assert.equal(z.boss, act, 'jefe del acto ' + act);
-    assert.equal(z.hp, F.BOSS_HP[act - 1]);
+    assert.equal(z.hp, F.BOSS_HP[act - 1] * F.TUNE.boss[act - 1]);
   }
   // Fuera de las oleadas de jefe no hay jefe.
   F.G.wave = 12;
@@ -1875,7 +1900,7 @@ test('jefes de acto: el tijeretazo del Jardinero pega en su cono y se esquiva sa
   const F = loadGame().sandbox.Farola;
   const z = actBossScene(F, 2);
   assert.equal(z.boss, 2);
-  assert.equal(z.hp, F.BOSS_HP[1]);
+  assert.equal(z.hp, F.BOSS_HP[1] * F.TUNE.boss[1]);
   const m = z.bx;
   z.x = 500; z.y = 500;
   F.G.p.x = 620; F.G.p.y = 500;
@@ -1886,7 +1911,7 @@ test('jefes de acto: el tijeretazo del Jardinero pega en su cono y se esquiva sa
   assert.equal(z.bossState, 'snipwind', 'primero el aviso, no el golpe');
   assert.ok(F.bossHolds(z), 'quieto mientras avisa');
   tickFor(F, 2, () => z.bossState !== 'snipwind');
-  assert.equal(F.G.p.hp, 1000 - F.GARDENER.snipDamage, 'dentro del cono: golpe');
+  assert.equal(F.G.p.hp, 1000 - F.GARDENER.snipDamage * F.TUNE.bite[1], 'dentro del cono: golpe');
   // Con la dirección ya fijada, ponerse detrás lo libra.
   F.G.fx.inv = 0;
   F.G.p.hp = 1000;
@@ -1919,7 +1944,7 @@ test('jefes de acto: los espinos del Jardinero frenan, pinchan y se marchitan', 
   assert.equal(F.playerSpeedMult(), F.GARDENER.patchSlow, 'una cae a tus pies: frena');
   const hp = F.G.p.hp;
   tickFor(F, 1);
-  assert.ok(hp - F.G.p.hp > F.GARDENER.patchDps * 0.9, `pincha: ${hp - F.G.p.hp}`);
+  assert.ok(hp - F.G.p.hp > F.GARDENER.patchDps * F.TUNE.bite[1] * 0.9, `pincha: ${hp - F.G.p.hp}`);
   F.G.p.x = 1200; F.G.p.y = 1100;
   assert.equal(F.playerSpeedMult(), 1, 'fuera de los espinos, a velocidad normal');
   tickFor(F, F.GARDENER.patchLife);
@@ -1952,7 +1977,7 @@ test('jefes de acto: el Jardinero florece a media vida y suma raíces que lo dej
   assert.equal(z.bossState, 'rootwind');
   assert.equal(F.bossFxState().roots, true, 'la línea se ve antes de brotar');
   tickFor(F, 3, () => z.bossState === 'exposed');
-  assert.equal(F.G.p.hp, 1000 - F.GARDENER.rootDamage, 'en la línea: golpe');
+  assert.equal(F.G.p.hp, 1000 - F.GARDENER.rootDamage * F.TUNE.bite[1], 'en la línea: golpe');
   assert.equal(z.bossState, 'exposed');
   assert.ok(F.bossHolds(z));
   const before = z.hp;
@@ -1977,7 +2002,7 @@ test('jefes de acto: el Devorador sale con cartel, va a por la farola y se la co
   const F = loadGame().sandbox.Farola;
   const z = actBossScene(F, 3);
   assert.equal(z.boss, 3);
-  assert.equal(z.hp, F.BOSS_HP[2]);
+  assert.equal(z.hp, F.BOSS_HP[2] * F.TUNE.boss[2]);
   assert.equal(z.bossState, 'intro');
   assert.equal(F.bossFxState().card, true, 'cartel de presentación');
   tickFor(F, 3, () => z.bossState !== 'intro');
@@ -2028,7 +2053,7 @@ test('jefes de acto: el Devorador arde a dos tercios y llueve fuego donde estás
   F.G.fx.inv = 0;
   F.G.p.hp = 1000;
   tickFor(F, 1.6);
-  assert.equal(F.G.p.hp, 1000 - F.DEVOURER.rainDamage, 'quieto debajo: le cae una');
+  assert.equal(F.G.p.hp, 1000 - F.DEVOURER.rainDamage * F.TUNE.bite[2], 'quieto debajo: le cae una');
   // Fuera de los círculos no cae nada.
   m.a = 0;
   F.G.fx.inv = 0;
@@ -2079,7 +2104,7 @@ test('jefes de acto: a un tercio el eclipse se traga la luz, gira espirales y ab
   F.G.p.y = z.y;
   F.G.fx.inv = 0;
   tickFor(F, 2, () => z.bossState !== 'maw');
-  assert.ok(F.G.p.hp <= 1000 - F.DEVOURER.biteDamage, `mordisco: ${F.G.p.hp}`);
+  assert.ok(F.G.p.hp <= 1000 - F.DEVOURER.biteDamage * F.TUNE.bite[2], `mordisco: ${F.G.p.hp}`);
   assert.equal(z.bossState, 'exposed', 'tras morder queda expuesto');
 });
 
@@ -2122,7 +2147,7 @@ test('jefes de acto: la zancada del Jardinero cierra distancia con aviso y corta
   assert.ok(d > 100 && d < 150, `cae cerca, con el cono encima: ${d}`);
   assert.equal(F.G.p.hp, 1000, 'fuera del carril el salto no pega');
   tickFor(F, 1, () => z.bossState === 'recover');
-  assert.equal(1000 - F.G.p.hp, F.GARDENER.snipDamage, 'quieto en el cono: tijeretazo');
+  assert.equal(1000 - F.G.p.hp, F.GARDENER.snipDamage * F.TUNE.bite[1], 'quieto en el cono: tijeretazo');
   assert.ok(z.bx.a > F.GARDENER.snipCd, 'la zancada tiene su propio enfriamiento');
 });
 

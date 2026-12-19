@@ -27,6 +27,22 @@ export function actOf(wave: number) {
 export function actWave(wave: number) {
   return ((Math.max(1, wave) - 1) % ACT_WAVES) + 1;
 }
+/* ===== Amenaza =====
+   La presión crece sola con la oleada: la vida de los zombis se
+   multiplica en cada oleada por el crecimiento de su acto (growth).
+   En la calle crece deprisa, para que sin prestigio se caiga hacia la
+   oleada 7-8; en el parque y el infierno, más despacio, porque el
+   taller ya no da más y solo el prestigio sigue sumando. Cada jefe
+   multiplica su vida por boss[acto] y el daño de sus ataques por
+   bite[acto]; siegeBite es lo que muerde un zapador al poste del
+   asedio por segundo. Es un objeto para que los simuladores de tools/
+   prueben valores sin recompilar; el juego no lo cambia. */
+export const TUNE = { growth: [1.16, 1.13, 1.1], boss: [2.5, 3, 3], bite: [1.3, 1.5, 2], siegeBite: 6 };
+export function threat(wave: number) {
+  let k = 1;
+  for (let w = 2; w <= wave; w++) k *= TUNE.growth[Math.min(TUNE.growth.length, actOf(w)) - 1];
+  return k;
+}
 /* Oleadas de jefe: la última de cada acto. */
 export function bossWave(wave: number) {
   return wave >= ACT_WAVES && wave <= CAMPAIGN_WAVES && wave % ACT_WAVES === 0;
