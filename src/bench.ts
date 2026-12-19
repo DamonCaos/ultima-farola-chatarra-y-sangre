@@ -14,6 +14,7 @@
 import { ACT_WAVES, BOSS_NAMES, romanAct } from './campaign';
 import { statsLine } from './menus';
 import { COMMON, KITS, META, SPECIAL, evolutionList, home, rank, workbench } from './expedition';
+import { MARKS, markMax } from './prestige';
 import { screen, start } from './sprites';
 import { G } from './state';
 import type { Difficulty, KitId, MenuOption, Upgrade } from './types';
@@ -22,7 +23,58 @@ export type BenchGear = 'typical' | 'full';
 /* Zombis que acompañan al jefe: los que quedan en una oleada de jefe
    normal cuando aparece (sale al quedar 9). */
 export const BENCH_ESCORT = 8;
-const sel: { kit: KitId; gear: BenchGear } = { kit: 'marks', gear: 'typical' };
+const sel: { kit: KitId; gear: BenchGear; prestige: number } = { kit: 'marks', gear: 'typical', prestige: 0 };
+/* Prestigio simulado para probar un jefe como lo verías tras varias
+   expediciones: 0 es el tuyo. Cada nivel es un rango repartido en el
+   orden en que lo elegiría alguien con algo de cabeza (daño y aguante
+   primero, rarezas al final), sin pasar del máximo de cada mejora. Solo
+   vale en el banco: no toca META. */
+export const BENCH_PRESTIGE = [0, 10, 20, 30, 45];
+const SIM_ORDER = [
+  'fuerza',
+  'vida',
+  'cadencia',
+  'blindaje',
+  'canon',
+  'jefes',
+  'critico',
+  'regen',
+  'fenix',
+  'esquiva',
+  'perfora',
+  'vampiro',
+  'sierras',
+  'gemelo',
+  'tormenta',
+  'granada',
+  'alquimia',
+  'suerte',
+  'arsenal',
+  'llama',
+  'cadaver',
+  'botin',
+  'fondos',
+];
+export function simulatedMarks(level: number) {
+  const marks: Record<string, number> = {};
+  let left = Math.min(
+    level,
+    MARKS.reduce((a, m) => a + m.max, 0),
+  );
+  while (left > 0)
+    for (const id of SIM_ORDER)
+      if (left > 0 && (marks[id] || 0) < markMax(id)) {
+        marks[id] = (marks[id] || 0) + 1;
+        left--;
+      }
+  return marks;
+}
+let simMarks: Record<string, number> = null;
+/* Mejoras de prestigio de la run del banco en curso: las simuladas o,
+   si no hay, null (las tuyas). */
+export function benchMarks() {
+  return G.runR?.bench && sel.prestige ? simMarks : null;
+}
 /* Consejos que una partida ya habría enseñado antes del jefe: en el
    banco interrumpirían su entrada. Los del jefe sí salen, pero solo
    la primera vez en la sesión (benchSeen), no en cada «Repetir». */
@@ -102,6 +154,7 @@ export function benchReady() {
   workbench();
 }
 export function benchStart(act: number) {
+  simMarks = sel.prestige ? simulatedMarks(sel.prestige) : null;
   start('rogue', 0, sel.kit, true, G.diffSel, undefined, 0, act);
 }
 export function bossBench() {
@@ -116,9 +169,13 @@ export function bossBench() {
   screen(
     'Banco de jefes',
     'Lucha directamente contra el jefe de un acto: empiezas en el taller de la oleada anterior y el jefe sale nada más empezar, con su escolta. Es práctica: no da fichas, ni récord, ni experiencia de prestigio, y no toca tu expedición guardada.\n\n' +
-      (marks
-        ? 'Llevas tu prestigio: nivel ' + P.lvl + ', ' + marks + (marks === 1 ? ' mejora.' : ' mejoras.')
-        : 'Aún no tienes prestigio: al principio los jefes son casi imposibles; cada expedición te hace más fuerte.'),
+      (sel.prestige
+        ? 'Prestigio simulado de nivel ' +
+          sel.prestige +
+          ': mejoras repartidas como las elegiría un jugador con experiencia. Solo para probar; no cambia el tuyo.'
+        : marks
+          ? 'Llevas tu prestigio: nivel ' + P.lvl + ', ' + marks + (marks === 1 ? ' mejora.' : ' mejoras.')
+          : 'Aún no tienes prestigio: al principio los jefes son casi imposibles; cada expedición te hace más fuerte. Para probar, puedes simular uno abajo.'),
     [
       boss(1),
       boss(2),
@@ -147,6 +204,16 @@ export function bossBench() {
         'Dificultad: ' + (G.diffSel === 'pesadilla' ? 'Pesadilla' : 'Normal') + ' — tocar para cambiar',
         () => {
           G.diffSel = G.diffSel === 'pesadilla' ? 'normal' : 'pesadilla';
+          bossBench();
+        },
+        'aux',
+      ],
+      [
+        'Prestigio: ' +
+          (sel.prestige ? 'simulado, nivel ' + sel.prestige : 'el tuyo (nivel ' + P.lvl + ')') +
+          ' — tocar para cambiar',
+        () => {
+          sel.prestige = BENCH_PRESTIGE[(BENCH_PRESTIGE.indexOf(sel.prestige) + 1) % BENCH_PRESTIGE.length];
           bossBench();
         },
         'aux',

@@ -1664,6 +1664,39 @@ test('prestigio: las mejoras de inicio se aplican en la expedición, el laborato
   assert.equal(B.G.p.shots, base.G.p.shots + 1 + (B.G.runR.lvl.barrel || 0), 'el banco lleva tu prestigio');
 });
 
+test('prestigio: el banco puede simular un prestigio sin tocar el tuyo', () => {
+  const { sandbox, storage } = loadGame();
+  const F = sandbox.Farola;
+  // Reparto: N rangos, sin pasar del máximo; con todo, se llenan los 62.
+  for (const n of [1, 10, 30, 45, 999]) {
+    const m = F.simulatedMarks(n);
+    const total = Object.values(m).reduce((a, b) => a + b, 0);
+    assert.equal(total, Math.min(n, 62), `nivel ${n}`);
+    for (const [id, r] of Object.entries(m)) assert.ok(r <= F.MARKS.find((x) => x.id === id).max, id);
+  }
+  assert.deepEqual(Object.keys(F.simulatedMarks(3)), ['fuerza', 'vida', 'cadencia'], 'daño y aguante primero');
+  // Sin prestigio, el banco simulado de nivel 10 lleva sus mejoras.
+  F.start('rogue', 0, 'marks', false, 'normal');
+  const base = F.G.p.max;
+  F.benchStart(1);
+  const benchBase = F.G.p.max;
+  F.bossBench();
+  const toggle = () => F.menuOptions().find((o) => o[0].startsWith('Prestigio: '));
+  assert.ok(toggle()[0].includes('el tuyo'));
+  toggle()[1]();
+  assert.ok(toggle()[0].includes('simulado, nivel ' + F.BENCH_PRESTIGE[1]));
+  F.benchStart(1);
+  const sim = F.simulatedMarks(F.BENCH_PRESTIGE[1]);
+  assert.equal(F.mark('fuerza'), sim.fuerza);
+  assert.equal(F.G.p.max, benchBase + 20 * sim.vida, 'Corazón de hierro simulado');
+  // No se guarda ni vale fuera del banco.
+  assert.equal(Object.keys(F.META.prestige.marks).length, 0);
+  assert.ok(!/fuerza/.test(storage.farolaRogue3 || ''));
+  F.start('rogue', 0, 'marks', false, 'normal');
+  assert.equal(F.mark('fuerza'), 0);
+  assert.equal(F.G.p.max, base);
+});
+
 test('prestigio: Mano dura y Cazajefes multiplican el daño, Ojo para la chatarra paga más', () => {
   const F = loadGame({ farolaRogue3: metaWith({ prestige: { xp: 500, marks: { fuerza: 2, jefes: 1, botin: 2 } } }) })
     .sandbox.Farola;

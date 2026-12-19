@@ -1,4 +1,4 @@
-import { BENCH_ESCORT, benchEnd, bossBench } from './bench';
+import { BENCH_ESCORT, benchEnd, benchMarks, bossBench } from './bench';
 import { BOMB_WAVE, hideBombPanel, spawnBomb, tickBomb } from './bomb';
 import { actBossDown, bossTag, clearBossFx, initActBoss } from './bosses';
 import {
@@ -361,7 +361,7 @@ function legacyLabel(id: string) {
    también en el laboratorio y el banco de jefes, como los
    potenciadores eternos. */
 export function mark(id: string) {
-  return META.prestige.marks[id] || 0;
+  return (benchMarks() || META.prestige.marks)[id] || 0;
 }
 /* Las de inicio se aplican aquí, al final de configureKit (al
    continuar una partida guardada, applyRunSave pone lo guardado, que

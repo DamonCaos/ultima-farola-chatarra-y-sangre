@@ -144,7 +144,7 @@ import { OPTS, readOpts, saveOpts } from './settings';
 import { confirmLeave, formatTime, runSummary, settingsScreen, statsLine, volumeLabel } from './menus';
 import { evolutionList, mark, pips, prestigeDamage, prestigeScreen, prestigeView, rank } from './expedition';
 import { MARKS, cleanPrestige, levelNeed, levelOf, rollMarks, runXp, xpForLevel } from './prestige';
-import { BENCH_ESCORT, benchBudget, benchStart, bossBench } from './bench';
+import { BENCH_ESCORT, BENCH_PRESTIGE, benchBudget, benchStart, bossBench, simulatedMarks } from './bench';
 
 // Guardado versionado expuesto en window.Farola para los tests de
 // humo, que verifican el build real.
@@ -315,6 +315,8 @@ import { BENCH_ESCORT, benchBudget, benchStart, bossBench } from './bench';
   benchBudget,
   benchStart,
   bossBench,
+  BENCH_PRESTIGE,
+  simulatedMarks,
   update,
   bossHazards,
   dash,
