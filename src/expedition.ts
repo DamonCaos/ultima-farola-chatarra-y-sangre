@@ -1236,7 +1236,13 @@ export function rogueKill(z: Zombie) {
   if (z.boss && z.enraged) {
     q.earned += 1;
     if (q.motes.length < 25)
-      q.motes.push({ x: z.x, y: z.y - 30, t: 0.9, label: '+1 ficha · furia superada', scrap: true });
+      q.motes.push({
+        x: z.x,
+        y: z.y - 30,
+        t: 0.9,
+        label: z.boss === 1 ? '+1 ficha · furia superada' : '+1 ficha · jefe abatido',
+        scrap: true,
+      });
   }
   if (q.kit === 'coil') {
     q.meter = Math.min(99, q.meter + 3);
