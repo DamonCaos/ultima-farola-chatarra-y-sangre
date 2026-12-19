@@ -8,10 +8,12 @@
    - empieza en el taller de la oleada anterior al jefe, con el suelo
      de su acto y el equipo que tendría una partida a esas alturas;
    - saca al jefe con el primer cuerpo de la oleada, seguido de su
-     escolta (rogueBegin), y al terminar ofrece repetirlo. */
+     escolta (rogueBegin), y al terminar ofrece repetirlo.
+   Lleva tu prestigio (applyPrestige en configureKit), como una
+   expedición de verdad, pero no da experiencia. */
 import { ACT_WAVES, BOSS_NAMES, romanAct } from './campaign';
 import { statsLine } from './menus';
-import { COMMON, KITS, SPECIAL, evolutionList, home, rank, waveSizeFor, workbench } from './expedition';
+import { COMMON, KITS, META, SPECIAL, evolutionList, home, rank, waveSizeFor, workbench } from './expedition';
 import { screen, start } from './sprites';
 import { G } from './state';
 import type { Difficulty, KitId, MenuOption, Upgrade } from './types';
@@ -108,9 +110,14 @@ export function bossBench() {
     BOSS_NAMES[act - 1] + ' · Acto ' + romanAct(act) + ' · Oleada ' + act * ACT_WAVES,
     () => benchStart(act),
   ];
+  const P = META.prestige,
+    marks = Object.values(P.marks).reduce((a, b) => a + b, 0);
   screen(
     'Banco de jefes',
-    'Lucha directamente contra el jefe de un acto: empiezas en el taller de la oleada anterior y el jefe sale nada más empezar, con su escolta. Es práctica: no da fichas, no cuenta para el récord y no toca tu expedición guardada.',
+    'Lucha directamente contra el jefe de un acto: empiezas en el taller de la oleada anterior y el jefe sale nada más empezar, con su escolta. Es práctica: no da fichas, ni récord, ni experiencia de prestigio, y no toca tu expedición guardada.\n\n' +
+      (marks
+        ? 'Llevas tu prestigio: nivel ' + P.lvl + ', ' + marks + (marks === 1 ? ' mejora.' : ' mejoras.')
+        : 'Aún no tienes prestigio: al principio los jefes son casi imposibles; cada expedición te hace más fuerte.'),
     [
       boss(1),
       boss(2),
