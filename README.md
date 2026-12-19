@@ -21,6 +21,10 @@ Desde la oleada 6 aparece el **Apagador** (anillo índigo y luna): se planta a d
 
 En la oleada 12 (y en la 13, doble o nada) manda **El Capataz**, y a media vida entra en **furia**: corre más, se para y brilla con un carril rojo antes de cargar en línea recta, y ruge para llamar una mini-horda desde los bordes haciendo temblar la farola y estrechando la luz. La carga se esquiva: si falla, queda expuesto unos segundos recibiendo daño extra. Tumbarlo tras la furia paga 16 de chatarra y +1 ficha.
 
+## Evento: la bomba (oleada 4)
+
+En la oleada 4 aparece una bomba junto a la farola con 60 s de cuenta atrás (48 en Pesadilla). El reloj **no se pausa nunca** en partida: al acercarte se abre el panel de cables a pantalla completa y el mundo sigue corriendo detrás, con los zombis acercándose y pudiendo dañarte inmóvil (con las manos en los cables no te mueves ni disparas). Corta los 4 cables en el orden de símbolos indicado; equivocarte resta 5 s. Un aviso crece cuando la horda se acerca y el botón «Volver a luchar» siempre está visible: sales, despejas la zona y reentras acercándote de nuevo, con el progreso intacto. La oleada **no termina hasta desactivar la bomba o que explote**, aunque acabes con todos los zombis (si se acaban los refuerzos, entra un goteo lento que no da chatarra ni orbes, para que esperar no sea farmeo). Desactivarla paga 14 de chatarra, 1 ficha y la luz al máximo; si explota, daño fuerte con suelo de vida y la luz cae al mínimo, pero la partida sigue.
+
 ## Evento: caravana de chatarra
 
 En la oleada 8 una caravana cruza la arena soltando chatarra. Los zombis cercanos la atacan: si llega al otro lado ganas 12 de chatarra y 1 ficha; si sobrevive hasta limpiar la oleada, 8 de chatarra y 1 ficha. Si cae, no hay premio.
@@ -58,6 +62,7 @@ src/main.ts           Entrada: estilos, arranque y bucle de respaldo sin Phaser
 src/engine.ts         Escena de Phaser: bucle, entrada, escalado, cámara, sprites
 src/camera.ts         Mundo mayor que la pantalla y cámara que sigue al jugador
 src/input.ts          Teclado y joystick táctil, comunes a Phaser y al respaldo
+src/bomb.ts           La bomba de la oleada 4: reloj sin pausa y panel de cables
 src/state.ts          Estado compartido tipado (objeto G), DOM y guardado
 src/types.ts          Tipos de entidades: jugador, zombi, farola, run...
 src/core.ts           Encuentros especiales, derrota y escenario

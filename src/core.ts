@@ -1,3 +1,4 @@
+import { hideBombPanel } from './bomb';
 import { statsLine } from './menus';
 import { SV, save } from './classic';
 import { home, lampRadius, loc, placeFuse, rogueFail } from './expedition';
@@ -203,6 +204,7 @@ export function wrapEncounter() {
   return false;
 }
 export function lose() {
+  hideBombPanel();
   G.flash = Math.max(G.flash, 0.35);
   G.shake = Math.max(G.shake, 14);
   beep(70, 0.6, 'sine', 0.15);

@@ -330,7 +330,7 @@ export function hurt(z: Zombie, d: number, crit = false) {
       });
     }
     if (G.runR) rogueKill(z);
-    G.p.kc += R() < G.p.luck * 3 ? 2 : 1;
+    if (!z.drip) G.p.kc += R() < G.p.luck * 3 ? 2 : 1;
     if (z.boss || G.p.kc >= G.p.need) {
       G.p.kc = 0;
       G.p.need = orbNeedFor(G.wave) + (R() < 0.5 ? 0 : 2);

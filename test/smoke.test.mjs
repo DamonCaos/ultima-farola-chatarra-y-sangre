@@ -779,3 +779,157 @@ test('capas: la escala a píxeles físicos se repone con la del último resize',
     [1.5, 0, 0, 1.5, 0, 0],
   ]);
 });
+
+/* Escena mínima de la bomba de la oleada 4: jugador junto a la
+   bomba, sin zombis, farola a media luz. */
+function bombScene(F, diff = 'normal') {
+  F.G.state = 'play';
+  F.G.wave = F.BOMB_WAVE;
+  F.G.W = 900; F.G.H = 700; F.G.VW = 900; F.G.VH = 700;
+  F.G.p = { x: 450, y: 400, hp: 100, max: 100 };
+  F.G.Z = [];
+  F.G.F = [];
+  F.G.fx = {};
+  F.G.lamp = { energy: 50, installed: 3, carry: false, fuse: null, serial: 0, out: false };
+  F.G.runR = { kit: 'marks', diff, scrap: 0, earned: 0, bomb: F.spawnBomb(470, 410, diff) };
+  return F.G.runR.bomb;
+}
+
+test('bomba: 60 s en Normal y 48 en Pesadilla, orden de cables válido', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  assert.equal(F.BOMB_WAVE, 4);
+  assert.equal(F.bombTime('normal'), 60);
+  assert.equal(F.bombTime('pesadilla'), 48);
+  assert.deepEqual([...F.shuffledOrder(() => 0)].sort(), [0, 1, 2, 3]);
+  const bomb = bombScene(F, 'pesadilla');
+  assert.equal(bomb.t, 48);
+  assert.deepEqual([...bomb.order].sort(), [0, 1, 2, 3]);
+});
+
+test('bomba: el reloj no se pausa ni dentro ni fuera del panel', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  const bomb = bombScene(F);
+  // Fuera del panel, lejos de la bomba: baja igual.
+  F.G.p.x = 100; F.G.p.y = 100;
+  F.tickBomb(2);
+  assert.equal(bomb.t, 58);
+  assert.equal(bomb.open, false);
+  // Acercarse abre el panel y dentro sigue bajando.
+  F.G.p.x = 450; F.G.p.y = 400;
+  F.tickBomb(0.016);
+  assert.equal(bomb.open, true, 'al acercarse se abre el minijuego');
+  const t0 = bomb.t;
+  F.tickBomb(3);
+  assert.ok(Math.abs(bomb.t - (t0 - 3)) < 1e-9, 'dentro del panel el reloj corre');
+  // Salir a luchar tampoco lo pausa.
+  F.closeBomb();
+  assert.equal(bomb.open, false);
+  F.tickBomb(1);
+  assert.ok(Math.abs(bomb.t - (t0 - 4)) < 1e-9, 'fuera del panel el reloj corre');
+});
+
+test('bomba: el progreso persiste al salir a luchar y reentrar', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  const bomb = bombScene(F);
+  F.openBomb();
+  assert.equal(F.cutWire(bomb.order[0]), 'ok');
+  assert.equal(F.cutWire(bomb.order[1]), 'ok');
+  F.closeBomb();
+  // Al cerrar no se reabre solo aunque sigas encima: hay que
+  // alejarse y volver a acercarse.
+  F.tickBomb(0.016);
+  assert.equal(bomb.open, false);
+  F.G.p.x = 100; F.G.p.y = 100;
+  F.tickBomb(0.016);
+  F.G.p.x = 450; F.G.p.y = 400;
+  F.tickBomb(0.016);
+  assert.equal(bomb.open, true, 'reentra al acercarse de nuevo');
+  assert.equal(bomb.cut, 2, 'el progreso del puzle sigue intacto');
+});
+
+test('bomba: cable equivocado resta 5 s y no pierde progreso', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  const bomb = bombScene(F);
+  F.openBomb();
+  F.cutWire(bomb.order[0]);
+  const wrong = [0, 1, 2, 3].find((i) => i !== bomb.order[1] && i !== bomb.order[0]);
+  const t0 = bomb.t;
+  assert.equal(F.cutWire(wrong), 'error');
+  assert.equal(bomb.t, t0 - 5);
+  assert.equal(bomb.cut, 1);
+  assert.equal(F.G.runR.bomb, bomb, 'sigue activa tras el error');
+});
+
+test('bomba: desactivarla paga chatarra, ficha y luz al máximo', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  const bomb = bombScene(F);
+  F.openBomb();
+  for (const w of bomb.order.slice(0, 3)) assert.equal(F.cutWire(w), 'ok');
+  assert.equal(F.cutWire(bomb.order[3]), 'done');
+  assert.equal(F.G.runR.bomb, null);
+  assert.equal(F.G.runR.scrap, 14);
+  assert.equal(F.G.runR.earned, 1);
+  assert.equal(F.G.lamp.energy, 100);
+  assert.equal(F.bombBlocksWaveClear(), false, 'desactivada, la oleada puede terminar');
+});
+
+test('bomba: la explosión castiga sin matar ni apagar la farola del todo', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  const bomb = bombScene(F);
+  bomb.t = 0.5;
+  F.tickBomb(1);
+  assert.equal(F.G.runR.bomb, null, 'explotada y resuelta');
+  assert.equal(F.G.p.hp, 100 - 34, 'daño fuerte');
+  assert.equal(F.G.lamp.energy, 16, 'luz al suelo, no a cero');
+  assert.equal(F.bombBlocksWaveClear(), false, 'tras explotar, la oleada puede terminar');
+  // A poca vida no mata de golpe: suelo de 12.
+  const bomb2 = bombScene(F);
+  F.G.p.hp = 20;
+  bomb2.t = 0.1;
+  F.tickBomb(1);
+  assert.equal(F.G.p.hp, 12);
+  // Y si ya estabas por debajo del suelo, no resta más.
+  const bomb3 = bombScene(F);
+  F.G.p.hp = 8;
+  bomb3.t = 0.1;
+  F.tickBomb(1);
+  assert.equal(F.G.p.hp, 8);
+});
+
+test('bomba: la oleada no se completa con la bomba activa aunque no queden zombis', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  const bomb = bombScene(F);
+  F.G.left = 0;
+  F.G.Z = [];
+  assert.equal(F.bombBlocksWaveClear(), true, 'sin zombis ni refuerzos, sigue bloqueando');
+  // Sigue bloqueando dentro del panel y tras salir a luchar.
+  F.openBomb();
+  assert.equal(F.bombBlocksWaveClear(), true);
+  F.closeBomb();
+  assert.equal(F.bombBlocksWaveClear(), true);
+  // Solo se desbloquea al resolverla: desactivando…
+  F.openBomb();
+  for (const w of bomb.order) F.cutWire(w);
+  assert.equal(F.bombBlocksWaveClear(), false);
+  // …o explotando.
+  const bomb2 = bombScene(F);
+  bomb2.t = 0.1;
+  F.tickBomb(1);
+  assert.equal(F.bombBlocksWaveClear(), false);
+});
+
+test('bomba: el aviso de cercanía crece con los zombis', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  assert.equal(F.threatLevel(Infinity), 0);
+  assert.equal(F.threatLevel(300), 0);
+  assert.equal(F.threatLevel(200), 1);
+  assert.equal(F.threatLevel(80), 2);
+});

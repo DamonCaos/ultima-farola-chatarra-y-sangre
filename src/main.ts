@@ -3,6 +3,20 @@
 // sprites, classic, loop, render) sobre el estado compartido de state.ts.
 import './style.css';
 import { G, c, loadSave, storeSave } from './state';
+import {
+  BOMB_WAVE,
+  bombBlocksWaveClear,
+  bombOpen,
+  bombTime,
+  closeBomb,
+  cutWire,
+  explodeBomb,
+  openBomb,
+  shuffledOrder,
+  spawnBomb,
+  threatLevel,
+  tickBomb,
+} from './bomb';
 import { confirmHint, hint } from './core';
 import { keyDown, keyUp, pointerDown, pointerMove, pointerUp, releaseAll } from './input';
 import { bootPhaser } from './engine';
@@ -130,6 +144,18 @@ import { pips } from './expedition';
   playerMuzzle,
   shoot,
   layerTransform,
+  BOMB_WAVE,
+  bombTime,
+  spawnBomb,
+  shuffledOrder,
+  tickBomb,
+  cutWire,
+  openBomb,
+  closeBomb,
+  explodeBomb,
+  bombOpen,
+  bombBlocksWaveClear,
+  threatLevel,
 };
 
 /* Phaser lleva el bucle, la entrada y el escalado (engine.ts). Si no

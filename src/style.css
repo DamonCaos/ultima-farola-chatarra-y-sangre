@@ -52,3 +52,29 @@ button .bd{display:block;margin-top:3px;font-size:.84em;font-weight:550;line-hei
 @keyframes card-in{from{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:none}}
 #hint-modal:not([hidden]) .hint-card{animation:card-in .32s cubic-bezier(.2,.8,.2,1) both}
 @media(prefers-reduced-motion:reduce){button,#hud .track i{transition:none}#menu.enter,#menu.enter>*,#hint-modal .hint-card{animation:none}}
+
+/* Panel de la bomba: pantalla completa pero el mundo sigue detrás
+   (fondo translúcido a propósito: se intuye la horda acercándose).
+   El reloj no se pausa; el aviso crece con la cercanía. */
+#bomb-panel{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:16px;background:radial-gradient(ellipse at 50% 42%,rgba(255,90,60,.14),transparent 55%),rgba(3,6,14,.62)}
+#bomb-panel[hidden]{display:none}
+.bomb-card{width:min(460px,100%);padding:22px 20px 18px;border:1px solid #ff8a5caa;border-radius:16px;background:linear-gradient(180deg,#1d1a2ef2,#0d0a18f5);box-shadow:0 18px 60px #000c,0 0 44px #ff5a3c33;text-align:center}
+.bomb-card h2{font:900 clamp(1.4rem,6vw,1.9rem)/1.1 system-ui,sans-serif;color:#ffb35c;text-shadow:0 0 22px #ff5a3c55;margin-bottom:6px}
+.bomb-clock{font:900 clamp(2rem,10vw,3rem)/1.1 ui-monospace,monospace;color:#ffe0b0}
+.bomb-clock.urgent{color:#ff6a5c;animation:bomb-pulse .5s ease-in-out infinite alternate}
+@keyframes bomb-pulse{from{transform:scale(1)}to{transform:scale(1.07)}}
+.bomb-warn{min-height:1.6em;font:850 1.05rem/1.4 system-ui;color:#ffd76a}
+.bomb-warn.level-2{color:#ff5a4d;font-size:1.3rem;animation:bomb-pulse .3s ease-in-out infinite alternate}
+.bomb-order{font:800 1.15rem/1.5 system-ui;color:#e9f0f8;margin:4px 0 14px}
+.bomb-wires{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.bomb-wire{width:auto;padding:14px 4px 10px;border:2px solid var(--wire);border-radius:12px;background:linear-gradient(180deg,#ffffff14,transparent),#141a2e;color:var(--t);cursor:pointer}
+.bomb-wire-sym{display:block;font-size:1.9rem;line-height:1.1;color:var(--wire);text-shadow:0 0 14px var(--wire)}
+.bomb-wire-name{display:block;margin-top:6px;padding-top:6px;border-top:6px solid var(--wire);border-radius:3px;font:700 .8rem system-ui;text-transform:capitalize}
+.bomb-wire.cut{opacity:.35;filter:grayscale(.8)}
+.bomb-wire.cut .bomb-wire-name{border-top-style:dashed}
+.bomb-wire:disabled{cursor:default}
+.bomb-feedback{min-height:1.5em;font:750 1rem/1.4 system-ui;color:#ffd76a;margin-bottom:10px}
+#bomb-back{width:100%;min-height:54px;border:0;border-radius:12px;background:linear-gradient(180deg,var(--l2),var(--l));color:#17100b;font:850 1.1rem system-ui,sans-serif;cursor:pointer;box-shadow:0 6px 22px #ffca7640}
+.bomb-card.shake{animation:bomb-shake .3s ease}
+@keyframes bomb-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+@media(prefers-reduced-motion:reduce){.bomb-clock.urgent,.bomb-warn.level-2,.bomb-card.shake{animation:none}}

@@ -115,6 +115,8 @@ export interface Zombie extends Vec, AnimState {
   chargeA?: number;
   chargeHit?: boolean;
   steamT?: number;
+  // Goteo de la bomba (loop.ts): no da chatarra ni cuenta para orbes.
+  drip?: boolean;
 }
 
 /* Zombi recién abatido: solo se dibuja (cae y se funde), ya no
@@ -283,6 +285,23 @@ export interface Caravan extends Vec {
   hit: number;
 }
 
+/* La bomba de la oleada 4 (bomb.ts): t es la cuenta atrás en
+   segundos de juego y nunca se pausa en partida; order es el orden
+   de corte de los 4 cables y cut el progreso, que persiste al
+   salir a luchar y reentrar. armed evita que el panel se reabra
+   solo al cerrarlo: hay que alejarse y volver a acercarse. */
+export interface Bomb extends Vec {
+  t: number;
+  total: number;
+  order: number[];
+  cut: number;
+  open: boolean;
+  armed: boolean;
+  beepT: number;
+  threat: number;
+  dripT: number;
+}
+
 export interface Run {
   kit: KitId;
   practice: boolean;
@@ -317,6 +336,7 @@ export interface Run {
   burnT: number;
   caravan: Caravan | null;
   caravanRewarded: boolean;
+  bomb: Bomb | null;
 }
 
 export interface Meta {
