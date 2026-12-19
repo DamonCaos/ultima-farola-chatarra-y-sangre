@@ -16,6 +16,7 @@ import { SHOP, SV, blood, th } from './classic';
 import { beginEncounter, clearHints, showEncounter, showNextHint, siege } from './core';
 import {
   configureKit,
+  takeLegacy,
   home,
   logScreen,
   newRun,
@@ -728,8 +729,11 @@ export function start(
   G.F = [];
   G.D = [];
   G.fx = { dcd: 0, dmax: 3, inv: 0, trail: [], stop: 0, flank: null };
-  if (G.runR) configureKit();
-  else
+  if (G.runR) {
+    configureKit();
+    // Un legado se gasta al empezar, no al continuar una guardada.
+    if (!resume) takeLegacy();
+  } else
     SHOP.forEach((s) => {
       for (let i = 0; i < (SV.lv[s[0]] || 0); i++) s[4]();
     });

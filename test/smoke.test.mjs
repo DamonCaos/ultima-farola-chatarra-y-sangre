@@ -1524,3 +1524,101 @@ test('eternos: la segunda mecha te levanta una vez por expedición y se guarda',
   assert.equal(F.validRunSave(saved), true);
   assert.equal(F.validRunSave({ ...saved, revived: 'sí' }), false);
 });
+
+/* ===== Legados ===== */
+
+/* Botones de legado del menú simulado (en una partida nueva solo los
+   pinta la pantalla de caída). */
+const legacyButtons = (F, elements) => {
+  const names = F.LEGACIES.map((l) => l[1]);
+  return elements.menu.children.filter((b) => names.some((n) => label(b)?.startsWith?.(n + ' · ')));
+};
+
+test('legados: al caer eliges uno de tres distintos; en el laboratorio, no', () => {
+  const { sandbox, elements, storage } = loadGame();
+  const F = sandbox.Farola;
+  F.start('rogue', 0, 'marks', false, 'normal');
+  F.G.p.hp = 0;
+  F.lose();
+  assert.equal(F.G.state, 'over');
+  const offered = legacyButtons(F, elements);
+  assert.equal(offered.length, 3);
+  assert.equal(new Set(offered.map(label)).size, 3, 'distintos');
+  assert.equal(button(elements, 'Otra expedición'), undefined, 'primero se elige el legado');
+  const pick = offered[1];
+  const id = F.LEGACIES.find((l) => label(pick).startsWith(l[1] + ' · '))[0];
+  pick.onclick();
+  assert.equal(F.META.legacy, id);
+  assert.equal(JSON.parse(storage.farolaRogue3).legacy, id, 'queda guardado');
+  assert.ok(button(elements, 'Otra expedición'));
+  // Los tres salen del repertorio completo, al azar.
+  const seen = new Set();
+  for (let i = 0; i < 200; i++) F.rollLegacies(Math.random).forEach((k) => seen.add(k));
+  assert.equal(seen.size, F.LEGACIES.length);
+  // En el laboratorio no hay legado.
+  const lab = loadGame();
+  lab.sandbox.Farola.start('rogue', 0, 'marks', true, 'normal');
+  lab.sandbox.Farola.G.p.hp = 0;
+  lab.sandbox.Farola.lose();
+  assert.equal(legacyButtons(lab.sandbox.Farola, lab.elements).length, 0);
+  assert.ok(button(lab.elements, 'Otra expedición'));
+});
+
+test('legados: se gastan al empezar la siguiente expedición, cada uno con su efecto', () => {
+  const base = loadGame().sandbox.Farola;
+  base.start('rogue', 0, 'marks', false, 'normal');
+  const withLegacy = (id) => {
+    const game = loadGame({ farolaRogue3: metaWith({ legacy: id }) });
+    const F = game.sandbox.Farola;
+    assert.equal(F.META.legacy, id);
+    F.start('rogue', 0, 'marks', false, 'normal');
+    assert.equal(F.G.runR.legacy, id);
+    assert.equal(F.META.legacy, null, 'se gasta');
+    assert.equal(JSON.parse(game.storage.farolaRogue3).legacy, null);
+    return F;
+  };
+  assert.equal(withLegacy('stash').G.runR.scrap, base.G.runR.scrap + 15);
+  const band = withLegacy('bandage');
+  assert.equal(band.G.p.max, base.G.p.max + 25);
+  assert.equal(band.G.p.hp, band.G.p.max);
+  const heir = withLegacy('heirloom');
+  const coreRanks = heir.CORE_UPGRADES.map((k) => heir.G.runR.lvl[k] || 0);
+  assert.equal(
+    coreRanks.reduce((a, b) => a + b, 0),
+    1,
+    'un rango de una mejora base',
+  );
+  const oil = withLegacy('oilcan');
+  oil.G.lamp.energy = 20;
+  oil.takeScrap({ x: 0, y: 0, val: 2, t0: 0 });
+  assert.equal(oil.G.lamp.energy, 20 + oil.scrapLightGain(2, oil.G.wave) + 3);
+  assert.ok(Math.abs(withLegacy('oath').fichaMult() - 1.25) < 1e-9);
+  const deal = withLegacy('deal');
+  assert.equal(deal.rerollCost(), 1, '3 − 2');
+  deal.G.runR.shop.rolls = 1;
+  assert.equal(deal.rerollCost(), 3, '5 − 2');
+  // El laboratorio no lo gasta.
+  const lab = loadGame({ farolaRogue3: metaWith({ legacy: 'stash' }) }).sandbox.Farola;
+  lab.start('rogue', 0, 'marks', true, 'normal');
+  assert.equal(lab.G.runR.legacy, null);
+  assert.equal(lab.META.legacy, 'stash');
+});
+
+test('legados: la partida guardada recuerda el suyo, continuar no gasta otro y el guardado viejo carga', () => {
+  assert.equal(loadGame().sandbox.Farola.META.legacy, null);
+  assert.equal(loadGame({ farolaRogue3: metaWith({ legacy: 'inventado' }) }).sandbox.Farola.META.legacy, null);
+  const first = loadGame({ farolaRogue3: metaWith({ legacy: 'oath' }) });
+  const F = first.sandbox.Farola;
+  clearedFirstWave(F);
+  const saved = F.loadRun();
+  assert.equal(saved.legacy, 'oath');
+  // Con otro legado pendiente, continuar la partida guardada no lo gasta.
+  const again = loadGame(first.storage).sandbox.Farola;
+  again.META.legacy = 'stash';
+  again.resumeRun();
+  assert.equal(again.G.runR.legacy, 'oath');
+  assert.equal(again.META.legacy, 'stash', 'el pendiente sigue para la próxima nueva');
+  assert.ok(Math.abs(again.fichaMult() - 1.5 * 1.25) < 1e-9, 'Pesadilla y Deuda de honor');
+  assert.equal(F.validRunSave({ ...JSON.parse(first.storage.farolaRun1), legacy: 'inventado' }), false);
+  assert.equal(F.validRunSave({ ...JSON.parse(first.storage.farolaRun1), legacy: null }), true);
+});

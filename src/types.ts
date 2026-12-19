@@ -348,6 +348,8 @@ export interface Run {
   night: number;
   // Segunda mecha (potenciador eterno) ya gastada en esta expedición.
   revived: boolean;
+  // Legado que se gastó al empezar esta expedición (o null).
+  legacy: string | null;
 }
 
 /* Ofertas comunes del taller en la visita de la oleada wave: rolls
@@ -368,6 +370,8 @@ export interface Meta {
   nights: number;
   // Potenciadores eternos comprados: id de eternal.ts → rango.
   perm: Record<string, number>;
+  // Legado elegido al caer, para la próxima expedición (eternal.ts).
+  legacy: string | null;
 }
 
 export interface ClassicSave {

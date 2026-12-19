@@ -1,5 +1,6 @@
-/* Progresión entre expediciones: potenciadores eternos, que se compran
-   con fichas y duran para siempre.
+/* Progresión entre expediciones: potenciadores eternos (se compran con
+   fichas y duran para siempre) y legados (se eligen al caer y se gastan
+   en la expedición siguiente).
 
    Este módulo es solo datos y funciones puras, sin importaciones:
    rootMeta() (expedition.ts) lo usa para validar el guardado al cargar
@@ -71,5 +72,32 @@ export function cleanPerms(d: unknown): Record<string, number> {
     if (typeof v === 'number' && Number.isFinite(v) && v >= 1)
       out[p.id] = Math.min(p.costs.length, Math.floor(v));
   }
+  return out;
+}
+
+/* Legados: al caer en una expedición eliges uno de tres para la
+   siguiente. Consuelan la derrota sin acumularse: solo hay uno a la
+   vez y se gasta al empezar. */
+export const LEGACIES: [string, string, string][] = [
+  ['stash', 'Alijo', 'Empiezas con 15 de chatarra'],
+  ['bandage', 'Vendas de repuesto', '+25 de vida máxima'],
+  ['heirloom', 'Lo que dejó el caído', 'Empiezas con un rango de una mejora base al azar'],
+  ['oilcan', 'Bidón de aceite', 'Cada chatarra da un 3 % más de luz'],
+  ['oath', 'Deuda de honor', '+25 % de fichas al terminar, cobres o caigas'],
+  ['deal', 'Buen trato', 'Volver a tirar en el taller cuesta 2 de chatarra menos'],
+];
+export const LEGACY_OFFERS = 3;
+
+export function isLegacy(id: unknown): id is string {
+  return typeof id === 'string' && LEGACIES.some(([k]) => k === id);
+}
+export function legacyInfo(id: string) {
+  return LEGACIES.find(([k]) => k === id);
+}
+/* Tres legados distintos al azar. */
+export function rollLegacies(rand: () => number, n = LEGACY_OFFERS) {
+  const pool = LEGACIES.map(([k]) => k),
+    out: string[] = [];
+  while (out.length < n && pool.length) out.push(pool.splice((rand() * pool.length) | 0, 1)[0]);
   return out;
 }

@@ -1,5 +1,5 @@
 import { BOMB_WAVE, hideBombPanel, spawnBomb, tickBomb } from './bomb';
-import { PERMS, cleanPerms, permCost, permMax } from './eternal';
+import { PERMS, cleanPerms, isLegacy, legacyInfo, permCost, permMax, rollLegacies } from './eternal';
 import { settingsScreen, statsLine } from './menus';
 import { SV, blood, hurt, save, shop } from './classic';
 import { clearLog, formatLogEntry, logText, readLog } from './diag';
@@ -62,6 +62,7 @@ export function rootMeta(): Meta {
     wins: 0,
     nights: 0,
     perm: {},
+    legacy: null,
   };
   const d = loadSave<Meta & Record<string, unknown>>(
     'farolaRogue3',
@@ -79,6 +80,7 @@ export function rootMeta(): Meta {
     opened: { marks: true, coil: !!d.opened.coil, drone: !!d.opened.drone, keeper: !!d.opened.keeper },
     // Guardados anteriores a los potenciadores eternos: ninguno comprado.
     perm: cleanPerms(d.perm),
+    legacy: isLegacy(d.legacy) ? d.legacy : null,
   };
 }
 export const META: Meta = rootMeta();
@@ -133,6 +135,7 @@ export function newRun(kit: KitId, practice: boolean, diff: Difficulty | undefin
     practice,
     night: practice ? 0 : Math.max(0, Math.min(MAX_NIGHT, nightN)),
     revived: false,
+    legacy: null,
     diff: diff || G.diffSel,
     bursts: [],
     bossDone: false,
@@ -174,7 +177,7 @@ export function rank(k: string) {
   return G.runR?.lvl[k] || 0;
 }
 export function fichaMult() {
-  return G.runR ? fichaFactor(G.runR.diff, G.runR.night || 0) : 1;
+  return G.runR ? fichaFactor(G.runR.diff, G.runR.night || 0) * (G.runR.legacy === 'oath' ? 1.25 : 1) : 1;
 }
 export function diffF() {
   return G.runR && G.runR.diff === 'pesadilla' ? 1.22 : 1;
@@ -238,6 +241,50 @@ export function secondWick() {
   G.fx.msg = { t: 2.2, n: '🕯 ¡Segunda mecha!', col: '#ffe08a' };
   beep(660, 0.35, 'triangle', 0.13);
   return true;
+}
+/* ===== Legados =====
+   Al caer en una expedición eliges uno de tres para la siguiente
+   (META.legacy). Se gasta al empezar una expedición nueva, no al
+   continuar una guardada ni en el laboratorio; la run lo recuerda
+   (Run.legacy) para los efectos que duran toda la partida: luz por
+   chatarra (takeScrap), fichas (fichaMult) y tiradas (rerollCost). */
+export function legacy() {
+  return G.runR?.legacy || null;
+}
+export function takeLegacy() {
+  const q = G.runR;
+  if (!q || q.practice || !META.legacy) return;
+  q.legacy = META.legacy;
+  META.legacy = null;
+  saveR();
+  if (q.legacy === 'stash') q.scrap += 15;
+  if (q.legacy === 'bandage') {
+    G.p.max += 25;
+    G.p.hp = G.p.max;
+  }
+  if (q.legacy === 'heirloom') {
+    const pool = COMMON.filter(([key, , , , max]) => CORE_UPGRADES.includes(key) && rank(key) < max);
+    const [key, , , , , apply] = pool[(R() * pool.length) | 0];
+    q.lvl[key] = rank(key) + 1;
+    apply();
+  }
+}
+function legacyLabel(id: string) {
+  const [, name, detail] = legacyInfo(id);
+  return name + ' · ' + detail;
+}
+function legacyChosen(id: string, practice: boolean) {
+  META.legacy = id;
+  saveR();
+  screen(
+    'Legado guardado',
+    legacyLabel(id).replace(' · ', ': ') +
+      '. Se gasta al empezar tu próxima expedición (el laboratorio no lo toca).',
+    [
+      ['Otra expedición', () => pickKit(practice)],
+      ['Volver al inicio', home],
+    ],
+  );
 }
 export function permScreen(back: () => void = home) {
   G.state = 'menu';
@@ -328,6 +375,9 @@ export function pickKit(practice: boolean) {
           ' · Récord: ' +
           META.best +
           '/13. Las fichas desbloquean kits y potenciadores eternos (desde el inicio). ' +
+          (META.legacy
+            ? 'Legado: ' + legacyLabel(META.legacy).replace(' · ', ' (') + '), se gasta ahora. '
+            : '') +
           (G.diffSel === 'pesadilla'
             ? 'Pesadilla: más cuerpos, más daño, +50% de fichas.'
             : 'Normal ya aprieta; Pesadilla paga +50% de fichas.'),
@@ -527,7 +577,8 @@ export function rollOffers(
 }
 export function rerollCost() {
   const rolls = G.runR.shop.rolls;
-  return rolls === 0 && perm('eye') ? 0 : 3 + rolls * 2;
+  if (rolls === 0 && perm('eye')) return 0;
+  return Math.max(0, 3 + rolls * 2 - (legacy() === 'deal' ? 2 : 0));
 }
 function commonPool() {
   return COMMON.filter(([key, , , , max]) => rank(key) < max).map(([key]) => key);
@@ -932,7 +983,10 @@ export function roguePayout(doubled: boolean) {
 }
 export function rogueFail() {
   const q = G.runR,
-    n = q.bonus ? 0 : Math.round(q.earned * fichaMult());
+    n = q.bonus ? 0 : Math.round(q.earned * fichaMult()),
+    // Al caer en una expedición de verdad eliges un legado para la
+    // siguiente; en el laboratorio no hay nada que heredar.
+    legacies = q.practice ? [] : rollLegacies(R);
   payRogue(n, false);
   G.state = 'over';
   screen(
@@ -952,11 +1006,14 @@ export function rogueFail() {
           ? 'Has perdido las ' + Math.round(q.earned * fichaMult()) + ' fichas en juego.'
           : n + ' fichas al almacén.') +
       '\n\n' +
-      statsLine(),
-    [
-      ['Otra expedición', () => pickKit(q.practice)],
-      ['Volver al inicio', home],
-    ],
+      statsLine() +
+      (legacies.length ? '\n\nElige un legado para tu próxima expedición:' : ''),
+    legacies.length
+      ? legacies.map((id): MenuOption => [legacyLabel(id), () => legacyChosen(id, q.practice)])
+      : [
+          ['Otra expedición', () => pickKit(q.practice)],
+          ['Volver al inicio', home],
+        ],
   );
 }
 
@@ -1132,7 +1189,10 @@ export function droneShot(o: Vec, amount: number) {
 export function takeScrap(d: ScrapDrop) {
   const q = G.runR;
   q.scrap += d.val;
-  G.lamp.energy = Math.min(100, G.lamp.energy + scrapLightGain(d.val, G.wave) + 3 * rank('spare'));
+  G.lamp.energy = Math.min(
+    100,
+    G.lamp.energy + scrapLightGain(d.val, G.wave) + 3 * rank('spare') + (q.legacy === 'oilcan' ? 3 : 0),
+  );
   if (rank('hot')) {
     q.heat = Math.min(5, q.heat + 1);
     q.heatT = 4;

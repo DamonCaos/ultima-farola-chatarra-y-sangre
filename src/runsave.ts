@@ -8,6 +8,7 @@
    Lo que solo vive dentro de una oleada (zombis, balas, chatarra en el
    suelo, powerups activos, la bomba, la caravana) no se guarda: en el
    taller ya no existe. */
+import { isLegacy } from './eternal';
 import { G, dropSave, loadSave, storeSave } from './state';
 import type { Difficulty, KitId, ShopState } from './types';
 
@@ -69,6 +70,8 @@ export interface RunSave {
   night?: number;
   // Segunda mecha ya gastada (sin el campo, no).
   revived?: boolean;
+  // Legado de la partida (sin el campo, ninguno).
+  legacy?: string | null;
 }
 
 export function runSnapshot(pending: RunPending): RunSave {
@@ -92,6 +95,7 @@ export function runSnapshot(pending: RunPending): RunSave {
     shop: q.shop ? { ...q.shop, offers: [...q.shop.offers] } : undefined,
     night: q.night || 0,
     revived: !!q.revived,
+    legacy: q.legacy || null,
   };
 }
 
@@ -134,6 +138,7 @@ export function validRunSave(d: Record<string, unknown>): boolean {
   )
     return false;
   if (d.revived !== undefined && typeof d.revived !== 'boolean') return false;
+  if (d.legacy !== undefined && d.legacy !== null && !isLegacy(d.legacy)) return false;
   return true;
 }
 function validShop(s: Record<string, unknown>) {
@@ -174,6 +179,7 @@ export function applyRunSave(s: RunSave) {
   for (const k of RUN_NUM) q[k] = s.run[k];
   q.night = s.practice ? 0 : s.night || 0;
   q.revived = !!s.revived;
+  q.legacy = s.legacy || null;
   q.lvl = { ...s.run.lvl };
   q.ev = { ...s.run.ev };
   // Sin tirada guardada, el taller tira al llegar, como en una visita nueva.

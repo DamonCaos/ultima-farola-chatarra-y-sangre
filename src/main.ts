@@ -18,7 +18,7 @@ import {
   tickBomb,
 } from './bomb';
 import { confirmHint, hint, lose } from './core';
-import { PERMS, cleanPerms, permCost } from './eternal';
+import { LEGACIES, PERMS, cleanPerms, permCost, rollLegacies } from './eternal';
 import { keyDown, keyUp, pointerDown, pointerMove, pointerUp, releaseAll } from './input';
 import { bootPhaser } from './engine';
 import { fx, fxOn, onFx } from './fxbus';
@@ -66,6 +66,8 @@ import {
   shopOffers,
   secondWick,
   rogueFail,
+  takeLegacy,
+  fichaMult,
   fichaFactor,
   lightFloor,
   nightDrain,
@@ -243,6 +245,10 @@ import { pips } from './expedition';
   secondWick,
   rogueFail,
   next,
+  LEGACIES,
+  rollLegacies,
+  takeLegacy,
+  fichaMult,
 };
 
 /* Phaser lleva el bucle, la entrada y el escalado (engine.ts). Si no
