@@ -1084,3 +1084,142 @@ test('guardado de partida: el doble o nada elegido no se deshace saliendo', () =
   assert.equal(F2.G.runR.bonus, true);
   assert.equal(F2.G.state, 'play');
 });
+
+/* ===== Taller aleatorio y mejoras nuevas ===== */
+
+test('taller: tres comunes al azar, sin repetir ni al máximo, y la reservada se queda', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  const pool = ['a', 'b', 'c', 'd', 'e', 'f'];
+  for (let i = 0; i < 200; i++) {
+    const offers = F.rollOffers(pool, null, []);
+    assert.equal(offers.length, F.SHOP_OFFERS ?? 3);
+    assert.equal(new Set(offers).size, offers.length, 'sin repetir');
+    assert.ok(offers.every((k) => pool.includes(k)), 'solo del repertorio disponible');
+  }
+  assert.equal(F.rollOffers(pool, 'e', [])[0], 'e', 'la reservada se mantiene');
+  assert.ok(!F.rollOffers(pool, 'z', []).includes('z'), 'una reservada ya al máximo no vuelve');
+  const fresh = F.rollOffers(pool, null, ['a', 'b', 'c']);
+  assert.deepEqual([...fresh].sort(), ['d', 'e', 'f'], 'volver a tirar trae otras si las hay');
+  assert.deepEqual([...F.rollOffers(['a', 'b'], null, [])].sort(), ['a', 'b'], 'con pocas, las que queden');
+});
+
+test('taller: la tirada se mantiene al comprar, cambia en cada visita y recargar no la regala', () => {
+  const first = loadGame();
+  const F = first.sandbox.Farola;
+  clearedFirstWave(F);
+  const shop = F.G.runR.shop;
+  assert.equal(shop.wave, 1);
+  assert.equal(shop.offers.length, 3);
+  const offers = [...shop.offers];
+  // Comprar una mejora común no cambia la tirada de esta visita.
+  F.G.runR.scrap = 200;
+  const [, name] = F.COMMON.find((u) => u[0] === offers[0]);
+  button(first.elements, name).onclick();
+  assert.equal(F.G.runR.lvl[offers[0]], 1, 'comprada');
+  assert.deepEqual([...F.G.runR.shop.offers], offers, 'misma tirada tras comprar');
+  // Cerrar y continuar: la misma tirada, no una nueva gratis.
+  const again = loadGame(first.storage);
+  again.sandbox.Farola.resumeRun();
+  assert.deepEqual([...again.sandbox.Farola.G.runR.shop.offers], offers);
+  // La visita siguiente tira de nuevo.
+  F.G.wave = 2;
+  F.workbench();
+  assert.equal(F.G.runR.shop.wave, 2);
+  assert.equal(F.G.runR.shop.rolls, 0);
+});
+
+test('taller: volver a tirar cuesta 3 y luego 5, cobra y respeta la reservada', () => {
+  const { sandbox, elements } = loadGame();
+  const F = sandbox.Farola;
+  clearedFirstWave(F);
+  const q = F.G.runR;
+  q.scrap = 20;
+  F.workbench();
+  // Reservar la primera común.
+  button(elements, 'Reservar una mejora').onclick();
+  const keep = q.shop.offers[0];
+  const [, keepName] = F.COMMON.find((u) => u[0] === keep);
+  button(elements, keepName).onclick();
+  assert.equal(q.shop.keep, keep);
+  assert.ok(button(elements, '📌 ' + keepName), 'el taller marca la reservada');
+  const before = q.shop.offers.filter((k) => k !== keep);
+  button(elements, 'Volver a tirar').onclick();
+  assert.equal(q.scrap, 17);
+  assert.ok(q.shop.offers.includes(keep), 'la reservada sigue');
+  assert.ok(before.every((k) => !q.shop.offers.includes(k)), 'las demás cambian');
+  assert.equal(F.rerollCost(), 5);
+  button(elements, 'Volver a tirar').onclick();
+  assert.equal(q.scrap, 12);
+  // Sin chatarra no cobra ni tira (el bloqueo visual del botón lo pone
+  // addLock con querySelectorAll, que el DOM simulado no tiene).
+  q.scrap = 2;
+  F.workbench();
+  const offersNow = [...q.shop.offers];
+  button(elements, 'Volver a tirar').onclick();
+  assert.equal(q.scrap, 2);
+  assert.deepEqual([...q.shop.offers], offersNow);
+});
+
+test('mejoras nuevas: luz, chatarra, esquiva y rebote hacen lo que dicen', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  F.start('rogue', 0, 'marks', false, 'normal');
+  const q = F.G.runR;
+  const lamp = F.loc();
+  const inside = { x: lamp.x + 10, y: lamp.y };
+  const outside = { x: lamp.x + 900, y: lamp.y };
+  assert.ok(F.underLamp(inside) && !F.underLamp(outside));
+  assert.equal(F.upgradeDamage(inside), 1, 'sin mejoras, nada cambia');
+  // Contraluz: +12 % por rango, solo dentro de la luz.
+  q.lvl.contra = 2;
+  assert.ok(Math.abs(F.upgradeDamage(inside) - 1.24) < 1e-9);
+  assert.equal(F.upgradeDamage(outside), 1);
+  q.lvl.contra = 0;
+  // Chatarra al rojo: +4 % por carga y rango, se apaga a los 4 s.
+  q.lvl.hot = 1;
+  F.G.lamp.energy = 20;
+  F.takeScrap({ x: 0, y: 0, val: 2, t0: 0 });
+  F.takeScrap({ x: 0, y: 0, val: 2, t0: 0 });
+  assert.equal(q.heat, 2);
+  assert.ok(Math.abs(F.upgradeDamage(outside) - 1.08) < 1e-9);
+  F.tickRogue(4.1);
+  assert.equal(q.heat, 0, 'las cargas se enfrían');
+  q.lvl.hot = 0;
+  // Mecha de repuesto: +3 % de luz por rango en cada recogida.
+  q.lvl.spare = 2;
+  F.G.lamp.energy = 20;
+  F.takeScrap({ x: 0, y: 0, val: 2, t0: 0 });
+  assert.equal(F.G.lamp.energy, 20 + F.scrapLightGain(2) + 6);
+  // Pacto de sombra: +35 % de daño.
+  q.lvl.pact = 1;
+  assert.ok(Math.abs(F.upgradeDamage(outside) - 1.35) < 1e-9);
+  q.lvl.pact = 0;
+  // Ojos de gato: fuera de la luz recarga un 8 % antes por rango.
+  q.lvl.cat = 2;
+  F.G.p.x = outside.x;
+  F.G.p.y = outside.y;
+  assert.ok(Math.abs(F.fireRateMult() - 0.84) < 1e-9);
+  F.G.p.x = inside.x;
+  F.G.p.y = inside.y;
+  assert.equal(F.fireRateMult(), 1);
+  // Reflejos: la esquiva perfecta da chatarra e invulnerabilidad.
+  q.lvl.reflex = 2;
+  const scrap = q.scrap,
+    inv = F.G.fx.inv;
+  F.rogueDash(1);
+  assert.equal(q.scrap, scrap + 2);
+  assert.ok(Math.abs(F.G.fx.inv - (inv + 0.6)) < 1e-9);
+  F.rogueDash(0);
+  assert.equal(q.scrap, scrap + 2, 'una esquiva normal no da nada');
+  // Rebote: las balas nacen con sus rebotes y se reflejan en el borde.
+  q.lvl.rebound = 2;
+  F.G.B = [];
+  F.shoot(0);
+  assert.equal(F.G.B[0].bounce, 2);
+  const b = { x: 95, y: 100, vx: 560, vy: 0, mx: 1, my: 1 };
+  F.bounceOff(b, { x: 110, y: 100, r: 20 });
+  assert.ok(b.vx < 0, 'vuelve hacia atrás');
+  assert.ok(Math.hypot(b.x - 110, b.y - 100) > 20, 'queda fuera del obstáculo');
+  assert.equal(b.mx, undefined, 'la boca del arma ya no la oculta');
+});

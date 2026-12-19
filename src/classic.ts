@@ -2,7 +2,7 @@ import { OPTS, sfxBoom, sfxKill } from './settings';
 import { fx, fxOn } from './fxbus';
 import { BOSS_FURY } from './boss';
 import { hint, siege, siegeEntry } from './core';
-import { home, rogueEnemy, rogueKill } from './expedition';
+import { home, rank, rogueEnemy, rogueKill } from './expedition';
 import { beep, playerMuzzle, screen } from './sprites';
 import { G, R, SIEGE_COUNT, TAU, loadSave, menu, s, storeSave } from './state';
 import type { MenuOption, ShopItem, ClassicSave, Vec, Zombie } from './types';
@@ -475,6 +475,7 @@ export function shoot(a: number, boom?: boolean, muzzle?: { x: number; y: number
     vx: Math.cos(a) * 560,
     vy: Math.sin(a) * 560,
     n: G.p.pierce,
+    bounce: rank('rebound'),
     seen: new Set(),
     boom,
     hz,

@@ -111,6 +111,9 @@ export function newRun(kit: KitId, practice: boolean, diff: Difficulty | undefin
     caravan: null,
     caravanRewarded: false,
     bomb: null,
+    shop: { wave: 0, offers: [], rolls: 0, keep: null },
+    heat: 0,
+    heatT: 0,
   };
 }
 export function rank(k: string) {
@@ -266,6 +269,16 @@ export const COMMON: Upgrade[] = [
   ],
   ['pierce', 'Munición perforante', 'Atraviesas un enemigo más', 14, 2, () => G.p.pierce++],
   ['barrel', 'Segundo cañón', 'Un proyectil extra por ataque', 28, 2, () => G.p.shots++],
+  // Mejoras que juegan con la luz, la chatarra y la esquiva: el efecto
+  // vive donde ocurre (rogueHit, takeScrap, rogueDash, tickRogue, el
+  // disparo de loop.ts y los rebotes de las balas), no en apply.
+  ['contra', 'Contraluz', '+12% de daño a los zombis dentro de la luz', 12, 3, () => {}],
+  ['cat', 'Ojos de gato', 'Fuera de la luz disparas un 8% más rápido', 12, 3, () => {}],
+  ['hot', 'Chatarra al rojo', 'Cada recogida da +4% de daño 4 s, hasta ×5', 13, 2, () => {}],
+  ['spare', 'Mecha de repuesto', 'Cada chatarra da un 3% más de luz', 10, 2, () => {}],
+  ['reflex', 'Reflejos', 'Esquiva perfecta: +1 ⚙ y algo más de invulnerabilidad', 11, 2, () => {}],
+  ['rebound', 'Rebote', 'Tus balas rebotan en cajas y rocas', 12, 2, () => {}],
+  ['pact', 'Pacto de sombra', '+35% de daño, pero la farola drena un 25% más', 16, 1, () => {}],
 ];
 export const SPECIAL: Record<KitId, Upgrade[]> = {
   marks: [
@@ -332,26 +345,97 @@ export function evolutionShop(free: boolean = false) {
   );
   if (!free) entries.forEach((_, i) => addLock(i, G.runR.scrap < cost));
 }
+/* Taller aleatorio: las dos mejoras del kit siempre están; las
+   comunes salen al azar, SHOP_OFFERS por visita, entre las que no
+   están al máximo. La reservada se mantiene y volver a tirar evita
+   repetir las que ya había mientras queden otras. La tirada se guarda
+   con la partida, así que recargar no da ofertas nuevas gratis. */
+export const SHOP_OFFERS = 3;
+export function rollOffers(pool: string[], keep: string | null, avoid: string[], n = SHOP_OFFERS, rand = R) {
+  const out = keep && pool.includes(keep) ? [keep] : [];
+  const fresh = pool.filter((k) => !out.includes(k) && !avoid.includes(k)),
+    seen = pool.filter((k) => !out.includes(k) && avoid.includes(k));
+  for (const list of [fresh, seen])
+    while (out.length < n && list.length) out.push(list.splice((rand() * list.length) | 0, 1)[0]);
+  return out;
+}
+export function rerollCost() {
+  return 3 + G.runR.shop.rolls * 2;
+}
+function commonPool() {
+  return COMMON.filter(([key, , , , max]) => rank(key) < max).map(([key]) => key);
+}
+function reserveMenu() {
+  const shop = G.runR.shop,
+    pool = commonPool();
+  screen(
+    'Reservar mejora',
+    'La mejora reservada sigue en el taller la próxima vez, aunque vuelvas a tirar. Solo puedes reservar una.',
+    [
+      ...shop.offers
+        .filter((k) => pool.includes(k))
+        .map((k): MenuOption => {
+          const [, name, detail] = COMMON.find((u) => u[0] === k)!;
+          return [
+            (shop.keep === k ? '📌 ' : '') + name + ' · ' + (shop.keep === k ? 'Reservada' : detail),
+            () => {
+              shop.keep = k;
+              workbench();
+            },
+          ];
+        }),
+      ...(shop.keep
+        ? [
+            [
+              'Quitar la reserva',
+              () => {
+                shop.keep = null;
+                workbench();
+              },
+              'aux',
+            ] as MenuOption,
+          ]
+        : []),
+      ['Volver al taller', workbench, 'aux'],
+    ],
+  );
+}
 /* Rango de una mejora en pastillas: ●●○ = 2 de 3. */
 export function pips(n: number, max: number) {
   return '●'.repeat(Math.min(n, max)) + '○'.repeat(Math.max(0, max - n));
 }
 export function workbench() {
   G.state = 'work';
+  const q = G.runR,
+    shop = (q.shop ??= { wave: 0, offers: [], rolls: 0, keep: null });
+  // Visita nueva tras una oleada: tirada nueva de ofertas comunes.
+  if (shop.wave !== G.wave) {
+    shop.wave = G.wave;
+    shop.rolls = 0;
+    shop.offers = rollOffers(commonPool(), shop.keep, []);
+  }
   // Punto de guardado de la expedición: se llama al llegar al taller
   // y tras cada compra, así lo comprado tampoco se pierde.
   storeRun('work');
-  const opts = [...SPECIAL[G.runR.kit], ...COMMON].filter(([key, , , , max]) => rank(key) < max);
-  // The kit upgrades stay put; the common stock rotates with each wave.
-  const kit = opts.filter((x) => SPECIAL[G.runR.kit].includes(x)),
-    common = opts.filter((x) => COMMON.includes(x));
-  const turn = common.length ? (G.wave * 2) % common.length : 0;
-  const offers = [...kit, ...common.slice(turn).concat(common.slice(0, turn)).slice(0, 2)];
+  const kit = SPECIAL[q.kit].filter(([key, , , , max]) => rank(key) < max),
+    common = shop.offers
+      .map((k) => COMMON.find((u) => u[0] === k))
+      .filter((u): u is Upgrade => !!u && rank(u[0]) < u[4]);
+  const offers = [...kit, ...common];
   const canEvolve = evolutionList().some(([k]) => !G.runR.ev[k]);
+  const reroll = rerollCost(),
+    canReroll = commonPool().some((k) => k !== shop.keep);
   const labels: [string, () => void, number][] = offers.map(([key, name, detail, base, max, apply]) => {
     const cost = base + rank(key) * 6;
     return [
-      name + ' · ' + cost + ' ⚙ · ' + detail + ' · Rango ' + pips(rank(key), max),
+      (shop.keep === key ? '📌 ' : '') +
+        name +
+        ' · ' +
+        cost +
+        ' ⚙ · ' +
+        detail +
+        ' · Rango ' +
+        pips(rank(key), max),
       () => {
         if (G.runR.scrap < cost || rank(key) >= max) return;
         G.runR.scrap -= cost;
@@ -389,10 +473,39 @@ export function workbench() {
         ? [['Ver evoluciones · ' + evolveCost() + ' ⚙', () => evolutionShop(false)] as MenuOption]
         : []),
       ...labels.map(([l, f]): MenuOption => [l, f]),
+      ...(canReroll
+        ? [
+            [
+              'Volver a tirar · ' + reroll + ' ⚙ · Mejoras comunes nuevas; la reservada se queda',
+              () => {
+                if (q.scrap < reroll) return;
+                q.scrap -= reroll;
+                q.invest += reroll;
+                shop.rolls++;
+                shop.offers = rollOffers(commonPool(), shop.keep, shop.offers);
+                workbench();
+              },
+            ] as MenuOption,
+          ]
+        : []),
+      ...(common.length
+        ? [
+            [
+              'Reservar una mejora · ' +
+                (shop.keep && common.some((u) => u[0] === shop.keep)
+                  ? 'Reservada: ' + COMMON.find((u) => u[0] === shop.keep)![1]
+                  : 'Sigue en el taller aunque vuelvas a tirar'),
+              reserveMenu,
+              'aux',
+            ] as MenuOption,
+          ]
+        : []),
       ['Guardar y salir al inicio', home, 'aux'],
     ],
   );
-  labels.forEach((x, i) => addLock(i + (canEvolve ? 2 : 1), G.runR.scrap < x[2]));
+  const first = canEvolve ? 2 : 1;
+  labels.forEach((x, i) => addLock(i + first, q.scrap < x[2]));
+  if (canReroll) addLock(first + labels.length, q.scrap < reroll);
 }
 export function advanceRogue() {
   const offers = CONTRACTS[G.wave + 1];
@@ -443,6 +556,8 @@ export function rogueBegin() {
   q.rings = [];
   q.arcs = [];
   q.motes = [];
+  q.heat = 0;
+  q.heatT = 0;
   const label = CONTRACTS[G.wave]?.find((c) => c[0] === q.active)?.[1];
   if (label) G.fx.msg = { t: 2.2, n: label, col: '#ffb980' };
   if (G.wave === 8) {
@@ -674,7 +789,7 @@ export function rogueHit(z: Zombie) {
   const q = G.runR,
     crit = R() < G.p.crit;
   if (crit && q.kit === 'marks') z.mark = true;
-  const damage = G.p.dmg * (G.fx.furia > 0 ? 3 : 1) * (crit ? 2.45 : 1);
+  const damage = G.p.dmg * (G.fx.furia > 0 ? 3 : 1) * (crit ? 2.45 : 1) * upgradeDamage(z);
   if (crit) {
     // Hitstop del crítico con enfriamiento: con mucha cadencia y
     // muchos críticos, congelar cada uno daba un juego a trompicones.
@@ -690,8 +805,32 @@ export function rogueHit(z: Zombie) {
     q.motes.push({ x: z.x, y: z.y - 15, t: 0.58, label: Math.round(damage) });
   hurt(z, damage, crit);
 }
+/* Multiplicador de daño de las mejoras del taller: Contraluz dentro
+   de la luz, las cargas de Chatarra al rojo y el Pacto de sombra. */
+export function upgradeDamage(z: Vec) {
+  const q = G.runR,
+    contra = rank('contra'),
+    hot = rank('hot');
+  return (
+    (contra && underLamp(z) ? 1 + 0.12 * contra : 1) *
+    (hot ? 1 + q.heat * 0.04 * hot : 1) *
+    (rank('pact') ? 1.35 : 1)
+  );
+}
+/* Ojos de gato: fuera de la luz el disparo se recarga antes. */
+export function fireRateMult() {
+  const cat = rank('cat');
+  return cat && !underLamp(G.p) ? 1 - 0.08 * cat : 1;
+}
 export function rogueDash(near: number = 0) {
-  const q = G.runR;
+  const q = G.runR,
+    reflex = rank('reflex');
+  if (near > 0 && reflex) {
+    G.fx.inv += 0.3 * reflex;
+    q.scrap += reflex;
+    if (q.motes.length < 25)
+      q.motes.push({ x: G.p.x, y: G.p.y - 30, t: 0.6, label: '+' + reflex + ' ⚙ reflejos', scrap: true });
+  }
   if (q.kit === 'keeper') {
     if (near <= 0) return;
     const gain = (12 + rank('oil') * 4) * (q.ev.halo ? 2 : 1);
@@ -814,7 +953,11 @@ export function droneShot(o: Vec, amount: number) {
 export function takeScrap(d: ScrapDrop) {
   const q = G.runR;
   q.scrap += d.val;
-  G.lamp.energy = Math.min(100, G.lamp.energy + scrapLightGain(d.val));
+  G.lamp.energy = Math.min(100, G.lamp.energy + scrapLightGain(d.val) + 3 * rank('spare'));
+  if (rank('hot')) {
+    q.heat = Math.min(5, q.heat + 1);
+    q.heatT = 4;
+  }
   blood(d.x, d.y, '#ffde8d', 6);
   beep(840 + R() * 240, 0.07, 'triangle', 0.03);
   if (q.motes.length < 25)
@@ -908,11 +1051,15 @@ export function tickRogue(dt: number) {
   const q = G.runR,
     isDrone = q.kit === 'drone';
   q.chainTime -= dt;
+  if (q.heatT > 0 && (q.heatT -= dt) <= 0) q.heat = 0;
   q.over -= dt;
   if (!blackout() && !siege()) {
     const l = loc(),
       nearLamp = Math.hypot(l.x - G.p.x, l.y - G.p.y) < 58;
-    G.lamp.energy = Math.max(16, G.lamp.energy - lampDrain(G.wave, q.diff, nearLamp) * dt);
+    G.lamp.energy = Math.max(
+      16,
+      G.lamp.energy - lampDrain(G.wave, q.diff, nearLamp) * (rank('pact') ? 1.25 : 1) * dt,
+    );
     if (G.lamp.energy <= 34)
       hint(
         'lampdim',
@@ -1260,6 +1407,7 @@ export function renderRogueHUD() {
           : q.over > 0
             ? 'Sobreacelerado ' + Math.ceil(q.over) + ' s'
             : 'Carga ' + q.meter + '/8';
+  const heat = q.heat > 0 ? ' · Al rojo ×' + q.heat : '';
   const labels =
     '<div class="meter" style="color:#ff8b79"><b>Vida ' +
     hp +
@@ -1281,6 +1429,7 @@ export function renderRogueHUD() {
     build.name +
     '</b><br><small>' +
     stat +
+    heat +
     '</small></div><div class="goal">' +
     tag +
     '</div>';

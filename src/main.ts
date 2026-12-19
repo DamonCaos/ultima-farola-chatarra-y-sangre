@@ -41,10 +41,20 @@ import {
   resumeRun,
   workbench,
   payRogue,
+  rollOffers,
+  rerollCost,
+  upgradeDamage,
+  fireRateMult,
+  takeScrap,
+  rogueDash,
+  tickRogue,
+  loc,
+  underLamp,
+  COMMON,
   bonusMenu,
   rogueClear,
 } from './expedition';
-import { nearestZombie, targetScore, tickRescue } from './loop';
+import { bounceOff, nearestZombie, targetScore, tickRescue } from './loop';
 import { spitMarkerRadius, teachWave } from './render';
 import { RUN_KEY, applyRunSave, dropRun, loadRun, runSnapshot, storeRun, validRunSave } from './runsave';
 import { classicZombieHpFor, expectedOrbsFor, hurt, orbNeedFor, shoot } from './classic';
@@ -177,6 +187,17 @@ import { pips } from './expedition';
   payRogue,
   bonusMenu,
   rogueClear,
+  rollOffers,
+  rerollCost,
+  upgradeDamage,
+  fireRateMult,
+  takeScrap,
+  rogueDash,
+  tickRogue,
+  loc,
+  underLamp,
+  COMMON,
+  bounceOff,
 };
 
 /* Phaser lleva el bucle, la entrada y el escalado (engine.ts). Si no

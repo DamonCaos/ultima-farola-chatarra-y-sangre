@@ -9,7 +9,7 @@
    suelo, powerups activos, la bomba, la caravana) no se guarda: en el
    taller ya no existe. */
 import { G, dropSave, loadSave, storeSave } from './state';
-import type { Difficulty, KitId } from './types';
+import type { Difficulty, KitId, ShopState } from './types';
 
 export const RUN_KEY = 'farolaRun1';
 
@@ -63,6 +63,8 @@ export interface RunSave {
   stats: { kills: number; time: number };
   score: number;
   taught: string[];
+  // Tirada del taller de la visita (taller aleatorio).
+  shop?: ShopState;
 }
 
 export function runSnapshot(pending: RunPending): RunSave {
@@ -83,6 +85,7 @@ export function runSnapshot(pending: RunPending): RunSave {
     stats: { kills: G.stats.kills, time: G.stats.time },
     score: G.score,
     taught: [...G.taught],
+    shop: q.shop ? { ...q.shop, offers: [...q.shop.offers] } : undefined,
   };
 }
 
@@ -117,7 +120,22 @@ export function validRunSave(d: Record<string, unknown>): boolean {
   if (!finite(d.lamp) || !finite(d.score)) return false;
   if (!stats || typeof stats !== 'object' || !finite(stats.kills) || !finite(stats.time)) return false;
   if (!Array.isArray(d.taught) || !d.taught.every((k) => typeof k === 'string')) return false;
+  if (d.shop !== undefined && !validShop(d.shop as Record<string, unknown>)) return false;
   return true;
+}
+function validShop(s: Record<string, unknown>) {
+  return (
+    !!s &&
+    typeof s === 'object' &&
+    Number.isInteger(s.wave) &&
+    (s.wave as number) >= 0 &&
+    Number.isInteger(s.rolls) &&
+    (s.rolls as number) >= 0 &&
+    Array.isArray(s.offers) &&
+    s.offers.length <= 8 &&
+    s.offers.every((k) => typeof k === 'string') &&
+    (s.keep === null || typeof s.keep === 'string')
+  );
 }
 
 export function loadRun(): RunSave | null {
@@ -135,6 +153,8 @@ export function applyRunSave(s: RunSave) {
   for (const k of RUN_NUM) q[k] = s.run[k];
   q.lvl = { ...s.run.lvl };
   q.ev = { ...s.run.ev };
+  // Sin tirada guardada, el taller tira al llegar, como en una visita nueva.
+  if (s.shop) q.shop = { ...s.shop, offers: [...s.shop.offers] };
   for (const k of PLAYER_KEYS) G.p[k] = s.p[k];
   G.p.hp = Math.min(G.p.hp, G.p.max);
   G.wave = s.wave;

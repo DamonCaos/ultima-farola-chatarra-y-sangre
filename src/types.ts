@@ -138,6 +138,8 @@ export interface Bullet extends Vec {
   hz?: number;
   mx?: number;
   my?: number;
+  // Rebotes que le quedan contra cajas y rocas (mejora Rebote).
+  bounce?: number;
 }
 
 export interface Particle extends Vec {
@@ -337,6 +339,20 @@ export interface Run {
   caravan: Caravan | null;
   caravanRewarded: boolean;
   bomb: Bomb | null;
+  // Taller aleatorio (expedition.ts): ofertas comunes de la visita.
+  shop: ShopState;
+  // Chatarra al rojo: cargas de daño por recogida y su temporizador.
+  heat: number;
+  heatT: number;
+}
+
+/* Ofertas comunes del taller en la visita de la oleada wave: rolls
+   tiradas pagadas en esta visita y keep la reservada para la próxima. */
+export interface ShopState {
+  wave: number;
+  offers: string[];
+  rolls: number;
+  keep: string | null;
 }
 
 export interface Meta {

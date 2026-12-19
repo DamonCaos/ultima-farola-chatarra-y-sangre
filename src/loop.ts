@@ -9,6 +9,7 @@ import { blackout, lose, siege, tickEncounter, vision, wrapEncounter } from './c
 import { logEvent } from './diag';
 import {
   dimmerChanneling,
+  fireRateMult,
   interactLamp,
   loc,
   rogueClear,
@@ -21,7 +22,7 @@ import {
 } from './expedition';
 import { beep, next, playerMuzzle, screen } from './sprites';
 import { DAWN, G, R, TAU } from './state';
-import type { Zombie } from './types';
+import type { Bullet, Zombie } from './types';
 
 /* ===== Anti-softlock: ningún enemigo inalcanzable para siempre =====
    Origen: un Apagador canalizando fuera de pantalla en móvil dejó
@@ -185,6 +186,24 @@ export function targetScore(z: Zombie, d: number) {
   if (z.boss && z.bossState === 'exposed') return d * 0.6;
   return d;
 }
+/* Rebote de una bala contra un obstáculo redondo (mejora Rebote):
+   refleja la velocidad sobre la normal y la saca fuera del borde. La
+   boca del arma deja de ocultarla: ya no viene de ella. */
+export function bounceOff(b: Bullet, o: { x: number; y: number; r: number }) {
+  const dx = b.x - o.x,
+    dy = b.y - o.y,
+    d = Math.hypot(dx, dy) || 1,
+    nx = dx / d,
+    ny = dy / d,
+    dot = b.vx * nx + b.vy * ny;
+  if (dot < 0) {
+    b.vx -= 2 * dot * nx;
+    b.vy -= 2 * dot * ny;
+  }
+  b.x = o.x + nx * (o.r + 1);
+  b.y = o.y + ny * (o.r + 1);
+  b.mx = b.my = undefined;
+}
 /* ===== Bucle de juego (delta-time) ===== */
 export function update(dt: number) {
   tickAnim(dt);
@@ -308,7 +327,7 @@ export function update(dt: number) {
   if (t) {
     G.p.a = Math.atan2(t.y - G.p.y, t.x - G.p.x);
     if (G.p.cd <= 0) {
-      G.p.cd = G.fx.mini > 0 ? G.p.rate / 3.5 : G.p.rate;
+      G.p.cd = (G.fx.mini > 0 ? G.p.rate / 3.5 : G.p.rate) * (G.runR ? fireRateMult() : 1);
       // Al apretar el gatillo el soldado ya mira al blanco: las balas
       // salen de la boca del arma que se ve (solo dibujo).
       G.p.va = G.p.a;
@@ -384,7 +403,14 @@ export function update(dt: number) {
   G.Z.forEach((z) => {
     if (!z.boss) block(z, z.r * 0.7, (z.ph > 4.5 ? 1 : -1) * z.sp * dt * 3);
   });
-  G.B = G.B.filter((b) => !obs().some((o) => Math.hypot(b.x - o.x, b.y - o.y) < o.r));
+  G.B = G.B.filter((b) => {
+    const o = obs().find((o) => Math.hypot(b.x - o.x, b.y - o.y) < o.r);
+    if (!o) return true;
+    if (!b.bounce) return false;
+    b.bounce--;
+    bounceOff(b, o);
+    return true;
+  });
   const bs = G.Z.find((z) => z.boss);
   G.fx.acid = G.fx.acid || [];
   const bossFury = tickBoss(dt);
