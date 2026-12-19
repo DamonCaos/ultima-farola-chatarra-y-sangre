@@ -291,82 +291,114 @@ export function zombie(z: Zombie, col: string, dead = -1) {
   const s = zombieSpec(z, col, dead);
   if (s) drawSpec(x, s);
 }
-/* Dónde está el cañón de verdad: sale del sprite volteado y se
-   desplaza hacia la dirección real del disparo, para que el
-   fogonazo y el cono de linterna nazcan del arma y no del
-   centro del personaje. */
-export function playerMuzzle(r = 15) {
-  const va = G.p.va ?? G.p.a,
-    flip = Math.cos(va) < 0 ? -1 : 1,
-    depth = spriteScale(G.p.y);
-  const h = r * 4.5 * depth,
-    feet = G.p.y + r * 0.95;
+/* Apuntar con el cuerpo entero: el sprite (de perfil, rifle en
+   horizontal) se inclina hacia la altura del objetivo girando sobre
+   la cadera, en vez de pintar un cañón suelto que gira aparte.
+   Más allá de AIM_UP/AIM_DOWN no se tuerce más (un soldado tumbado
+   no se lee); el disparo y la linterna siguen yendo al objetivo. */
+const AIM_UP = 0.8,
+  AIM_DOWN = 0.62,
+  AIM_GAIN = 0.9;
+/* Punta del rifle en cada fotograma (píxeles de la hoja de 108×96). */
+const TIP: Record<string, [number, number]> = {
+  'player-ms0': [105, 30],
+  'player-ms1': [107, 29.5],
+  'player-ms2': [106, 47.5],
+};
+function playerPose(o: Vec, va: number, r: number) {
+  const pose = poseFor(G.p, GAIT.player, G.now, 0),
+    k = r / 15;
+  // En movimiento, frames de avance; quieto apuntando, la pose
+  // agachada de tiro de la hoja.
+  const moving = (G.p.gaitAmt || 0) > 0.18;
+  const key = 'player-ms' + (moving ? frameIndex(G.p.gait || 0, 2, G.p.gaitAmt || 0) : 2);
+  const depth = spriteScale(o.y),
+    flip = Math.cos(va) < 0 ? -1 : 1;
+  // Altura del objetivo respecto al frente (+ abajo, − arriba).
+  const elev = Math.atan2(Math.sin(va), Math.abs(Math.cos(va)));
+  const tilt = Math.max(-AIM_UP, Math.min(AIM_DOWN, elev * AIM_GAIN));
+  const fy = o.y + r * 0.95,
+    h = Math.round(r * 4.5 * (G.fx.mini > 0 ? 1.1 : 1) * depth),
+    w = Math.round((h * 108) / 96);
+  const rot =
+    pose.roll * 0.4 + flip * tilt + Math.max(-0.08, Math.min(0.08, ((G.p.mvx || 0) / 150) * 0.08)) * flip;
+  // Apuntando abajo se encoge un pelo; arriba se estira.
+  const sy = pose.scaleH * (1 - Math.sin(tilt) * 0.05),
+    sx = flip * pose.scaleW;
+  // Gira sobre la cadera, no sobre los pies (se caería de espaldas)
+  // ni sobre el pecho (los pies se despegarían de la sombra).
+  const hp = h * 0.26 * sy,
+    px = o.x + Math.round(pose.sway * 0.5 * k),
+    py = fy + Math.round(pose.bob * 0.6 * k) - hp;
   return {
-    x: G.p.x + flip * h * 0.42 * Math.abs(Math.cos(va)) + Math.cos(va) * 10,
-    y: feet - h * 0.66 + Math.sin(va) * h * 0.3,
+    pose,
+    key,
     flip,
     depth,
+    fy,
     h,
+    w,
+    rot,
+    sx,
+    sy,
+    x: px - hp * Math.sin(rot),
+    y: py + hp * Math.cos(rot),
+  };
+}
+/* Dónde está la punta del rifle de verdad (sprite girado y
+   volteado), para que el fogonazo, los casquillos y el cono de
+   linterna nazcan del arma y no del centro del personaje. `ba` es
+   hacia dónde apunta el cañón dibujado. */
+export function playerMuzzle(r = 15) {
+  const va = G.p.va ?? G.p.a,
+    P = playerPose(G.p, va, r),
+    t = TIP[P.key];
+  const lx = ((t[0] - 54) / 108) * P.w,
+    ly = ((t[1] - 96) / 96) * P.h;
+  const ax = lx * P.sx,
+    ay = ly * P.sy,
+    c = Math.cos(P.rot),
+    n = Math.sin(P.rot);
+  return {
+    x: P.x + ax * c - ay * n,
+    y: P.y + ax * n + ay * c,
+    flip: P.flip,
+    depth: P.depth,
+    h: P.h,
     va,
+    ba: P.flip > 0 ? P.rot : Math.PI + P.rot,
   };
 }
 export function bodySpec(o: Vec, a: number, r: number, alpha = 1): ActorSpec | null {
-  const pose = poseFor(G.p, GAIT.player, G.now, 0),
-    k = r / 15,
-    va = o === G.p ? (G.p.va ?? a) : a;
-  const depth = spriteScale(o.y);
-  // En movimiento, frames de avance; quieto apuntando, la pose
-  // agachada de tiro de la hoja. Apunta él, no solo la linterna.
-  const moving = (G.p.gaitAmt || 0) > 0.18;
-  const i = IMG['player-ms' + (moving ? frameIndex(G.p.gait || 0, 2, G.p.gaitAmt || 0) : 2)];
+  const va = o === G.p ? (G.p.va ?? a) : a,
+    P = playerPose(o, va, r);
+  const i = IMG[P.key];
   if (!i || !i.width) return null;
-  const flip = Math.cos(va) < 0 ? -1 : 1,
-    aimY = Math.sin(va);
-  const fy = o.y + r * 0.95;
-  const h = Math.round(r * 4.5 * (G.fx.mini > 0 ? 1.1 : 1) * depth),
-    w = Math.round((h * i.width) / i.height);
-  const s: ActorSpec = {
+  return {
     img: tinted(i, G.fx.mini > 0 ? 'rgba(255,177,59,.35)' : ''),
     pixel: true,
-    x: o.x + Math.round(pose.sway * 0.5 * k),
-    y: fy + Math.round(pose.bob * 0.6 * k + aimY * 2),
-    w,
-    h,
-    // El torso se inclina hacia donde apunta en vertical y el
-    // cuerpo se aplasta/estira: arriba se estira, abajo se agacha.
-    rot:
-      pose.roll * 0.4 +
-      flip * aimY * 0.07 +
-      Math.max(-0.08, Math.min(0.08, ((G.p.mvx || 0) / 150) * 0.08)) * flip,
-    sx: flip * pose.scaleW,
-    sy: pose.scaleH * (1 - aimY * 0.045),
+    x: P.x,
+    y: P.y,
+    w: P.w,
+    h: P.h,
+    rot: P.rot,
+    sx: P.sx,
+    sy: P.sy,
     alpha,
-    depth: fy,
+    depth: P.fy,
     pre: [
       {
         t: 'ellipse',
         x: o.x + 2,
-        y: fy,
-        rx: r * 1.05 * pose.shadow * depth,
-        ry: r * 0.42 * pose.shadow,
+        y: P.fy,
+        rx: r * 1.05 * P.pose.shadow * P.depth,
+        ry: r * 0.42 * P.pose.shadow,
         c: 0,
-        a: pose.shadowA,
+        a: P.pose.shadowA,
       },
     ],
     post: [],
   };
-  // Cañón orientado: cuando el objetivo cae arriba/abajo, el
-  // rifle del sprite (horizontal) no basta; se dibuja el cañón
-  // girado hacia el disparo desde las manos.
-  if (o === G.p && Math.abs(aimY) > 0.32) {
-    const m = playerMuzzle(r),
-      hx = o.x + flip * h * 0.18,
-      hy = fy - h * 0.62,
-      ga = Math.min(1, (Math.abs(aimY) - 0.32) * 2.2);
-    s.post.push({ t: 'line', x1: hx, y1: hy, x2: m.x, y2: m.y, c: 0x14161c, a: ga, w: 6 });
-    s.post.push({ t: 'line', x1: hx, y1: hy - 1, x2: m.x, y2: m.y - 1, c: 0x3a4152, a: ga, w: 2.4 });
-  }
-  return s;
 }
 export function body(o: Vec, a: number, r: number) {
   const s = bodySpec(o, a, r);

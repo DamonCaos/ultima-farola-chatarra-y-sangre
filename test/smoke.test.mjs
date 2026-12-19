@@ -706,3 +706,25 @@ test('efectos: nacer a la vista marca la salida del suelo; fuera, no', () => {
   assert.equal(got.filter((e) => e.t === 'spawn').length, 1, 'solo al nacer');
   F.onFx(null);
 });
+
+test('apuntar: la punta del rifle sigue al cuerpo entero, sin cañón suelto', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  F.G.p = { x: 400, y: 400, a: 0, va: 0, mvx: 0, mvy: 0, gait: 0, gaitAmt: 0 };
+  F.G.fx = { mini: 0 };
+  const der = F.playerMuzzle(15);
+  assert.ok(der.x > 400 + 20, 'apuntando a la derecha, el arma queda a la derecha');
+  F.G.p.va = Math.PI;
+  const izq = F.playerMuzzle(15);
+  assert.ok(izq.x < 400 - 20, 'apuntando a la izquierda, a la izquierda');
+  assert.ok(Math.abs(izq.y - der.y) < 1, 'simétrico al voltear');
+  F.G.p.va = -Math.PI / 2 + 0.05;
+  const arriba = F.playerMuzzle(15);
+  F.G.p.va = Math.PI / 2 - 0.05;
+  const abajo = F.playerMuzzle(15);
+  assert.ok(arriba.y < der.y - 10, 'apuntando arriba, la punta sube');
+  assert.ok(abajo.y > der.y + 10, 'apuntando abajo, baja');
+  // El cañón dibujado se inclina hacia el objetivo, con tope.
+  assert.ok(arriba.ba < -0.5 && arriba.ba > -0.81, 'inclinado hacia arriba, sin tumbarse');
+  assert.ok(abajo.ba > 0.4 && abajo.ba < 0.63, 'inclinado hacia abajo, sin tumbarse');
+});
