@@ -42,6 +42,7 @@ import {
   workbench,
   payRogue,
   rollOffers,
+  CORE_UPGRADES,
   rerollCost,
   upgradeDamage,
   fireRateMult,
@@ -224,6 +225,7 @@ import { pips } from './expedition';
   nightHorde,
   nightHp,
   nightBombCut,
+  CORE_UPGRADES,
 };
 
 /* Phaser lleva el bucle, la entrada y el escalado (engine.ts). Si no

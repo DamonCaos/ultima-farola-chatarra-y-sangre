@@ -417,10 +417,32 @@ export function evolutionShop(free: boolean = false) {
    comunes salen al azar, SHOP_OFFERS por visita, entre las que no
    están al máximo. La reservada se mantiene y volver a tirar evita
    repetir las que ya había mientras queden otras. La tirada se guarda
-   con la partida, así que recargar no da ofertas nuevas gratis. */
+   con la partida, así que recargar no da ofertas nuevas gratis.
+   Cada tirada trae al menos una mejora base (CORE_UPGRADES) mientras
+   quede alguna por debajo del máximo. */
 export const SHOP_OFFERS = 3;
-export function rollOffers(pool: string[], keep: string | null, avoid: string[], n = SHOP_OFFERS, rand = R) {
+/* Mejoras base: daño, cadencia, segundo cañón y vida. La vida de los
+   zombis casi se triplica de la oleada 1 a la 12 y, con 13 comunes en
+   el bombo, cada una de estas salía en ~1 de cada 4 visitas: muchas
+   partidas llegaban al Capataz sin daño. */
+export const CORE_UPGRADES = ['dmg', 'cad', 'barrel', 'hp'];
+export function rollOffers(
+  pool: string[],
+  keep: string | null,
+  avoid: string[],
+  n = SHOP_OFFERS,
+  rand = R,
+  core = CORE_UPGRADES,
+) {
   const out = keep && pool.includes(keep) ? [keep] : [];
+  if (out.length < n && !out.some((k) => core.includes(k))) {
+    // La base garantizada también prefiere una que no estuviera ya en
+    // la tirada anterior; si todas lo estaban, repite antes que faltar.
+    const cores = pool.filter((k) => core.includes(k) && !out.includes(k)),
+      fresh = cores.filter((k) => !avoid.includes(k)),
+      from = fresh.length ? fresh : cores;
+    if (from.length) out.push(from[(rand() * from.length) | 0]);
+  }
   const fresh = pool.filter((k) => !out.includes(k) && !avoid.includes(k)),
     seen = pool.filter((k) => !out.includes(k) && avoid.includes(k));
   for (const list of [fresh, seen])

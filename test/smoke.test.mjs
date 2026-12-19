@@ -1104,6 +1104,44 @@ test('taller: tres comunes al azar, sin repetir ni al máximo, y la reservada se
   assert.deepEqual([...F.rollOffers(['a', 'b'], null, [])].sort(), ['a', 'b'], 'con pocas, las que queden');
 });
 
+test('taller: cada tirada trae al menos una mejora base (daño, cadencia, cañón o vida)', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  const core = [...F.CORE_UPGRADES];
+  const all = F.COMMON.map((u) => u[0]);
+  assert.ok(
+    core.every((k) => all.includes(k)),
+    'las mejoras base existen',
+  );
+  const hasCore = (offers) => offers.some((k) => core.includes(k));
+  const seen = new Set();
+  for (let i = 0; i < 300; i++) {
+    const offers = F.rollOffers(all, null, []);
+    assert.equal(offers.length, 3);
+    assert.equal(new Set(offers).size, 3, 'sin repetir');
+    assert.ok(hasCore(offers), 'tirada sin mejora base: ' + offers);
+    offers.forEach((k) => seen.add(k));
+  }
+  assert.equal(seen.size, all.length, 'la garantía no tapa al resto del bombo');
+  // Con una reservada que no es base, la base sigue llegando.
+  for (let i = 0; i < 50; i++) {
+    const offers = F.rollOffers(all, 'contra', []);
+    assert.equal(offers[0], 'contra');
+    assert.ok(hasCore(offers));
+  }
+  // Volver a tirar prefiere una base distinta de la que ya había...
+  for (let i = 0; i < 50; i++) {
+    const offers = F.rollOffers(all, null, ['dmg', 'contra', 'cat']);
+    assert.ok(offers.some((k) => core.includes(k) && k !== 'dmg'));
+  }
+  // ...pero si la única base que queda ya salió, repite antes que faltar.
+  const onlyDmg = all.filter((k) => k === 'dmg' || !core.includes(k));
+  for (let i = 0; i < 50; i++) assert.ok(F.rollOffers(onlyDmg, null, ['dmg']).includes('dmg'));
+  // Con todas las base al máximo no hay nada que garantizar.
+  const noCore = all.filter((k) => !core.includes(k));
+  assert.equal(F.rollOffers(noCore, null, []).length, 3);
+});
+
 test('taller: la tirada se mantiene al comprar, cambia en cada visita y recargar no la regala', () => {
   const first = loadGame();
   const F = first.sandbox.Farola;

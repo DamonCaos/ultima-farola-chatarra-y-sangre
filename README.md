@@ -46,7 +46,7 @@ La expedición (y el laboratorio) se guarda sola en cada parada entre oleadas: e
 
 ## Taller aleatorio
 
-Las mejoras del kit siempre están en el taller; de las comunes salen **3 al azar** entre las que no tienes al máximo. Puedes:
+Las mejoras del kit siempre están en el taller; de las comunes salen **3 al azar** entre las que no tienes al máximo, y al menos una es **base** (Munición pesada, Alimentación rápida, Segundo cañón o Blindaje de calle) mientras te quede alguna por subir. Puedes:
 
 - **Volver a tirar** por 3 ⚙, y 2 ⚙ más cada vez en la misma visita: salen comunes nuevas y evita repetir las de la tirada anterior.
 - **Reservar** una mejora (📌): se queda en el taller las siguientes visitas, aunque vuelvas a tirar, hasta que la quites o llegue al máximo.

@@ -82,7 +82,7 @@ npm run format        # prettier sobre src/ (format:check para comprobar)
 ### Modos
 
 - `expedition.ts`: modo principal (kits, contratos, taller).
-  - Taller aleatorio: las mejoras del kit siempre salen; de las comunes, 3 tiradas con `rollOffers` y guardadas en `G.runR.shop` (tirada, reserva, veces que se ha vuelto a tirar). Los efectos de las mejoras comunes nuevas no van en su `apply` sino en sus puntos de uso (`upgradeDamage`, `fireRateMult`, `takeScrap`, `rogueDash`, `tickRogue`).
+  - Taller aleatorio: las mejoras del kit siempre salen; de las comunes, 3 tiradas con `rollOffers` (al menos una de `CORE_UPGRADES`) y guardadas en `G.runR.shop` (tirada, reserva, veces que se ha vuelto a tirar). Los efectos de las mejoras comunes nuevas no van en su `apply` sino en sus puntos de uso (`upgradeDamage`, `fireRateMult`, `takeScrap`, `rogueDash`, `tickRogue`).
   - Noches (`NIGHTS`, `MAX_NIGHT`, `G.runR.night`): reglas acumulativas consultadas con `lightFloor`, `nightDrain`, `dimmerWave`, `nightHorde`, `nightHp` y `nightBombCut`; con la noche 0 todas devuelven el valor base. `META.nights` sube al ganar en la noche más alta.
 - `bomb.ts`: la bomba de la oleada 4. Nunca se guarda: `rogueClear` la anula antes del taller.
 - `classic.ts`: variantes clásicas (fusibles, asedio, sin final, tienda), además de `hurt()` y `shoot()`.
