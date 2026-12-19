@@ -1055,7 +1055,7 @@ export function droneShot(o: Vec, amount: number) {
 export function takeScrap(d: ScrapDrop) {
   const q = G.runR;
   q.scrap += d.val;
-  G.lamp.energy = Math.min(100, G.lamp.energy + scrapLightGain(d.val) + 3 * rank('spare'));
+  G.lamp.energy = Math.min(100, G.lamp.energy + scrapLightGain(d.val, G.wave) + 3 * rank('spare'));
   if (rank('hot')) {
     q.heat = Math.min(5, q.heat + 1);
     q.heatT = 4;
@@ -1138,12 +1138,19 @@ export function dimmerChanneling(z: Zombie) {
 }
 /* La luz como recurso: drena ~1,7 %/s en oleada 1 y ~3,2 %/s en la
    12 si te alejas; junto a la farola drena menos de la mitad. Cada
-   chatarra recogida devuelve 8-10 %, que se nota en el círculo. */
+   chatarra recogida devuelve 8-10 % en la oleada 1 y crece con la
+   oleada (SCRAP_LIGHT_GROWTH). */
 export function lampDrain(wave: number, diff: string, nearLamp: boolean) {
   return (1.55 + wave * 0.14) * (diff === 'pesadilla' ? 1.35 : 1) * (nearLamp ? 0.45 : 1);
 }
-export function scrapLightGain(val: number) {
-  return Math.min(18, 4 + val * 2);
+/* El drenaje crece un ~8 % por oleada y la luz por chatarra no crecía:
+   una recogida compraba ~4,7 s de luz lejos de la farola en la oleada
+   1 y solo ~2,5 s en la 12. Ahora crece un 4 % por oleada, la mitad
+   que el drenaje: en la 12 compra ~3,6 s. La presión sigue subiendo,
+   pero a la mitad de ritmo. */
+export const SCRAP_LIGHT_GROWTH = 0.04;
+export function scrapLightGain(val: number, wave = 1) {
+  return Math.min(18, (4 + val * 2) * (1 + SCRAP_LIGHT_GROWTH * Math.max(0, wave - 1)));
 }
 export function dimmerDrain(channeling: number) {
   return Math.min(10, channeling * 5);

@@ -187,7 +187,27 @@ test('balance: la luz drena si te alejas y la chatarra la devuelve', () => {
   assert.ok(F.lampDrain(6, 'normal', true) < F.lampDrain(6, 'normal', false) / 2);
   assert.ok(F.lampDrain(6, 'pesadilla', false) > F.lampDrain(6, 'normal', false));
   assert.equal(F.scrapLightGain(2), 8);
+  assert.equal(F.scrapLightGain(2, 1), 8, 'la oleada 1 no cambia');
   assert.ok(F.scrapLightGain(3) > F.scrapLightGain(2));
+});
+
+test('balance: la luz por chatarra crece con la oleada, pero menos que el drenaje', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  // Segundos de luz que compra una recogida normal lejos de la farola.
+  const secs = (w) => F.scrapLightGain(2, w) / F.lampDrain(w, 'normal', false);
+  for (let w = 2; w <= 13; w++) assert.ok(F.scrapLightGain(2, w) > F.scrapLightGain(2, w - 1), 'crece en ' + w);
+  const ratio = secs(12) / secs(1);
+  // Antes caía a ~0,52 (la chatarra no crecía); a la par sería 1.
+  assert.ok(ratio > 0.7 && ratio < 0.85, 'en la 12 compra ' + ratio.toFixed(2) + ' de lo que compraba en la 1');
+  assert.ok(F.scrapLightGain(12, 13) <= 18, 'las recogidas grandes siguen topadas');
+  // takeScrap usa la oleada en curso.
+  const F2 = loadGame().sandbox.Farola;
+  clearedFirstWave(F2);
+  F2.G.wave = 12;
+  F2.G.lamp.energy = 20;
+  F2.takeScrap({ x: 0, y: 0, val: 2, t0: 0 });
+  assert.ok(Math.abs(F2.G.lamp.energy - (20 + F2.scrapLightGain(2, 12))) < 1e-9);
 });
 
 test('balance: los zombis aguantan de verdad', () => {

@@ -34,7 +34,7 @@ En la oleada 8 una caravana cruza la arena soltando chatarra. Los zombis cercano
 - **Móvil:** joystick táctil para moverte y botón ⚡ para esquivar.
 - **Teclado:** WASD o flechas para moverte, Espacio para esquivar.
 - Esquivar cerca de los enemigos carga la farola; al llenarla, descarga rayos.
-- La luz de la farola se estrecha con el tiempo (drena ~1,7 %/s al principio y ~3,2 %/s al final si te alejas) y se alimenta de la chatarra que recoges (+8 % por recogida normal): salir a por ella compite con quedarse a salvo. Las oleadas duran de ~45 s a ~85 s, con entradas por los flancos como picos de presión.
+- La luz de la farola se estrecha con el tiempo (drena ~1,7 %/s al principio y ~3,2 %/s al final si te alejas) y se alimenta de la chatarra que recoges (+8 % por recogida normal en la oleada 1, que crece hasta ~+11,5 % en la 12 para que el drenaje no la deje atrás): salir a por ella compite con quedarse a salvo. Las oleadas duran de ~45 s a ~85 s, con entradas por los flancos como picos de presión.
 - Entre oleadas gastas la chatarra en mejoras o ahorras para evolucionar tu kit. Los zombis aguantan mucho (la vida base pasa de ~41 en la oleada 1 a ~120 en la 12) y los orbes de mejora son escasos, unos 3-5 por oleada: cada uno cuenta y las mejoras de daño se notan necesarias.
 - La primera vez que aparece algo nuevo, un aviso emergente pausa el juego y espera tu OK: así no se te escapa ninguna mecánica.
 
