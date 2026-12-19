@@ -1072,8 +1072,8 @@ export function rogueBegin() {
 const SIEGE_FODDER = 0.6;
 /* Vida de expedición: una base que sube con la oleada (41 en la 1,
    106 en la 10, 166 en la 20 y 226 en la 30) por la amenaza (threat,
-   campaign.ts). Con la curva de TUNE queda en ~162 en la 6, ~403 en
-   la 10, ~2.140 en la 20 y ~7.570 en la 30: sin prestigio no se pasa
+   campaign.ts). Con la curva de TUNE queda en ~170 en la 6, ~435 en
+   la 10, ~2.300 en la 20 y ~8.200 en la 30: sin prestigio no se pasa
    del primer acto; con mucho, el daño lo compensa de sobra. */
 export function zombieHpFor(wave: number, diff: string = 'normal', active: string | null = null) {
   const base = 34 + Math.min(wave, ACT_WAVES) * 7.2 + Math.max(0, wave - ACT_WAVES) * 6;

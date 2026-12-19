@@ -35,10 +35,12 @@ import type { Zombie } from './types';
 const nightmare = () => G.runR?.diff === 'pesadilla';
 const shielded = () => G.fx.escudo > 0 || G.fx.dios > 0 || G.fx.inv > 0;
 
-/* Ajustes de los dos jefes: aquí se equilibran. Calibrados con un
-   bot que esquiva y el equipo del banco de jefes (bench.ts): el
-   Jardinero dura algo más de un minuto y castiga quedarse lejos; el
-   Devorador, unos dos, y puede matarte en cualquier fase. */
+/* Ajustes de los dos jefes: aquí se equilibran sus patrones. Los
+   daños de esta tabla se multiplican por TUNE.bite del acto (×1,5 el
+   Jardinero, ×2 el Devorador) y su vida por TUNE.boss (campaign.ts):
+   la curva del prestigio. Con ella, el Jardinero dura minuto y medio
+   y castiga quedarse lejos; el Devorador, unos tres, y sin mucho
+   prestigio te mata en cualquier fase. */
 export const GARDENER = {
   sp: 72,
   snipRange: 175, // alcance del cono del tijeretazo

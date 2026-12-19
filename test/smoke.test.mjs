@@ -1540,8 +1540,10 @@ test('amenaza: la horda crece por acto, el asedio aligera el relleno y los jefes
     F.rogueEnemy(z);
     assert.ok(near(z.hp, 105 * k), `zapador de la oleada ${wave}: ${z.hp}`);
   }
-  // Jefes: más vida y más daño de menos a más.
-  for (const k of ['boss', 'bite']) assert.ok(F.TUNE[k][0] <= F.TUNE[k][1] && F.TUNE[k][1] <= F.TUNE[k][2], k);
+  // Jefes: más vida de menos a más, y el Devorador es el que más muerde.
+  const hp = F.BOSS_HP.map((h, i) => h * F.TUNE.boss[i]);
+  assert.ok(hp[0] < hp[1] && hp[1] < hp[2], `vida: ${hp}`);
+  assert.ok(F.TUNE.bite[2] >= Math.max(F.TUNE.bite[0], F.TUNE.bite[1]));
   assert.equal(F.bossChargeDamage(), 32 * F.TUNE.bite[0]);
 });
 

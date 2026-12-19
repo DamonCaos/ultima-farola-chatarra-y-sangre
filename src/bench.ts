@@ -13,7 +13,7 @@
    expedición de verdad, pero no da experiencia. */
 import { ACT_WAVES, BOSS_NAMES, romanAct } from './campaign';
 import { statsLine } from './menus';
-import { COMMON, KITS, META, SPECIAL, evolutionList, home, rank, waveSizeFor, workbench } from './expedition';
+import { COMMON, KITS, META, SPECIAL, evolutionList, home, rank, workbench } from './expedition';
 import { screen, start } from './sprites';
 import { G } from './state';
 import type { Difficulty, KitId, MenuOption, Upgrade } from './types';
@@ -40,15 +40,16 @@ const TAUGHT = [
 ];
 const benchSeen = new Set<string>();
 
-/* Chatarra que habría juntado una partida hasta la oleada anterior al
-   jefe: la del laboratorio (22), ~0,4 por zombi (cada cuarto suelta 2
-   y no todo se recoge) y el premio de fin de oleada (1 + oleada/6).
-   Sin contratos, caravanas ni tiradas: unos 180, 470 y 830. */
+/* Chatarra que ha invertido de media un jugador del simulador de
+   expediciones (tools/expedicion.mjs) al llegar a cada jefe, con
+   contratos, caravana y tiradas: unos 340 y 640. En el acto 3 ya lo
+   tiene casi todo (el taller entero cuesta de 590 a 680 según el
+   kit). La cuenta de antes, sin nada de eso, daba la mitad en el
+   primer acto y el jefe parecía más duro de lo que es en una partida.
+   En Pesadilla salen más zombis y se junta algo más. */
+const BENCH_SCRAP = [340, 640, 900];
 export function benchBudget(act: number, diff: Difficulty) {
-  let scrap = 22;
-  for (let w = 1; w < act * ACT_WAVES; w++)
-    scrap += Math.round(0.4 * waveSizeFor(w, null, diff)) + 1 + Math.floor(w / 6);
-  return scrap;
+  return Math.round(BENCH_SCRAP[act - 1] * (diff === 'pesadilla' ? 1.1 : 1));
 }
 /* Peso de compra: precio × peso, la más barata primero. Las mejoras
    base pesan menos porque el taller garantiza una en cada tirada; el

@@ -37,7 +37,7 @@ export function actWave(wave: number) {
    bite[acto]; siegeBite es lo que muerde un zapador al poste del
    asedio por segundo. Es un objeto para que los simuladores de tools/
    prueben valores sin recompilar; el juego no lo cambia. */
-export const TUNE = { growth: [1.16, 1.13, 1.1], boss: [2.5, 3, 3], bite: [1.3, 1.5, 2], siegeBite: 6 };
+export const TUNE = { growth: [1.17, 1.13, 1.1], boss: [6, 3, 3], bite: [1.6, 1.5, 2], siegeBite: 6 };
 export function threat(wave: number) {
   let k = 1;
   for (let w = 2; w <= wave; w++) k *= TUNE.growth[Math.min(TUNE.growth.length, actOf(w)) - 1];
