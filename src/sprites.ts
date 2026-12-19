@@ -25,7 +25,9 @@ import {
   rogueBegin,
   rogueCount,
   rogueDash,
+  restoreRun,
 } from './expedition';
+import { dropRun, loadRun, type RunSave } from './runsave';
 import { fadeFromBlack, teachWave } from './render';
 import { CU, G, R, S, SAVE_V, SIEGE_COUNT, TAU, c, db, menu, pz, s, storeSave, xo, xu } from './state';
 import type { GameMode, KitId, Difficulty, MenuOption, Vec, Zombie } from './types';
@@ -576,7 +578,22 @@ export function pauseScreen() {
     ['Reiniciar', () => confirmLeave(restart, pauseScreen)],
     ['Ajustes · volumen, sacudida y efectos', () => settingsScreen(pauseScreen), 'aux'],
     ['Registro de errores', () => logScreen(pauseScreen), 'aux'],
-    ['Volver al inicio', () => confirmLeave(home, pauseScreen), 'aux'],
+    // En la expedición, si ya hay taller guardado, se puede salir y
+    // continuar luego (repitiendo esta oleada) o abandonarla del todo.
+    ...((G.runR && loadRun()
+      ? [
+          ['Salir y continuar luego · repetirás esta oleada', home, 'aux'],
+          [
+            'Abandonar la expedición',
+            () =>
+              confirmLeave(() => {
+                dropRun();
+                home();
+              }, pauseScreen),
+            'aux',
+          ],
+        ]
+      : [['Volver al inicio', () => confirmLeave(home, pauseScreen), 'aux']]) as MenuOption[]),
   ]);
 }
 export function pause() {
@@ -648,7 +665,11 @@ export function start(
   kit: KitId = 'marks',
   practice: boolean = false,
   diff?: Difficulty,
+  resume?: RunSave,
 ) {
+  // Empezar otra expedición (o reiniciarla) descarta la guardada;
+  // continuar la guardada la vuelca al final, en vez de la oleada 1.
+  if (kind === 'rogue' && !resume) dropRun();
   G.mode = kind;
   G.trial = !!scene;
   G.runR = kind === 'rogue' ? newRun(kit, practice, diff) : null;
@@ -722,7 +743,8 @@ export function start(
   ground();
   fadeFromBlack();
   snapCamera();
-  next();
+  if (resume) restoreRun(resume);
+  else next();
 }
 export function next() {
   G.p.vamp = Math.min(G.p.vamp, 2);

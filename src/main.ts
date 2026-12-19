@@ -38,9 +38,15 @@ import {
   spawnInterval,
   waveSizeFor,
   zombieHpFor,
+  resumeRun,
+  workbench,
+  payRogue,
+  bonusMenu,
+  rogueClear,
 } from './expedition';
 import { nearestZombie, targetScore, tickRescue } from './loop';
 import { spitMarkerRadius, teachWave } from './render';
+import { RUN_KEY, applyRunSave, dropRun, loadRun, runSnapshot, storeRun, validRunSave } from './runsave';
 import { classicZombieHpFor, expectedOrbsFor, hurt, orbNeedFor, shoot } from './classic';
 import {
   CORPSE_TIME,
@@ -50,6 +56,7 @@ import {
   layerTransform,
   playerMuzzle,
   size,
+  start,
 } from './sprites';
 import {
   tickAnim,
@@ -156,6 +163,20 @@ import { pips } from './expedition';
   bombOpen,
   bombBlocksWaveClear,
   threatLevel,
+  RUN_KEY,
+  runSnapshot,
+  storeRun,
+  loadRun,
+  dropRun,
+  validRunSave,
+  applyRunSave,
+  start,
+  resumeRun,
+  workbench,
+  home,
+  payRogue,
+  bonusMenu,
+  rogueClear,
 };
 
 /* Phaser lleva el bucle, la entrada y el escalado (engine.ts). Si no

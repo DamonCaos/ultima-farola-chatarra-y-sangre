@@ -62,6 +62,7 @@ function loadGame(storage = {}, { dpr = 1 } = {}) {
     localStorage: {
       getItem: (k) => (k in storage ? storage[k] : null),
       setItem: (k, v) => { storage[k] = String(v); },
+      removeItem: (k) => { delete storage[k]; },
     },
     document: {
       hidden: false,
@@ -932,4 +933,154 @@ test('bomba: el aviso de cercanía crece con los zombis', () => {
   assert.equal(F.threatLevel(300), 0);
   assert.equal(F.threatLevel(200), 1);
   assert.equal(F.threatLevel(80), 2);
+});
+
+/* ===== Guardado de la expedición entre oleadas ===== */
+
+/* Texto completo de un botón del menú simulado (título · detalle). */
+const label = (b) => (b.children?.length ? b.children.map((c) => c.textContent).join(' · ') : b.textContent);
+/* Último botón cuyo texto empieza por prefix (el menú simulado
+   acumula los botones de pantallas anteriores). */
+const button = (elements, prefix) => elements.menu.children.findLast((b) => label(b)?.startsWith?.(prefix));
+
+/* Juega una expedición hasta el taller tras la oleada 1, con valores
+   reconocibles para comprobar que vuelven tal cual. */
+function clearedFirstWave(F) {
+  F.start('rogue', 0, 'coil', false, 'pesadilla');
+  F.G.runR.scrap = 31;
+  F.G.runR.lvl.dmg = 2;
+  F.G.runR.ev.loop = true;
+  F.G.p.dmg = 21;
+  F.G.p.max = 132;
+  F.G.p.hp = 90;
+  F.G.lamp.energy = 61;
+  F.G.stats.kills = 55;
+  F.G.taught.add('t-fast');
+  F.G.Z = [];
+  F.G.left = 0;
+  F.rogueClear();
+}
+
+test('guardado de partida: el taller guarda y continuar devuelve la misma partida', () => {
+  const first = loadGame();
+  const F = first.sandbox.Farola;
+  clearedFirstWave(F);
+  assert.equal(F.G.state, 'work');
+  const want = {
+    scrap: F.G.runR.scrap,
+    earned: F.G.runR.earned,
+    hp: F.G.p.hp,
+    lamp: F.G.lamp.energy,
+  };
+  assert.ok(first.storage[F.RUN_KEY], 'el taller escribe la partida');
+
+  // «Se cierra el navegador»: otro arranque con el mismo almacenamiento.
+  const again = loadGame(first.storage);
+  const F2 = again.sandbox.Farola;
+  const resume = button(again.elements, 'Continuar expedición');
+  assert.ok(resume, 'el inicio ofrece continuar');
+  assert.match(label(resume), /Bobina · oleada 2 de 12 · Pesadilla/);
+  resume.onclick();
+  assert.equal(F2.G.state, 'work', 'se retoma en el taller');
+  assert.equal(F2.G.wave, 1);
+  assert.equal(F2.G.runR.kit, 'coil');
+  assert.equal(F2.G.runR.diff, 'pesadilla');
+  assert.equal(F2.G.runR.scrap, want.scrap);
+  assert.equal(F2.G.runR.earned, want.earned);
+  assert.equal(F2.G.runR.lvl.dmg, 2);
+  assert.equal(F2.G.runR.ev.loop, true);
+  assert.equal(F2.G.p.dmg, 21);
+  assert.equal(F2.G.p.max, 132);
+  assert.equal(F2.G.p.hp, want.hp);
+  assert.equal(F2.G.lamp.energy, want.lamp);
+  assert.equal(F2.G.stats.kills, 55);
+  assert.ok(F2.G.taught.has('t-fast'), 'los avisos ya vistos no se repiten');
+  // Desde el taller retomado se sigue jugando: la oleada 2.
+  button(again.elements, 'Seguir').onclick();
+  assert.equal(F2.G.wave, 2);
+  assert.equal(F2.G.state, 'play');
+});
+
+test('guardado de partida: datos corruptos o imposibles no se continúan', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  clearedFirstWave(F);
+  const good = F.runSnapshot('work');
+  assert.ok(F.validRunSave(JSON.parse(JSON.stringify(good))));
+  const bad = [
+    (s) => (s.wave = 0),
+    (s) => (s.wave = 13),
+    (s) => (s.kit = 'cohete'),
+    (s) => (s.diff = 'facil'),
+    (s) => (s.pending = 'bonus'),
+    (s) => (s.p.dmg = null),
+    (s) => (s.p.hp = 0),
+    (s) => (s.run.lvl.dmg = 'tres'),
+    (s) => (s.run.ev.loop = 1),
+    (s) => delete s.run.scrap,
+    (s) => (s.taught = 'todo'),
+  ];
+  for (const breakIt of bad) {
+    const s = JSON.parse(JSON.stringify(good));
+    breakIt(s);
+    assert.equal(F.validRunSave(s), false, breakIt.toString());
+  }
+  // JSON roto o de otra versión: ni se continúa ni se ofrece.
+  for (const raw of ['{no es json', JSON.stringify({ ...good, v: 99 })]) {
+    const { sandbox: s2, elements } = loadGame({ farolaRun1: raw });
+    assert.equal(s2.Farola.loadRun(), null);
+    assert.equal(button(elements, 'Continuar'), undefined);
+  }
+});
+
+test('guardado de partida: se borra al terminar, reiniciar o abandonar; salir la conserva', () => {
+  const { sandbox, storage, elements } = loadGame();
+  const F = sandbox.Farola;
+  // Morir o extraer cobra la partida y la borra.
+  clearedFirstWave(F);
+  F.payRogue(2, false);
+  assert.equal(storage[F.RUN_KEY], undefined, 'al cobrar se acaba');
+  // Reiniciar (empezar otra) la borra.
+  clearedFirstWave(F);
+  F.start('rogue', 0, 'marks', false, 'normal');
+  assert.equal(storage[F.RUN_KEY], undefined, 'empezar otra la descarta');
+  // Salir al inicio desde el taller la conserva y avisa antes de pisarla.
+  clearedFirstWave(F);
+  button(elements, 'Guardar y salir').onclick();
+  assert.equal(F.G.state, 'menu');
+  assert.ok(storage[F.RUN_KEY], 'salir no la borra');
+  button(elements, 'Nueva expedición').onclick();
+  assert.ok(button(elements, 'Empezar otra y perder la guardada'), 'avisa antes de pisarla');
+  assert.ok(storage[F.RUN_KEY], 'avisar no la borra');
+  // A media oleada, la pausa ofrece salir y continuar o abandonar;
+  // abandonar sí la borra.
+  F.resumeRun();
+  button(elements, 'Seguir').onclick();
+  F.G.modal = null;
+  F.G.modalQ = [];
+  elements.pz.onclick();
+  assert.ok(button(elements, 'Salir y continuar luego'));
+  button(elements, 'Abandonar la expedición').onclick();
+  button(elements, 'Abandonar').onclick();
+  assert.equal(storage[F.RUN_KEY], undefined, 'abandonar la borra');
+  assert.equal(F.G.state, 'menu');
+});
+
+test('guardado de partida: el doble o nada elegido no se deshace saliendo', () => {
+  const first = loadGame();
+  const F = first.sandbox.Farola;
+  clearedFirstWave(F);
+  F.G.wave = 12;
+  F.G.runR.earned = 9;
+  F.bonusMenu();
+  button(first.elements, 'Jugar la oleada 13').onclick();
+  assert.equal(F.G.wave, 13);
+  assert.equal(F.loadRun().pending, 'bonus');
+  // Cerrar a media oleada 13 y continuar: vuelve a la 13, sin extraer.
+  const again = loadGame(first.storage);
+  const F2 = again.sandbox.Farola;
+  F2.resumeRun();
+  assert.equal(F2.G.wave, 13);
+  assert.equal(F2.G.runR.bonus, true);
+  assert.equal(F2.G.state, 'play');
 });

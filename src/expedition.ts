@@ -4,6 +4,7 @@ import { SV, blood, hurt, save, shop } from './classic';
 import { clearLog, formatLogEntry, logText, readLog } from './diag';
 import { blackout, circle, hint, siege, streetDetails, trialMenu, vision } from './core';
 import { outlinedText, popScale } from './render';
+import { applyRunSave, dropRun, loadRun, storeRun, type RunSave } from './runsave';
 import { IMG, beep, best, ground, next, screen, start, tinted } from './sprites';
 import { G, R, REDUCED, S, SIEGE_COUNT, TAU, hud, loadSave, menu, s, storeSave, x } from './state';
 import type { Kit, KitId, Difficulty, MenuOption, Meta, Run, ScrapDrop, Vec, Zombie, Upgrade } from './types';
@@ -300,6 +301,7 @@ export function evolutionShop(free: boolean = false) {
     workbench();
     return;
   }
+  if (free) storeRun('evo');
   screen(
     'Evolución',
     free
@@ -336,6 +338,9 @@ export function pips(n: number, max: number) {
 }
 export function workbench() {
   G.state = 'work';
+  // Punto de guardado de la expedición: se llama al llegar al taller
+  // y tras cada compra, así lo comprado tampoco se pierde.
+  storeRun('work');
   const opts = [...SPECIAL[G.runR.kit], ...COMMON].filter(([key, , , , max]) => rank(key) < max);
   // The kit upgrades stay put; the common stock rotates with each wave.
   const kit = opts.filter((x) => SPECIAL[G.runR.kit].includes(x)),
@@ -384,6 +389,7 @@ export function workbench() {
         ? [['Ver evoluciones · ' + evolveCost() + ' ⚙', () => evolutionShop(false)] as MenuOption]
         : []),
       ...labels.map(([l, f]): MenuOption => [l, f]),
+      ['Guardar y salir al inicio', home, 'aux'],
     ],
   );
   labels.forEach((x, i) => addLock(i + (canEvolve ? 2 : 1), G.runR.scrap < x[2]));
@@ -587,6 +593,9 @@ export function bonusMenu() {
           G.runR.bonus = true;
           G.runR.active = 'bonus';
           G.p.hp = Math.min(G.p.max, G.p.hp + 10);
+          // Elegido el doble o nada, salir y continuar vuelve a la
+          // oleada 13, no al menú de extraer: la apuesta no se deshace.
+          storeRun('bonus');
           next();
         },
       ],
@@ -595,6 +604,7 @@ export function bonusMenu() {
   );
 }
 export function payRogue(amount: number, won: boolean) {
+  dropRun();
   if (G.runR.paid) return;
   G.runR.paid = true;
   if (G.runR.practice) return;
@@ -1342,6 +1352,61 @@ export function logScreen(back: () => void, note: string = '') {
     ],
   );
 }
+/* Retoma la partida guardada donde se quedó: el taller, la evolución
+   gratis de un contrato o la oleada 13 ya apostada. */
+export function restoreRun(s: RunSave) {
+  applyRunSave(s);
+  ground();
+  if (s.pending === 'bonus') {
+    G.runR.bonus = true;
+    G.runR.active = 'bonus';
+    next();
+  } else if (s.pending === 'evo') evolutionShop(true);
+  else workbench();
+}
+export function resumeRun() {
+  const s = loadRun();
+  if (!s) {
+    dropRun();
+    home();
+    return;
+  }
+  start('rogue', 0, s.kit, s.practice, s.diff, s);
+}
+function resumeLabel(s: RunSave) {
+  const where =
+    s.pending === 'bonus'
+      ? 'doble o nada'
+      : s.wave === 12
+        ? 'decidir si extraer'
+        : 'oleada ' + (s.wave + 1) + ' de 12';
+  return (
+    'Continuar ' +
+    (s.practice ? 'laboratorio' : 'expedición') +
+    ' · ' +
+    KITS[s.kit].name +
+    ' · ' +
+    where +
+    (s.diff === 'pesadilla' ? ' · Pesadilla' : '')
+  );
+}
+/* Empezar otra partida con una guardada: se avisa antes, porque al
+   arrancar la nueva se pierde la guardada (y sus fichas en juego). */
+function confirmNewRun(s: RunSave, practice: boolean) {
+  const stake = s.practice ? 0 : Math.round(s.run.earned * (s.diff === 'pesadilla' ? 1.5 : 1));
+  screen(
+    '¿Empezar otra?',
+    'Tienes una partida guardada con ' +
+      KITS[s.kit].name +
+      '. Si empiezas otra, se pierde' +
+      (stake ? ' junto con sus ' + stake + ' fichas en juego.' : '.'),
+    [
+      [resumeLabel(s), resumeRun],
+      ['Empezar otra y perder la guardada', () => pickKit(practice), 'aux'],
+      ['Volver al inicio', home, 'aux'],
+    ],
+  );
+}
 export function home() {
   hideBombPanel();
   G.state = 'menu';
@@ -1354,12 +1419,15 @@ export function home() {
   G.wave = 0;
   ground();
   x.drawImage(S, 0, 0);
+  const saved = loadRun(),
+    fresh = (practice: boolean) => () => (saved ? confirmNewRun(saved, practice) : pickKit(practice));
   screen(
     'Chatarra<br>y sangre',
     'Defiende la última farola de la calle durante doce oleadas. La luz se apaga si no la alimentas con chatarra.\n\nDisparas solo · muévete con el dedo o WASD · esquiva con ⚡ o Espacio',
     [
-      ['Nueva expedición · 12 oleadas', () => pickKit(false)],
-      ['Laboratorio · prueba los cuatro kits sin arriesgar nada', () => pickKit(true), 'aux'],
+      ...(saved ? [[resumeLabel(saved), resumeRun] as MenuOption] : []),
+      ['Nueva expedición · 12 oleadas', fresh(false), saved ? 'aux' : undefined],
+      ['Laboratorio · prueba los cuatro kits sin arriesgar nada', fresh(true), 'aux'],
       ['Variantes clásicas', classicMenu, 'aux'],
       ['Ajustes · volumen, sacudida y efectos', () => settingsScreen(home), 'aux'],
       ['Registro de errores', () => logScreen(home), 'aux'],

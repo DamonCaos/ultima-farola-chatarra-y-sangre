@@ -1,0 +1,145 @@
+/* Guardado de la expedición entre oleadas. En el taller se escribe una
+   instantánea de la partida (kit, chatarra, mejoras, evoluciones,
+   jugador, luz y estadísticas) para poder continuarla si el móvil
+   cierra el navegador o si sales al inicio. Se continúa siempre desde
+   el taller de la última oleada superada: si sales a media oleada, la
+   repites desde el principio, como en otros juegos de oleadas.
+
+   Lo que solo vive dentro de una oleada (zombis, balas, chatarra en el
+   suelo, powerups activos, la bomba, la caravana) no se guarda: en el
+   taller ya no existe. */
+import { G, dropSave, loadSave, storeSave } from './state';
+import type { Difficulty, KitId } from './types';
+
+export const RUN_KEY = 'farolaRun1';
+
+/* Dónde se retoma: el taller, la evolución gratis de un contrato o la
+   oleada 13 ya elegida (el doble o nada no se puede deshacer saliendo). */
+export type RunPending = 'work' | 'evo' | 'bonus';
+
+const KIT_IDS: KitId[] = ['marks', 'coil', 'drone', 'keeper'];
+const PENDING: RunPending[] = ['work', 'evo', 'bonus'];
+
+/* Estadísticas del jugador que cambian las mejoras de la partida. */
+export const PLAYER_KEYS = [
+  'hp',
+  'max',
+  'sp',
+  'rate',
+  'dmg',
+  'shots',
+  'pierce',
+  'vamp',
+  'arm',
+  'regen',
+  'crit',
+  'luck',
+  'dur',
+  'gren',
+  'kb',
+  'n',
+  'boom',
+  'twin',
+  'saw',
+  'storm',
+  'kc',
+  'need',
+] as const;
+type PlayerKey = (typeof PLAYER_KEYS)[number];
+
+/* Campos numéricos de la run que sobreviven entre oleadas. */
+const RUN_NUM = ['scrap', 'earned', 'cleared', 'meter', 'serial', 'invest', 'peak', 'contracts'] as const;
+type RunNum = (typeof RUN_NUM)[number];
+
+export interface RunSave {
+  kit: KitId;
+  practice: boolean;
+  diff: Difficulty;
+  wave: number;
+  pending: RunPending;
+  run: Record<RunNum, number> & { lvl: Record<string, number>; ev: Record<string, boolean> };
+  p: Record<PlayerKey, number>;
+  lamp: number;
+  stats: { kills: number; time: number };
+  score: number;
+  taught: string[];
+}
+
+export function runSnapshot(pending: RunPending): RunSave {
+  const q = G.runR;
+  const run = { lvl: { ...q.lvl }, ev: { ...q.ev } } as RunSave['run'];
+  for (const k of RUN_NUM) run[k] = q[k];
+  const p = {} as RunSave['p'];
+  for (const k of PLAYER_KEYS) p[k] = G.p[k];
+  return {
+    kit: q.kit,
+    practice: q.practice,
+    diff: q.diff,
+    wave: G.wave,
+    pending,
+    run,
+    p,
+    lamp: G.lamp ? G.lamp.energy : 100,
+    stats: { kills: G.stats.kills, time: G.stats.time },
+    score: G.score,
+    taught: [...G.taught],
+  };
+}
+
+export function storeRun(pending: RunPending) {
+  if (!G.runR || !G.p) return;
+  storeSave(RUN_KEY, runSnapshot(pending));
+}
+
+const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
+const plainMap = (o: unknown, ok: (v: unknown) => boolean) =>
+  !!o && typeof o === 'object' && !Array.isArray(o) && Object.values(o).every(ok);
+
+/* Validación estricta: cualquier dato raro (versión vieja, edición a
+   mano, almacenamiento a medias) descarta la partida en vez de
+   arrancar con valores imposibles. */
+export function validRunSave(d: Record<string, unknown>): boolean {
+  if (!d || typeof d !== 'object') return false;
+  if (!KIT_IDS.includes(d.kit as KitId)) return false;
+  if (d.diff !== 'normal' && d.diff !== 'pesadilla') return false;
+  if (typeof d.practice !== 'boolean') return false;
+  if (!Number.isInteger(d.wave) || (d.wave as number) < 1 || (d.wave as number) > 12) return false;
+  if (!PENDING.includes(d.pending as RunPending)) return false;
+  if (d.pending === 'bonus' && d.wave !== 12) return false;
+  const run = d.run as Record<string, unknown>,
+    p = d.p as Record<string, unknown>,
+    stats = d.stats as Record<string, unknown>;
+  if (!run || typeof run !== 'object' || !p || typeof p !== 'object') return false;
+  if (!RUN_NUM.every((k) => finite(run[k]))) return false;
+  if (!plainMap(run.lvl, finite) || !plainMap(run.ev, (v) => v === true)) return false;
+  if (!PLAYER_KEYS.every((k) => finite(p[k]))) return false;
+  if ((p.hp as number) <= 0 || (p.max as number) <= 0) return false;
+  if (!finite(d.lamp) || !finite(d.score)) return false;
+  if (!stats || typeof stats !== 'object' || !finite(stats.kills) || !finite(stats.time)) return false;
+  if (!Array.isArray(d.taught) || !d.taught.every((k) => typeof k === 'string')) return false;
+  return true;
+}
+
+export function loadRun(): RunSave | null {
+  return loadSave<RunSave | null>(RUN_KEY, null, validRunSave);
+}
+
+export function dropRun() {
+  dropSave(RUN_KEY);
+}
+
+/* Vuelca la instantánea sobre una partida recién creada con start():
+   la run, el jugador y la farola ya existen con los valores del kit. */
+export function applyRunSave(s: RunSave) {
+  const q = G.runR;
+  for (const k of RUN_NUM) q[k] = s.run[k];
+  q.lvl = { ...s.run.lvl };
+  q.ev = { ...s.run.ev };
+  for (const k of PLAYER_KEYS) G.p[k] = s.p[k];
+  G.p.hp = Math.min(G.p.hp, G.p.max);
+  G.wave = s.wave;
+  if (G.lamp) G.lamp.energy = Math.max(0, Math.min(100, s.lamp));
+  G.stats = { kills: s.stats.kills, time: s.stats.time };
+  G.score = s.score;
+  G.taught = new Set(s.taught);
+}

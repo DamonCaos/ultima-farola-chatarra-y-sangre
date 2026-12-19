@@ -196,3 +196,11 @@ export function storeSave(key: string, data: object): void {
     // Sin almacenamiento (modo privado, cuota): el juego sigue sin guardar.
   }
 }
+
+export function dropSave(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Sin almacenamiento: no hay nada que borrar.
+  }
+}
