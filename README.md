@@ -73,6 +73,29 @@ Escalones de dificultad para la expedición, al estilo de los niveles de ascensi
 4. **Carne dura:** los zombis tienen un 12 % más de vida.
 5. **Reloj corto:** la bomba de la oleada 4 tiene 12 segundos menos.
 
+## Potenciadores eternos y legados
+
+Las fichas que cobras (al extraer o al caer) sirven para dos cosas: desbloquear kits y comprar **potenciadores eternos** desde el inicio. Valen para todas tus expediciones, también en el laboratorio. Son pequeños y caros a propósito (todo junto cuesta 223 fichas; una expedición completa en Normal paga unas 22): cada partida sigue siendo un reto y la fuerza llega poco a poco. Las Noches siguen ahí para cuando ya seas fuerte.
+
+| Potenciador       | Efecto                                                          | Fichas por rango |
+| ----------------- | --------------------------------------------------------------- | ---------------- |
+| Piel curtida      | +10 de vida máxima por rango                                    | 6 · 12 · 20      |
+| Pulso firme       | +1 de daño base por rango                                       | 8 · 16 · 26      |
+| Bolsillos hondos  | Empiezas con +5 de chatarra por rango                           | 5 · 10 · 16      |
+| Mecha gruesa      | Cada oleada empieza con +5 % de luz por rango                   | 6 · 12 · 20      |
+| Ojo de chatarrero | El primer «volver a tirar» de cada visita al taller es gratis   | 14               |
+| Mostrador ancho   | El taller ofrece 4 mejoras comunes en vez de 3                  | 22               |
+| Segunda mecha     | Una vez por expedición, al caer te levantas con el 40 % de vida | 30               |
+
+Al caer en una expedición eliges un **legado** entre tres al azar, que se gasta al empezar la siguiente (no al continuar una guardada ni en el laboratorio). Solo hay uno a la vez:
+
+- **Alijo:** empiezas con 15 de chatarra.
+- **Vendas de repuesto:** +25 de vida máxima.
+- **Lo que dejó el caído:** empiezas con un rango de una mejora base al azar.
+- **Bidón de aceite:** cada chatarra da un 3 % más de luz.
+- **Deuda de honor:** +25 % de fichas al terminar, cobres o caigas.
+- **Buen trato:** volver a tirar en el taller cuesta 2 de chatarra menos.
+
 ## Desarrollo
 
 Requiere Node 22 o similar.
@@ -101,6 +124,7 @@ src/types.ts          Tipos de entidades: jugador, zombi, farola, run...
 src/core.ts           Encuentros especiales, derrota y escenario
 src/expedition.ts     Modo principal: kits, contratos, taller y oleadas
 src/runsave.ts        Guardado de la expedición entre oleadas: foto, validación y restauración
+src/eternal.ts        Datos de los potenciadores eternos y los legados (sin importaciones)
 src/sprites.ts        Actores como datos (ActorSpec), menús y flujo de partida
 src/soldier.ts        El soldado: esqueleto 3D proyectado a la vista 3/4 y pintado cada fotograma
 src/fxbus.ts          Bus de eventos de efectos (muerte, disparo, paso, aparición, impacto)
@@ -117,7 +141,7 @@ public/assets/sprites/ Sprites PNG (se sirven tal cual)
 test/smoke.test.mjs   Tests de humo contra el bundle de dist/
 ```
 
-El progreso (fichas, tienda, récords y noches desbloqueadas) se guarda en `localStorage` con guardado versionado y migración desde las claves de las primeras versiones. La expedición en curso va aparte, en `farolaRun1`, y se valida entera al cargarla: si está corrupta o es de una versión que no encaja, se descarta sin tocar el progreso.
+El progreso (fichas, tienda, récords, noches desbloqueadas, potenciadores eternos y el legado pendiente) se guarda en `localStorage` con guardado versionado y migración desde las claves de las primeras versiones. La expedición en curso va aparte, en `farolaRun1`, y se valida entera al cargarla: si está corrupta o es de una versión que no encaja, se descarta sin tocar el progreso.
 
 ## Aspecto
 
@@ -143,7 +167,7 @@ Además hay una red anti-softlock: ningún enemigo puede quedar inalcanzable par
 
 ## Tests
 
-Tests de humo con el runner nativo de Node contra el build real: cargan el bundle de `dist/` con un DOM simulado, comprueban que el menú se construye, que el guardado versionado migra y resiste datos corruptos, que la expedición se guarda y se retoma en cada parada, el taller aleatorio (tirada, reserva, precio de volver a tirar) y las reglas y el desbloqueo de las noches. GitHub Actions ejecuta typecheck, tests y build en cada push, y despliega `dist/` en GitHub Pages.
+Tests de humo con el runner nativo de Node contra el build real: cargan el bundle de `dist/` con un DOM simulado, comprueban que el menú se construye, que el guardado versionado migra y resiste datos corruptos, que la expedición se guarda y se retoma en cada parada, el taller aleatorio (tirada, reserva, precio de volver a tirar), las reglas y el desbloqueo de las noches, y la compra, los efectos y el guardado de los potenciadores eternos y los legados. GitHub Actions ejecuta typecheck, tests y build en cada push, y despliega `dist/` en GitHub Pages.
 
 ```bash
 npm test
