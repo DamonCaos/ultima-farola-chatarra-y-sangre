@@ -25,6 +25,7 @@
 //   dejan sonar antes) y se suspende con la pestaña oculta.
 import { OPTS } from './settings';
 import { G } from './state';
+import { tracksGesture } from './tracks';
 
 export type Channel = 'sfx' | 'ui' | 'music';
 
@@ -744,9 +745,14 @@ let duck: GainNode | null = null;
 type AudioCtor = new () => AudioContext;
 
 /* Crea el contexto (la primera vez) o lo reanuda. Hay que llamarlo
-   dentro de un toque o una tecla: listenForUnlock lo engancha a todos. */
+   dentro de un toque o una tecla: listenForUnlock lo engancha a todos.
+   Ahí mismo nacen las platinas de la música grabada, que iOS solo deja
+   sonar si se crean o se tocan en un toque. */
 export function unlockAudio() {
-  if (ctx && ctx.state === 'running') return;
+  if (ctx && ctx.state === 'running') {
+    tracksGesture(ctx);
+    return;
+  }
   if (!ctx) {
     const w = window as unknown as { AudioContext?: AudioCtor; webkitAudioContext?: AudioCtor };
     const AC = w.AudioContext || w.webkitAudioContext;
@@ -777,6 +783,7 @@ export function unlockAudio() {
   }
   if (OPTS.rec) loadRecordings();
   if (!document.hidden) resume();
+  tracksGesture(ctx);
 }
 
 /* ===== Cargar las grabaciones =====

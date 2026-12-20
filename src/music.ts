@@ -1,6 +1,12 @@
-// Música generada al momento con Web Audio (sin ficheros), y el
-// ambiente de cada acto (ambience.ts), que maneja desde aquí.
+// Música del juego: pistas grabadas (tracks.ts) o, si el jugador
+// prefiere los sonidos sintetizados o no se pueden tocar, música
+// generada al momento con Web Audio; y el ambiente de cada acto
+// (ambience.ts). Todo se decide desde aquí.
 //
+// - Huecos de la grabada: menú (y victoria), taller, la pieza de cada
+//   acto y la de cada jefe; al caer, silencio. La tensión abre la pista
+//   (un paso bajo que se aparta con la horda encima). Si un hueco no
+//   puede sonar grabado, suena la generada en su lugar.
 // - La música va por el canal 'music' y el ambiente por el del juego
 //   ('sfx'), los dos ya con su volumen de Ajustes.
 // - Planificador con margen: en cada fotograma (tickMusic, desde
@@ -33,6 +39,7 @@ import * as I from './instruments';
 import { menuSceneState } from './menubg';
 import { OPTS } from './settings';
 import { G } from './state';
+import { type Slot, TRACKS, tracksDuck, tracksReady, tracksState, tracksTick } from './tracks';
 
 /* ===== Azar propio (mulberry32), aparte del de los efectos ===== */
 let seed = 0x5eed1e;
@@ -310,6 +317,7 @@ function graph(c: AudioContext) {
 
 /* ===== Tocar notas ===== */
 let made = 0; // notas tocadas (tests y diagnóstico)
+let tonal = 0; // de ellas, con tono (no deben sonar sobre la grabada)
 
 /* Una nota de un instrumento horneado: midi da el tono de los que lo
    tienen; rate, la velocidad de los demás. len > 0 la corta con un
@@ -333,6 +341,7 @@ function note(
   g.gain.setValueAtTime(v, t);
   src.connect(g).connect(out);
   src.start(t);
+  if (base) tonal++;
   if (len > 0) {
     g.gain.setValueAtTime(v, t + len);
     g.gain.linearRampToValueAtTime(0.0001, t + len + 0.04);
@@ -380,6 +389,7 @@ function pad(
       o.stop(t + dur + rel + 0.05);
     }
   made++;
+  tonal++;
 }
 
 /* ===== Estado ===== */
@@ -405,6 +415,8 @@ let arp = ARPS[0];
 let motifA: number[] = [];
 let motifB: number[] = [];
 let broken = false;
+let rec = false; // suena la música grabada (la generada calla)
+let slot: Slot | null = null;
 
 /* Escucha de Probar sonidos: fija una pieza y una intensidad. */
 export interface MusicPreview {
@@ -413,6 +425,7 @@ export interface MusicPreview {
   boss: boolean;
   scene?: Scene; // ambiente, si no es el del acto (0 = ninguno)
   quiet?: boolean; // sin música (para escuchar solo el ambiente)
+  rest?: boolean; // la del taller, entre oleadas
 }
 let preview: MusicPreview | null = null;
 export function musicPreview(p: MusicPreview | null) {
@@ -501,7 +514,7 @@ function look(c: AudioContext, now: number) {
     want = 0;
   paused = false;
   if (preview) {
-    m = preview.act ? 'play' : 'menu';
+    m = preview.rest ? 'rest' : preview.act ? 'play' : 'menu';
     a = preview.act || 1;
     scene = preview.scene ?? ((preview.act || menuSceneState().theme + 1) as Scene);
     lamp = 0.5;
@@ -536,6 +549,17 @@ function look(c: AudioContext, now: number) {
   act = a;
   if (!paused) setTargets(m);
   if (preview?.quiet) for (const k of LAYERS) to[k] = 0;
+  // Grabada: el hueco, abierto según la tensión (con un jefe, en el
+  // menú y en el taller, entera). Mientras suena, la generada calla.
+  slot = slotFor(m, a);
+  rec = tracksTick(
+    c,
+    mLp,
+    OPTS.rec && OPTS.vol * OPTS.music > 0 && !preview?.quiet,
+    slot,
+    m === 'play' && !bossOn ? smooth(0.2, 0.5, heat) : 1,
+  );
+  if (rec) for (const k of LAYERS) to[k] = lv[k] = 0;
   for (const k of LAYERS) lv[k] += Math.max(-0.4 * dt, Math.min(0.6 * dt, to[k] - lv[k]));
 
   // Pieza: si cambia, empieza desde el principio en el próximo paso.
@@ -561,6 +585,24 @@ function look(c: AudioContext, now: number) {
 
   setScene(c, aIn, OPTS.vol * OPTS.sfx > 0 ? scene : 0, rand);
   tickAmbience(c, rand, lamp);
+}
+
+/* El hueco de la música grabada para cada momento (null: silencio). */
+function slotFor(m: Mood, a: number): Slot | null {
+  if (m === 'over') return null;
+  if (m === 'menu' || m === 'win') return 'menu';
+  if (m === 'rest') return 'rest';
+  return ((bossOn ? 'boss' : 'act') + Math.max(1, Math.min(3, a))) as Slot;
+}
+
+/* Lo que sonaría grabado en una escucha de Probar música (vacío si
+   suena la generada). */
+export function previewTrack(p: MusicPreview) {
+  if (!OPTS.rec || !tracksReady() || p.quiet) return '';
+  const m: Mood = p.rest ? 'rest' : p.act ? 'play' : 'menu',
+    s =
+      m === 'play' ? (((p.boss ? 'boss' : 'act') + Math.max(1, Math.min(3, p.act))) as Slot) : slotFor(m, 1);
+  return TRACKS[s].name;
 }
 
 /* Motivo de la melodía tranquila: pares [paso en los 32 del acorde,
@@ -680,7 +722,8 @@ export function tickMusic() {
     if (!graph(c)) return;
     const now = c.currentTime;
     if (lastLook < 0 || now - lastLook >= 0.1) look(c, now);
-    if (!cur || OPTS.vol * OPTS.music <= 0) return;
+    prebake(c);
+    if (!cur || rec || OPTS.vol * OPTS.music <= 0) return;
     // Tras un parón (pestaña oculta, un tirón largo) no se tocan de
     // golpe las notas atrasadas: se sigue desde ahora.
     if (nextT < now) nextT = now + 0.05;
@@ -689,7 +732,6 @@ export function tickMusic() {
       step = (step + 1) % (16 * cur.bars * cur.chords.length);
       nextT += spb;
     }
-    prebake(c);
   } catch (e) {
     fail(e);
   }
@@ -713,12 +755,20 @@ const stingAt: Record<Sting, number> = {
   win: -9,
 };
 
-/* Agacha la pieza mientras suena un golpe y la devuelve despacio. */
+/* Agacha la pieza (generada o grabada) mientras suena un golpe y la
+   devuelve despacio. */
 function duckSong(now: number, depth: number, hold: number) {
   const g = song.gain;
   g.cancelScheduledValues(now);
   g.setTargetAtTime(1 - depth, now, 0.04);
   g.setTargetAtTime(1, now + hold, 0.6);
+  tracksDuck(now, depth, hold);
+}
+
+/* Timbales que bajan de tono: los golpes sin notas (con la grabada,
+   que va en su propia tonalidad). */
+function toms(c: AudioContext, t: number, n: number, gap: number, v: number) {
+  for (let i = 0; i < n; i++) note(c, 'tom', 0, t + i * gap, v, st, 0, 1 - i * 0.09);
 }
 
 /* Un acorde de metales (o de lo que se pida) a la vez. */
@@ -741,7 +791,9 @@ function run(
 /* Toca un golpe musical en la tonalidad del acto. Dice si ha sonado:
    sin música (en silencio o sin audio), no, y quien lo llama toca
    entonces su efecto de siempre (los avisos de oleada, que eran
-   acordes fijos que ahora desafinarían con la música). */
+   acordes fijos que ahora desafinarían con la música). Con la música
+   grabada, que va en su tonalidad, solo suena la percusión (golpe
+   grave, platillo, timbales): nada que pueda desafinar. */
 export function sting(name: Sting): boolean {
   if (broken) return false;
   const c = liveCtx();
@@ -754,38 +806,50 @@ export function sting(name: Sting): boolean {
     const sg = ACTS[(G.p ? playingAct() : act) - 1] || ACTS[0],
       p = sg.chords[0].pad,
       r = p[0],
-      major = [r, r + 4, r + 7];
+      major = [r, r + 4, r + 7],
+      keyed = !rec;
     let t = now + 0.02;
     switch (name) {
       case 'wave':
         duckSong(now, 0.4, 0.8);
         note(c, 'boom', 0, t, 0.5, st);
-        chord(c, 'brass', [r, p[2]], t, 0.11, stWet);
-        run(c, 'keys', [r + 24, p[2] + 24], t + 0.22, 0.22, 0.2, stWet);
+        if (keyed) {
+          chord(c, 'brass', [r, p[2]], t, 0.11, stWet);
+          run(c, 'keys', [r + 24, p[2] + 24], t + 0.22, 0.22, 0.2, stWet);
+        } else toms(c, t + 0.16, 2, 0.16, 0.6);
         break;
       case 'act':
         duckSong(now, 0.6, 2.2);
         note(c, 'boom', 0, t, 0.8, st);
         note(c, 'crash', 0, t, 0.4, st);
-        chord(c, 'brass', p, t, 0.17, stWet);
-        run(c, 'bell', [p[0] + 24, p[1] + 24, p[2] + 24, p[0] + 36], t + 0.3, 0.16, 0.16, stWet);
-        pad(c, p, t, 2.2, 0.06, 0.5, st);
+        if (keyed) {
+          chord(c, 'brass', p, t, 0.17, stWet);
+          run(c, 'bell', [p[0] + 24, p[1] + 24, p[2] + 24, p[0] + 36], t + 0.3, 0.16, 0.16, stWet);
+          pad(c, p, t, 2.2, 0.06, 0.5, st);
+        } else toms(c, t + 0.3, 4, 0.15, 0.55);
         break;
       case 'clear':
         // Tras tumbar a un jefe, su fanfarria ya es la recompensa.
         if (now - stingAt.bossDown < 2.5) return true;
         duckSong(now, 0.5, 1.4);
-        run(c, 'keys', [major[0] + 24, major[1] + 24, major[2] + 24, r + 36], t, 0.11, 0.22, stWet);
-        note(c, 'bell', r + 36, t + 0.33, 0.12, stWet);
-        pad(c, major, t, 1.2, 0.05, 0.4, st);
+        if (keyed) {
+          run(c, 'keys', [major[0] + 24, major[1] + 24, major[2] + 24, r + 36], t, 0.11, 0.22, stWet);
+          note(c, 'bell', r + 36, t + 0.33, 0.12, stWet);
+          pad(c, major, t, 1.2, 0.05, 0.4, st);
+        } else {
+          note(c, 'kick', 0, t, 0.5, st);
+          note(c, 'crash', 0, t, 0.35, stWet);
+        }
         break;
       case 'boss':
         duckSong(now, 0.7, 1.6);
         note(c, 'boom', 0, t, 1, st);
         note(c, 'crash', 0, t, 0.45, st);
-        chord(c, 'brass', [r, r + 1, r + 7, r + 12], t, 0.17, stWet);
         run(c, 'tom', [0, 0, 0], t, 0.18, 0.5, st);
-        chord(c, 'brass', [r - 1, r + 6, r + 11], t + 0.54, 0.15, stWet);
+        if (keyed) {
+          chord(c, 'brass', [r, r + 1, r + 7, r + 12], t, 0.17, stWet);
+          chord(c, 'brass', [r - 1, r + 6, r + 11], t + 0.54, 0.15, stWet);
+        } else note(c, 'boom', 0, t + 0.54, 0.7, st, 0, 0.85);
         break;
       case 'bossDown':
         for (const k of LAYERS) if (k !== 'pad') lv[k] *= 0.3;
@@ -793,29 +857,37 @@ export function sting(name: Sting): boolean {
         duckSong(now, 0.7, 2.6);
         note(c, 'crash', 0, t, 0.5, st);
         note(c, 'boom', 0, t, 0.6, st);
-        chord(c, 'brass', [r, r + 4, r + 7, r + 12], t, 0.17, stWet);
-        run(c, 'bell', [r + 24, r + 28, r + 31, r + 36], t + 0.25, 0.13, 0.17, stWet);
-        pad(c, major, t, 2.6, 0.06, 0.55, st);
+        if (keyed) {
+          chord(c, 'brass', [r, r + 4, r + 7, r + 12], t, 0.17, stWet);
+          run(c, 'bell', [r + 24, r + 28, r + 31, r + 36], t + 0.25, 0.13, 0.17, stWet);
+          pad(c, major, t, 2.6, 0.06, 0.55, st);
+        } else toms(c, t + 0.25, 4, 0.13, 0.45);
         break;
       case 'death':
         for (const k of LAYERS) lv[k] = 0;
         duckSong(now, 0.9, 3);
         note(c, 'boom', 0, t, 0.75, st, 0, 0.8);
-        run(c, 'keys', [r + 31, r + 29, r + 27, r + 26, r + 24], t + 0.2, 0.38, 0.22, stWet);
-        pad(c, [r - 12, r - 5, r + 3], t, 3, 0.05, 0, st);
+        if (keyed) {
+          run(c, 'keys', [r + 31, r + 29, r + 27, r + 26, r + 24], t + 0.2, 0.38, 0.22, stWet);
+          pad(c, [r - 12, r - 5, r + 3], t, 3, 0.05, 0, st);
+        } else note(c, 'crash', 0, t, 0.25, stWet, 0, 0.6);
         break;
       case 'win': {
         // Si acaba de sonar la oleada superada, después de su arpegio.
         if (now - stingAt.clear < 0.6) t += 0.5;
         duckSong(now, 0.8, 4);
         const T = r + 12;
-        chord(c, 'brass', [T + 5, T + 9, T + 12], t, 0.15, stWet);
-        chord(c, 'brass', [T + 7, T + 11, T + 14], t + 0.5, 0.15, stWet);
-        chord(c, 'brass', [T, T + 4, T + 7, T + 12], t + 1, 0.18, stWet);
+        if (keyed) {
+          chord(c, 'brass', [T + 5, T + 9, T + 12], t, 0.15, stWet);
+          chord(c, 'brass', [T + 7, T + 11, T + 14], t + 0.5, 0.15, stWet);
+          chord(c, 'brass', [T, T + 4, T + 7, T + 12], t + 1, 0.18, stWet);
+        } else toms(c, t, 6, 0.16, 0.45);
         note(c, 'crash', 0, t + 1, 0.5, st);
         note(c, 'boom', 0, t + 1, 0.6, st);
-        run(c, 'bell', [T + 12, T + 16, T + 19, T + 24], t + 1.2, 0.14, 0.16, stWet);
-        pad(c, [T, T + 4, T + 7], t + 1, 3, 0.06, 0.6, st);
+        if (keyed) {
+          run(c, 'bell', [T + 12, T + 16, T + 19, T + 24], t + 1.2, 0.14, 0.16, stWet);
+          pad(c, [T, T + 4, T + 7], t + 1, 3, 0.06, 0.6, st);
+        }
         break;
       }
     }
@@ -838,7 +910,11 @@ export function musicState() {
     boss: bossOn,
     paused,
     notes: made,
+    tonal,
     levels: { ...lv },
     ambience: ambienceState(),
+    rec,
+    slot,
+    tracks: tracksState(),
   };
 }
