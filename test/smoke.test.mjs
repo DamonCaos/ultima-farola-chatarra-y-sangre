@@ -581,14 +581,22 @@ test('ajustes: valores por defecto, guardado y datos corruptos', () => {
 /* AudioContext simulado: cuenta lo que se crea y guarda las
    ganancias, para probar audio.ts sin navegador. */
 function fakeAudio(sandbox) {
-  const log = { made: 0, osc: 0, src: 0, gains: [], oscs: [], ctx: null };
+  const log = { made: 0, osc: 0, src: 0, gains: [], oscs: [], panners: [], ctx: null };
   const param = (v = 0) => ({
     value: v,
+    targets: [],
     setValueAtTime(x) { this.value = x; },
     exponentialRampToValueAtTime() {},
-    setTargetAtTime(x) { this.value = x; },
+    setTargetAtTime(x, t) { this.value = x; this.targets.push([x, t]); },
+    cancelScheduledValues() { this.targets.length = 0; },
   });
-  const node = (extra = {}) => ({ connect: (n) => n, start() {}, stop() {}, ...extra });
+  // Cada nodo apunta a dónde se conecta (to), para seguir la ruta.
+  const node = (extra = {}) => ({
+    connect(n) { this.to = n; return n; },
+    start() {},
+    stop() {},
+    ...extra,
+  });
   sandbox.AudioContext = class {
     constructor() {
       this.currentTime = 0;
@@ -603,7 +611,8 @@ function fakeAudio(sandbox) {
     createGain() { const g = node({ gain: param(1) }); log.gains.push(g); return g; }
     createOscillator() { log.osc++; const o = node({ frequency: param(), type: '' }); log.oscs.push(o); return o; }
     createBufferSource() { log.src++; return node({ buffer: null }); }
-    createBiquadFilter() { return node({ frequency: param(), type: '' }); }
+    createBiquadFilter() { return node({ frequency: param(), Q: param(1), type: '' }); }
+    createStereoPanner() { const p = node({ pan: param() }); log.panners.push(p); return p; }
     createDynamicsCompressor() { return node({ threshold: param(), ratio: param() }); }
     createBuffer(_ch, len) { const d = new Float32Array(len); return { sampleRate: 8000, getChannelData: () => d }; }
   };
@@ -663,6 +672,77 @@ test('sonido: cada efecto tiene sus voces, su hueco mínimo y hay un tope global
   F.sfx('kill');
   assert.equal(log.osc - osc, 1);
   assert.equal(log.src - src, 1);
+});
+
+test('sonido: lo frecuente deja voces libres para lo importante', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  const log = fakeAudio(sandbox);
+  F.unlockAudio();
+  log.ctx.currentTime = 1;
+  // Prioridad 0 (disparos, gruñidos): como mucho 14 a la vez.
+  const low = Object.keys(F.SFX).filter((n) => F.SFX[n].prio === 0 && F.SFX[n].bus === 'sfx');
+  let n = 0;
+  for (let round = 0; round < 6; round++) for (const name of low) if (F.sfx(name)) n++;
+  assert.equal(n, 14);
+  assert.equal(F.sfx('zHit'), false, 'lo frecuente ya no entra');
+  // Lo importante sí: el daño y un jefe.
+  assert.equal(F.sfx('hurt'), true);
+  assert.equal(F.sfx('devourerBite'), true);
+});
+
+test('sonido: suena del lado de la pantalla donde pasa y se agacha con los golpes grandes', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  const log = fakeAudio(sandbox);
+  F.unlockAudio();
+  const ac = log.ctx;
+  ac.currentTime = 1;
+  F.G.view = { x: 0, y: 0 };
+  F.G.VW = 400;
+  F.G.VH = 800;
+  const duck = log.gains[4];
+  // Ruta de la primera capa de lo que suene ahora: ganancia → panner.
+  const route = (fn) => {
+    const g = log.gains.length;
+    fn();
+    const layer = log.gains[g];
+    return { pan: layer.to.pan?.value, low: layer.to.to === duck, v: layer.gain.value };
+  };
+  const left = route(() => F.sfxAt('kill', 10, 400));
+  assert.equal(left.pan, -0.6);
+  assert.ok(left.low, 'lo frecuente pasa por el agachado');
+  ac.currentTime += 1;
+  assert.equal(route(() => F.sfxAt('kill', 395, 400)).pan, 0.6);
+  ac.currentTime += 1;
+  const mid = route(() => F.sfxAt('foremanRoar', 200, 400));
+  assert.equal(mid.pan, 0);
+  assert.ok(!mid.low, 'un jefe no se agacha');
+  // Fuera de la pantalla, más bajo; muy lejos, al mínimo.
+  ac.currentTime += 1;
+  const near = route(() => F.sfxAt('kill', 200, 400)).v;
+  ac.currentTime += 1;
+  const off = route(() => F.sfxAt('kill', 200, 1050)).v;
+  ac.currentTime += 1;
+  const far = route(() => F.sfxAt('kill', 200, 5000)).v;
+  assert.ok(off < near && far < off, [near, off, far].join(' '));
+  assert.ok(Math.abs(far / near - 0.3) < 1e-9);
+  // La explosión de la bomba agacha lo frecuente y luego lo devuelve.
+  ac.currentTime += 3;
+  F.sfx('bombBlast');
+  assert.deepEqual(
+    duck.gain.targets.map(([v]) => +v.toFixed(2)),
+    [0.2, 1],
+  );
+  assert.ok(duck.gain.targets[1][1] > ac.currentTime, 'vuelve más tarde');
+  // Sin StereoPannerNode (iOS antiguo) suena igual, en el centro.
+  const old = loadGame();
+  const log2 = fakeAudio(old.sandbox);
+  delete old.sandbox.AudioContext.prototype.createStereoPanner;
+  old.sandbox.Farola.unlockAudio();
+  log2.ctx.currentTime = 1;
+  assert.equal(old.sandbox.Farola.sfxAt('kill', 0, 0), true);
+  assert.equal(log2.panners.length, 0);
 });
 
 test('sonido: volumen general y por canal', () => {

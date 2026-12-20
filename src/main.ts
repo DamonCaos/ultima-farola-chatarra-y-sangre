@@ -161,7 +161,7 @@ import {
 } from './bosses';
 import { frameSteps, loop } from './render';
 import { OPTS, readOpts, saveOpts } from './settings';
-import { SFX, applyVolumes, audioState, listenForUnlock, sfx, unlockAudio } from './audio';
+import { SFX, applyVolumes, audioState, listenForUnlock, sfx, sfxAt, unlockAudio } from './audio';
 import {
   confirmLeave,
   formatTime,
@@ -244,6 +244,7 @@ import {
   saveOpts,
   SFX,
   sfx,
+  sfxAt,
   unlockAudio,
   applyVolumes,
   audioState,
