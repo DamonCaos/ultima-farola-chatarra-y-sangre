@@ -1,6 +1,6 @@
 import { TUNE } from './campaign';
 import { hint } from './core';
-import { sfx } from './audio';
+import { sfx, sfxAt } from './audio';
 import { G, R } from './state';
 import type { Zombie } from './types';
 
@@ -108,7 +108,7 @@ export function enterBossFury(z: Zombie) {
   G.fx.stop = Math.max(G.fx.stop || 0, 0.1);
   G.fx.msg = { t: 2.2, n: '¡EL CAPATAZ SE ENFURECE!', col: '#ff4a3d' };
   steam(z, 26, '#ff7a5c88');
-  sfx('foremanRage');
+  sfxAt('foremanRage', z.x, z.y);
   hint(
     'boss-fury',
     'El Capataz se enfurece',
@@ -168,7 +168,7 @@ function endCharge(z: Zombie, crashed: boolean) {
     z.bossState = 'windup';
     z.bossT = fury().secondWind;
     z.chargeA = Math.atan2(G.p.y - z.y, G.p.x - z.x);
-    sfx('foremanWindup2');
+    sfxAt('foremanWindup2', z.x, z.y);
     return;
   }
   z.second = false;
@@ -180,7 +180,7 @@ function endCharge(z: Zombie, crashed: boolean) {
     z.bossT = crashed ? fury().exposedCrash : fury().exposed;
     G.fx.msg = { t: 1.6, n: '¡CAPATAZ EXPUESTO!', col: '#ffd23b' };
     steam(z, 14, '#cfd6e688');
-    sfx('bossExposed');
+    sfxAt('bossExposed', z.x, z.y);
   }
   z.chargeCd = nightmare() ? fury().chargeCdNightmare : fury().chargeCd;
 }
@@ -227,7 +227,7 @@ export function tickBoss(dt: number) {
         z.bossT = Math.max(0.45, Math.min(fury().chargeTime, (dist + 90) / fury().chargeSpeed));
         z.chargeHit = false;
         G.shake = Math.max(G.shake, 5);
-        sfx('foremanCharge');
+        sfxAt('foremanCharge', z.x, z.y);
       }
       break;
     }
@@ -257,14 +257,14 @@ export function tickBoss(dt: number) {
         G.shake = Math.max(G.shake, 13);
         G.flash = Math.max(G.flash, 0.18);
         steam(z, 12, '#ff9a7a99');
-        sfx('foremanSlam');
+        sfxAt('foremanSlam', z.x, z.y);
         endCharge(z, false);
         break;
       }
       if (hitWall) {
         G.shake = Math.max(G.shake, 11);
         steam(z, 18, '#cfd6e699');
-        sfx('foremanCrash');
+        sfxAt('foremanCrash', z.x, z.y);
         endCharge(z, true);
       } else if ((z.bossT -= dt) <= 0) {
         endCharge(z, false);
@@ -298,13 +298,13 @@ export function tickBoss(dt: number) {
         z.bossT = fury().roarTime;
         G.fx.msg = { t: 1.4, n: '¡EL CAPATAZ RUGE!', col: '#ff8a5c' };
         G.shake = Math.max(G.shake, 6);
-        sfx('foremanRoar');
+        sfxAt('foremanRoar', z.x, z.y);
       } else if (z.chargeCd <= 0) {
         if (dist >= 150 && dist <= 520) {
           z.bossState = 'windup';
           z.bossT = nightmare() ? fury().windupNightmare : fury().windup;
           z.chargeA = toPlayer;
-          sfx('foremanWindup');
+          sfxAt('foremanWindup', z.x, z.y);
         } else {
           z.chargeCd = 0.35; // demasiado cerca o lejos: reintenta al recolocarse
         }
