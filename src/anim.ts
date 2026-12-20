@@ -10,6 +10,7 @@
 // inercia en vez de salto instantáneo de ángulo.
 import { inView } from './camera';
 import { fx, fxOn } from './fxbus';
+import { sfxAt } from './audio';
 import { G, REDUCED, TAU } from './state';
 import type { AnimState, Vec, ZombieKind } from './types';
 
@@ -315,10 +316,14 @@ export function tickAnim(dt: number) {
   const frozen = G.fx.hielo > 0;
   const listening = fxOn() && !REDUCED;
   for (const z of G.Z) {
-    // Recién nacido a la vista (invocación): sale del suelo.
-    if (z.born === undefined && listening && inView(z.x, z.y, -10)) {
-      z.rise = 1;
-      fx({ t: 'spawn', z });
+    // Recién nacido a la vista (invocación): sale del suelo. El sonido
+    // va aparte de los efectos: también suena sin Phaser.
+    if (z.born === undefined && inView(z.x, z.y, -10)) {
+      sfxAt('emerge', z.x, z.y);
+      if (listening) {
+        z.rise = 1;
+        fx({ t: 'spawn', z });
+      }
     }
     z.born = (z.born || 0) + dt;
     const step = advanceGait(

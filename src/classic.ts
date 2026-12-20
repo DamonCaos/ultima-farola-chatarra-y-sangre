@@ -1,4 +1,5 @@
-import { sfx } from './audio';
+import { sfx, sfxAt } from './audio';
+import { critSound, killSound } from './soundscape';
 import { OPTS } from './settings';
 import { fx, fxOn } from './fxbus';
 import { BOSS_FURY } from './boss';
@@ -301,6 +302,7 @@ export function hurt(z: Zombie, d: number, crit = false) {
   z.hp -= d;
   z.hit = 0.13;
   blood(z.x, z.y - z.r * 1.1, '#a3121c', 3, z.hitA);
+  if (crit) critSound(z);
   if (z.hp <= 0) {
     G.dead.push({ z, t: 0 });
     if (fxOn()) {
@@ -321,10 +323,10 @@ export function hurt(z: Zombie, d: number, crit = false) {
     splat(z.x, z.y + z.r * 0.6, z.r * 1.1, z.hitA ?? R() * TAU);
     blood(z.x, z.y - z.r * 1.1, '#8e0f19', 8, z.hitA);
     blood(z.x, z.y - z.r * 1.1, z.col, 3);
-    sfx('kill');
+    killSound(z);
     if (G.p.boom && R() < 0.25 * G.p.boom) {
       blood(z.x, z.y, '#ff9a2e', 25);
-      sfx('boom');
+      sfxAt('boom', z.x, z.y);
       if (fxOn()) fx({ t: 'punch', k: 0.03 });
       G.Z.forEach((o) => {
         if (Math.hypot(o.x - z.x, o.y - z.y) < 75) hurt(o, 20 + G.wave * 5);

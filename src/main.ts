@@ -160,6 +160,7 @@ import {
   tickActBoss,
 } from './bosses';
 import { frameSteps, loop } from './render';
+import { tickSoundscape } from './soundscape';
 import { OPTS, readOpts, saveOpts } from './settings';
 import { SFX, applyVolumes, audioState, listenForUnlock, sfx, sfxAt, unlockAudio } from './audio';
 import {
@@ -245,6 +246,7 @@ import {
   SFX,
   sfx,
   sfxAt,
+  tickSoundscape,
   unlockAudio,
   applyVolumes,
   audioState,

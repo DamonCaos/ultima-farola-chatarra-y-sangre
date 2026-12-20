@@ -745,6 +745,84 @@ test('sonido: suena del lado de la pantalla donde pasa y se agacha con los golpe
   assert.equal(log2.panners.length, 0);
 });
 
+test('sonido: la partida es idéntica con y sin sonido', () => {
+  const run = (withAudio) => {
+    let calls = 0,
+      seed = 12345;
+    const random = () => {
+      calls++;
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    const { sandbox } = loadGame({}, { random });
+    const F = sandbox.Farola;
+    const log = withAudio ? fakeAudio(sandbox) : null;
+    F.start('rogue', 0, 'marks', false, 'normal');
+    for (let i = 0; i < 2000 && F.G.state === 'play'; i++) {
+      if (log) log.ctx.currentTime += 0.02;
+      F.update(0.02);
+    }
+    return {
+      state: { calls, kills: F.G.stats.kills, hp: F.G.p.hp, x: F.G.p.x, y: F.G.p.y, z: F.G.Z.length, wave: F.G.wave },
+      sounds: log ? log.osc + log.src : 0,
+    };
+  };
+  const quiet = run(false),
+    loud = run(true);
+  assert.ok(loud.sounds > 50, 'con audio suena: ' + loud.sounds);
+  assert.ok(quiet.state.kills > 0);
+  assert.deepEqual(loud.state, quiet.state);
+});
+
+test('sonido: el daño se oye, con poca vida late y los zombis gruñen', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  const log = fakeAudio(sandbox);
+  F.start('rogue', 0, 'marks', false, 'normal');
+  F.G.Z = [];
+  const ac = log.ctx;
+  // Tono del primer oscilador de lo que suene en un paso.
+  const step = (dt = 0.02) => {
+    ac.currentTime += dt;
+    const n = log.oscs.length;
+    F.tickSoundscape(dt);
+    return log.oscs.slice(n).map((o) => o.frequency.value);
+  };
+  step();
+  const p = F.G.p;
+  p.hp -= 3;
+  assert.deepEqual(step(), [], 'un rasguño no suena');
+  p.hp -= 3;
+  const hurt = step();
+  assert.ok(hurt.some((f) => f > 200 && f < 240), 'daño: ' + hurt);
+  // Mordiscos continuos: se acumulan y suenan, con respiro entre dos.
+  let hurts = 0;
+  for (let i = 0; i < 50; i++) {
+    p.hp -= 0.6;
+    if (step().some((f) => f > 200 && f < 240)) hurts++;
+  }
+  assert.ok(hurts >= 2 && hurts <= 4, 'un segundo mordiendo: ' + hurts);
+  // Por debajo del 30 %: late; más rápido cuanto menos vida.
+  const beats = (life) => {
+    p.hp = p.max * life;
+    step();
+    let n = 0;
+    for (let i = 0; i < 150; i++) if (step().includes(58)) n++;
+    return n;
+  };
+  assert.equal(beats(0.5), 0, 'con media vida, nada');
+  const slow = beats(0.28),
+    fast = beats(0.05);
+  assert.ok(slow >= 2 && fast > slow, slow + ' latidos frente a ' + fast);
+  // Un zombi a la vista gruñe de vez en cuando.
+  p.hp = p.max;
+  step();
+  F.G.Z = [{ kind: 'normal', x: F.G.view.x + 50, y: F.G.view.y + 300, hp: 10 }];
+  let groans = 0;
+  for (let i = 0; i < 500; i++) if (step().some((f) => f > 90 && f < 100)) groans++;
+  assert.ok(groans >= 2 && groans <= 8, '10 s con un zombi: ' + groans + ' gruñidos');
+});
+
 test('sonido: volumen general y por canal', () => {
   const { sandbox } = loadGame();
   const F = sandbox.Farola;

@@ -930,6 +930,7 @@ export function next() {
   G.p.crit = Math.min(G.p.crit, G.runR ? 0.62 : 0.36);
   G.p.pierce = Math.min(G.p.pierce, 4);
   G.wave++;
+  sfx(G.wave % 10 == 1 && G.wave > 1 ? 'actStart' : 'waveStart');
   if (G.lamp) {
     beginEncounter();
     if (G.runR) rogueBegin();

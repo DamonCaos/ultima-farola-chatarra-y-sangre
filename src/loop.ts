@@ -1,7 +1,8 @@
 import { bombBlocksWaveClear, bombHandsBusy } from './bomb';
 import { inView } from './camera';
 import { fx, fxOn } from './fxbus';
-import { sfx } from './audio';
+import { sfx, sfxAt } from './audio';
+import { hitSound, shotSound, tickSoundscape } from './soundscape';
 import { tickAnim } from './anim';
 import { fury, tickBoss } from './boss';
 import { bossHolds, dawnPending, playerSpeedMult, tickActBoss } from './bosses';
@@ -220,6 +221,7 @@ export function lateHit() {
 }
 export function update(dt: number) {
   tickAnim(dt);
+  tickSoundscape(dt);
   updateLamp(dt);
   const timers = G.fx as unknown as Record<string, number>;
   for (const k in PW) if (timers[k] > 0) timers[k] -= dt;
@@ -359,7 +361,7 @@ export function update(dt: number) {
           G.fx.fuego > 0 || (G.p.gren && ++G.p.n % Math.max(2, 9 - G.p.gren) == 0),
           m,
         );
-      sfx('shot');
+      shotSound();
       if (fxOn()) fx({ t: 'shot', x: m.x, y: m.y, a: G.p.a });
     }
   }
@@ -443,12 +445,13 @@ export function update(dt: number) {
       const ring = fury().acidRing;
       bs.at = fury().cycle;
       bs.n = ((bs.n || 0) + 1) % 3;
-      if (bs.n == 1)
+      if (bs.n == 1) {
+        sfxAt('spit', bs.x, bs.y, 0.6);
         for (let i = 0; i < ring; i++) {
           const a = (i * TAU) / ring + G.now;
           G.fx.acid.push({ x: bs.x, y: bs.y, vx: Math.cos(a) * 150, vy: Math.sin(a) * 150, t: 5 });
         }
-      else if (bs.n == 2) bs.rush = 1.3;
+      } else if (bs.n == 2) bs.rush = 1.3;
       else
         for (let i = 0; i < 4; i++)
           G.Z.push({
@@ -478,6 +481,7 @@ export function update(dt: number) {
     q.y += q.vy * dt;
     q.t -= dt;
     if (Math.hypot(q.x - G.p.x, q.y - G.p.y) < 17) {
+      sfx('acidHit');
       if (!(G.fx.escudo > 0 || G.fx.dios > 0 || G.fx.inv > 0)) {
         G.p.hp -= 14 * G.p.arm * lateHit();
         G.shake = 8;
@@ -505,6 +509,7 @@ export function update(dt: number) {
         z.sc = 2.2;
         const a = Math.atan2(G.p.y - z.y, G.p.x - z.x);
         G.fx.acid.push({ x: z.x, y: z.y, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170, t: 3 });
+        sfxAt('spit', z.x, z.y);
       }
     }
   if (G.fx.gigante > 0) {
@@ -565,13 +570,14 @@ export function update(dt: number) {
         const crit = R() < G.p.crit;
         hurt(z, G.p.dmg * (G.fx.furia > 0 ? 3 : 1) * (crit ? 3 : 1), crit);
       }
+      hitSound(z);
       if (G.p.kb && !z.boss) {
         z.x += (b.vx / 560) * G.p.kb;
         z.y += (b.vy / 560) * G.p.kb;
       }
       if (b.boom) {
         blood(b.x, b.y, '#ff9a2e', 14);
-        sfx('boom');
+        sfxAt('boom', b.x, b.y);
         if (fxOn()) fx({ t: 'punch', k: 0.02 });
         G.shake = 4;
         G.Z.forEach((o) => {
@@ -670,6 +676,7 @@ export function update(dt: number) {
   } else if (!G.left && !G.Z.length && dawnPending()) {
     // Amanece tras el Devorador: la oleada se cierra al terminar.
   } else if (!G.left && !G.Z.length) {
+    sfx('waveClear');
     if (G.runR) {
       rogueClear();
       return;
