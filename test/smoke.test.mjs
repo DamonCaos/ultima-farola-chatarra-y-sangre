@@ -586,12 +586,13 @@ test('ajustes: valores por defecto, guardado y datos corruptos', () => {
 /* AudioContext simulado: cuenta lo que se crea y guarda las
    ganancias, para probar audio.ts sin navegador. */
 function fakeAudio(sandbox) {
-  const log = { made: 0, osc: 0, src: 0, gains: [], oscs: [], panners: [], takes: [], ctx: null };
+  const log = { made: 0, osc: 0, src: 0, gains: [], oscs: [], panners: [], takes: [], bufs: [], ctx: null };
   const param = (v = 0) => ({
     value: v,
     targets: [],
     setValueAtTime(x) { this.value = x; },
     exponentialRampToValueAtTime() {},
+    linearRampToValueAtTime() {},
     setTargetAtTime(x, t) { this.value = x; this.targets.push([x, t]); },
     cancelScheduledValues() { this.targets.length = 0; },
   });
@@ -632,10 +633,13 @@ function fakeAudio(sandbox) {
       ok(buf);
       return Promise.resolve(buf);
     }
-    createBiquadFilter() { return node({ frequency: param(), Q: param(1), type: '' }); }
+    createBiquadFilter() { return node({ frequency: param(), Q: param(1), gain: param(), type: '' }); }
     createStereoPanner() { const p = node({ pan: param() }); log.panners.push(p); return p; }
     createDynamicsCompressor() { return node({ threshold: param(), ratio: param() }); }
-    createBuffer(_ch, len) { const d = new Float32Array(len); return { sampleRate: 8000, getChannelData: () => d }; }
+    createDelay() { return node({ delayTime: param() }); }
+    // Los búferes horneados (música, ambiente, ruido) se guardan para
+    // poder mirar sus muestras.
+    createBuffer(_ch, len, sr = 8000) { const d = new Float32Array(len); log.bufs.push(d); return { sampleRate: sr, getChannelData: () => d }; }
   };
   return log;
 }
@@ -789,15 +793,19 @@ test('sonido: la partida es idéntica con y sin sonido', () => {
     for (let i = 0; i < 2000 && F.G.state === 'play'; i++) {
       if (log) log.ctx.currentTime += 0.02;
       F.update(0.02);
+      F.tickMusic();
     }
     return {
       state: { calls, kills: F.G.stats.kills, hp: F.G.p.hp, x: F.G.p.x, y: F.G.p.y, z: F.G.Z.length, wave: F.G.wave },
       sounds: log ? log.osc + log.src : 0,
+      notes: F.musicState().notes,
     };
   };
   const quiet = run(false),
     loud = run(true);
   assert.ok(loud.sounds > 50, 'con audio suena: ' + loud.sounds);
+  assert.ok(loud.notes > 50, 'y la música también: ' + loud.notes);
+  assert.equal(quiet.notes, 0);
   assert.ok(quiet.state.kills > 0);
   assert.deepEqual(loud.state, quiet.state);
 });
@@ -907,7 +915,7 @@ test('ajustes: la pantalla de sonido rota los volúmenes y vuelve atrás', () =>
   let backed = false;
   F.settingsScreen(() => { backed = true; });
   const btn = (name) => elements.menu.children.findLast((b) => (b.children?.[0]?.textContent ?? b.textContent) === name);
-  assert.equal(btn('Sonido').children[1].textContent, 'general 75 %, juego 100 %, menús 100 %');
+  assert.equal(btn('Sonido').children[1].textContent, 'general 75 %, juego 100 %, música 100 %, menús 100 %');
   btn('Sonido').onclick();
   assert.equal(btn('Volumen general').children[1].textContent, '75 %');
   btn('Volumen general').onclick();
@@ -919,14 +927,17 @@ test('ajustes: la pantalla de sonido rota los volúmenes y vuelve atrás', () =>
   btn('Menús').onclick();
   btn('Menús').onclick();
   assert.equal(F.OPTS.ui, 0.25);
+  btn('Música').onclick();
+  assert.equal(F.OPTS.music, 0);
+  assert.equal(btn('Música').children[1].textContent, 'Silencio');
   assert.deepEqual(
     { ...JSON.parse(storage.farolaOpts), v: undefined },
-    { v: undefined, vol: 1, shake: 1, lite: false, sfx: 0, ui: 0.25, music: 1, rec: true },
+    { v: undefined, vol: 1, shake: 1, lite: false, sfx: 0, ui: 0.25, music: 0, rec: true },
     'cada toque se guarda',
   );
   // Volver lleva a Ajustes con el resumen nuevo, y de ahí atrás.
   btn('Volver').onclick();
-  assert.equal(btn('Sonido').children[1].textContent, 'general 100 %, juego Silencio, menús 25 %');
+  assert.equal(btn('Sonido').children[1].textContent, 'general 100 %, juego Silencio, música Silencio, menús 25 %');
   btn('Volver').onclick();
   assert.ok(backed);
   // Con el general a cero, el resumen lo dice sin más.
@@ -961,6 +972,253 @@ test('ajustes: probar sonidos toca el siguiente de cada grupo', () => {
   assert.match(text(), /en silencio/);
   // Todos los nombres del banco existen en el catálogo.
   for (const name of ['shotLamp', 'devourerDown', 'gardenerSeeds', 'dimmerDrain']) assert.ok(F.SFX[name]);
+});
+
+/* Música: avanza el reloj del audio y llama a tickMusic como el
+   fotograma, durante `secs` segundos. */
+function musicFor(F, log, secs, dt = 0.05) {
+  for (let t = 0; t < secs; t += dt) {
+    log.ctx.currentTime += dt;
+    F.tickMusic();
+  }
+  return F.musicState();
+}
+
+test('música: suena en el menú y cambia de pieza y de capas con la partida', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  F.tickMusic();
+  assert.equal(F.musicState().on, false, 'sin audio, nada');
+  const log = fakeAudio(sandbox);
+  F.unlockAudio();
+  let m = musicFor(F, log, 3);
+  assert.equal(m.mood, 'menu');
+  assert.equal(m.song, 'menu');
+  assert.ok(m.notes > 5, 'el tema suena: ' + m.notes);
+  assert.ok(m.levels.pad > 0.5 && m.levels.perc === 0);
+  // En la calle, tranquila: el pad y la melodía; sin batería.
+  F.start('rogue', 0, 'marks', false, 'normal');
+  F.G.Z = [];
+  m = musicFor(F, log, 3);
+  assert.equal(m.mood, 'play');
+  assert.equal(m.song, 'calle');
+  assert.equal(m.act, 1);
+  assert.ok(m.heat < 0.32, 'calma: ' + m.heat);
+  assert.equal(m.levels.perc, 0);
+  // La horda encima: sube la tensión y entran batería y arpegio.
+  const p = F.G.p;
+  F.G.Z = Array.from({ length: 12 }, (_, i) => ({ kind: 'normal', x: p.x + 60 + i * 10, y: p.y, hp: 10 }));
+  m = musicFor(F, log, 4);
+  assert.ok(m.heat > 0.7, 'horda: ' + m.heat);
+  assert.ok(m.levels.perc > 0.9 && m.levels.arp > 0.5 && m.levels.full > 0.5, JSON.stringify(m.levels));
+  assert.equal(m.levels.boss, 0);
+  // Sin zombis la tensión baja despacio, no de golpe.
+  F.G.Z = [];
+  const hot = m.heat;
+  m = musicFor(F, log, 1);
+  assert.ok(m.heat < hot && m.heat > hot - 0.15, hot + ' → ' + m.heat);
+  // En pausa: lo mismo, apagado.
+  F.G.state = 'pause';
+  m = musicFor(F, log, 0.5);
+  assert.ok(m.paused);
+  assert.equal(m.mood, 'play');
+  // Un jefe vivo: su capa entra entera.
+  F.G.state = 'play';
+  F.G.Z = [{ kind: 'boss', boss: 1, x: p.x + 300, y: p.y, hp: 500 }];
+  m = musicFor(F, log, 3);
+  assert.ok(m.boss);
+  assert.equal(m.levels.boss, 1);
+  // Taller y derrota.
+  F.G.Z = [];
+  F.G.state = 'work';
+  m = musicFor(F, log, 3);
+  assert.equal(m.mood, 'rest');
+  assert.equal(m.heat, 0);
+  assert.equal(m.levels.boss, 0);
+  F.G.state = 'over';
+  assert.equal(musicFor(F, log, 0.5).mood, 'over');
+  // El acto lo da la oleada: la 21 es el infierno, a otro tempo.
+  F.G.state = 'play';
+  F.G.wave = 21;
+  m = musicFor(F, log, 0.5);
+  assert.equal(m.song, 'infierno');
+  assert.ok(m.bpm > 100);
+  // Una escucha de Probar música manda hasta que se suelta.
+  F.musicPreview({ act: 2, heat: 0.95, boss: true });
+  m = musicFor(F, log, 3);
+  assert.equal(m.song, 'parque');
+  assert.equal(m.levels.boss, 1);
+  F.musicPreview(null);
+  assert.equal(musicFor(F, log, 0.5).song, 'infierno');
+  // La música en silencio no programa notas.
+  F.OPTS.music = 0;
+  const n = F.musicState().notes;
+  assert.equal(musicFor(F, log, 2).notes, n);
+});
+
+test('música: los golpes suenan con música y, sin ella, queda el efecto de siempre', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  assert.equal(F.sting('wave'), false, 'sin audio: que suene el efecto');
+  const log = fakeAudio(sandbox);
+  F.start('rogue', 0, 'marks', false, 'normal');
+  F.G.Z = [];
+  musicFor(F, log, 1);
+  for (const name of F.STINGS) {
+    log.ctx.currentTime += 3;
+    const n = F.musicState().notes;
+    assert.equal(F.sting(name), true, name);
+    assert.ok(F.musicState().notes > n, name + ' toca notas');
+  }
+  // El mismo golpe dos veces seguidas: una.
+  log.ctx.currentTime += 3;
+  F.sting('wave');
+  let n = F.musicState().notes;
+  assert.equal(F.sting('wave'), true);
+  assert.equal(F.musicState().notes, n);
+  // Tras caer un jefe, la oleada superada no pisa su fanfarria.
+  log.ctx.currentTime += 3;
+  F.sting('bossDown');
+  log.ctx.currentTime += 1;
+  n = F.musicState().notes;
+  F.sting('clear');
+  assert.equal(F.musicState().notes, n);
+  // Al caer, la pieza se calla.
+  log.ctx.currentTime += 3;
+  F.sting('death');
+  assert.ok(Object.values(F.musicState().levels).every((v) => v === 0));
+  // Con la música en silencio dice que no, y quien lo llama toca su
+  // efecto: la oleada superada suena como antes.
+  F.OPTS.music = 0;
+  log.ctx.currentTime += 3;
+  assert.equal(F.sting('clear'), false);
+  F.G.state = 'play';
+  F.G.Z = [];
+  F.G.left = 0;
+  const osc = log.osc;
+  F.update(0.02);
+  assert.equal(F.G.state, 'work', 'oleada superada');
+  assert.ok(log.osc > osc, 'el efecto de siempre');
+});
+
+test('música: el ambiente sigue al acto, zumba la farola y calla con el juego en silencio', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  const log = fakeAudio(sandbox);
+  F.unlockAudio();
+  let a = musicFor(F, log, 0.5).ambience;
+  assert.equal(a.scene, F.menuSceneState().theme + 1, 'en el menú, el del fondo');
+  F.start('rogue', 0, 'marks', false, 'normal');
+  F.G.Z = [];
+  for (const [wave, scene] of [[1, 1], [11, 2], [21, 3]]) {
+    F.G.wave = wave;
+    a = musicFor(F, log, 0.5).ambience;
+    assert.equal(a.scene, scene, 'oleada ' + wave);
+    assert.ok(a.parts >= 3, 'lechos, bucles y zumbido: ' + a.parts);
+  }
+  // El zumbido de la farola: junto a ella suena; lejos o apagada, no.
+  const p = F.G.p;
+  p.x = F.G.W * 0.5;
+  p.y = F.G.H * 0.49 + 40;
+  assert.ok(musicFor(F, log, 0.3).ambience.hum > 0.8);
+  p.x += 900;
+  assert.equal(musicFor(F, log, 0.3).ambience.hum, 0);
+  p.x -= 900;
+  F.G.lamp.out = true;
+  assert.equal(musicFor(F, log, 0.3).ambience.hum, 0);
+  // Los sonidos sueltos (búhos en el parque) llegan solos.
+  F.G.wave = 11;
+  const src = log.src;
+  musicFor(F, log, 60, 0.1);
+  assert.ok(log.src > src);
+  // Va con el volumen del juego.
+  F.OPTS.sfx = 0;
+  a = musicFor(F, log, 0.3).ambience;
+  assert.equal(a.scene, 0);
+  assert.equal(a.parts, 0);
+});
+
+test('música: los instrumentos se hornean con muestras finitas y sin saturar', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  const log = fakeAudio(sandbox);
+  F.unlockAudio();
+  // Unos segundos de cada acto, con jefe, y cada golpe: se hornea todo.
+  for (const act of [1, 2, 3]) {
+    F.musicPreview({ act, heat: 1, boss: true });
+    musicFor(F, log, 2);
+  }
+  for (const name of F.STINGS) {
+    log.ctx.currentTime += 3;
+    F.sting(name);
+  }
+  assert.ok(log.bufs.length >= 12, 'búferes: ' + log.bufs.length);
+  for (const d of log.bufs) {
+    let peak = 0;
+    for (let i = 0; i < d.length; i++) {
+      assert.ok(Number.isFinite(d[i]));
+      peak = Math.max(peak, Math.abs(d[i]));
+    }
+    assert.ok(peak <= 1, 'pico ' + peak);
+  }
+});
+
+test('música: un fallo la apaga sin romper el juego ni los efectos', () => {
+  const { sandbox, storage } = loadGame();
+  const F = sandbox.Farola;
+  const log = fakeAudio(sandbox);
+  sandbox.AudioContext.prototype.createDelay = () => {
+    throw new Error('sin eco');
+  };
+  F.start('rogue', 0, 'marks', false, 'normal');
+  F.tickMusic();
+  assert.equal(F.musicState().on, false);
+  assert.match(storage.farolaLog, /Música apagada por un fallo: (Error: )?sin eco/);
+  assert.equal(F.sting('wave'), false, 'los golpes dejan paso a los efectos');
+  F.tickMusic();
+  log.ctx.currentTime += 1;
+  assert.equal(F.sfx('shot'), true);
+  for (let i = 0; i < 50; i++) F.update(0.02);
+  assert.equal(F.G.state, 'play');
+});
+
+test('ajustes: probar música fija una escucha y al volver la suelta', () => {
+  const { sandbox, elements } = loadGame();
+  const F = sandbox.Farola;
+  const log = fakeAudio(sandbox);
+  F.unlockAudio();
+  const btn = (name) => elements.menu.children.findLast((b) => (b.children?.[0]?.textContent ?? b.textContent) === name);
+  const text = () => elements.menu.children.findLast((c) => /^(Suena|Cada|La música)/.test(c.textContent || '')).textContent;
+  let backed = false;
+  F.soundScreen(() => { backed = true; });
+  btn('Probar música').onclick();
+  assert.match(text(), /Cada toque/);
+  assert.equal(btn('Pieza').children[1].textContent, 'siguiente: tema del menú');
+  btn('Pieza').onclick();
+  btn('Pieza').onclick();
+  assert.equal(text(), 'Suena: la calle, tranquila.');
+  assert.equal(btn('Pieza').children[1].textContent, 'siguiente: la calle, con la horda encima');
+  assert.equal(musicFor(F, log, 1).song, 'calle');
+  // Un golpe suena en la pieza que se oye.
+  log.ctx.currentTime += 3;
+  const n = F.musicState().notes;
+  btn('Golpes musicales').onclick();
+  assert.ok(F.musicState().notes > n);
+  assert.equal(text(), 'Suena: empieza la oleada.');
+  // El ambiente solo, sin música.
+  btn('Ambiente').onclick();
+  const m = musicFor(F, log, 3);
+  assert.equal(m.ambience.scene, 1);
+  assert.ok(Object.values(m.levels).every((v) => v < 0.1), 'sin música');
+  // Al volver manda lo que toque: aquí, el menú.
+  btn('Volver').onclick();
+  assert.equal(musicFor(F, log, 0.5).song, 'menu');
+  btn('Volver').onclick();
+  assert.ok(backed);
+  // Con la música en silencio, lo dice.
+  F.OPTS.music = 0;
+  F.musicTestScreen(() => {});
+  assert.match(text(), /La música está en silencio/);
 });
 
 /* fetch simulado para las grabaciones: apunta lo que se pide y falla
