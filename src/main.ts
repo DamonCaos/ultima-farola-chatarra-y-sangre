@@ -171,6 +171,7 @@ import {
   runSummary,
   settingsScreen,
   soundScreen,
+  soundTestScreen,
   statsLine,
   volumeLabel,
 } from './menus';
@@ -252,6 +253,7 @@ import {
   audioState,
   settingsScreen,
   soundScreen,
+  soundTestScreen,
   screen,
   play,
   pause,

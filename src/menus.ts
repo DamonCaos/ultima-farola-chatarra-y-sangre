@@ -1,6 +1,6 @@
 // Pantallas de menú que no son de una partida concreta: ajustes.
 import { legacyInfo } from './eternal';
-import { applyVolumes, sfx } from './audio';
+import { type SfxName, applyVolumes, sfx } from './audio';
 import { OPTS, saveOpts } from './settings';
 import { screen, tapMadeSound } from './sprites';
 import {
@@ -69,8 +69,127 @@ export function soundScreen(back: () => void) {
       }),
     ],
     ['Menús · ' + volumeLabel(OPTS.ui), turn('ui', 1)],
+    ['Probar sonidos · escucha cada efecto del juego', () => soundTestScreen(() => soundScreen(back)), 'aux'],
     ['Volver', back, 'aux'],
   ]);
+}
+
+/* Probar sonidos: cada grupo toca su siguiente efecto en cada toque,
+   para oírlos en el móvil sin tener que provocarlos jugando. */
+const SOUND_TEST: [string, [SfxName, string][]][] = [
+  [
+    'Disparos',
+    [
+      ['shot', 'variantes clásicas'],
+      ['shotFire', 'Piromante'],
+      ['shotCoil', 'Bobina'],
+      ['shotScrap', 'Chatarrero'],
+      ['shotLamp', 'Farolero'],
+    ],
+  ],
+  [
+    'Zombis',
+    [
+      ['zHit', 'impacto'],
+      ['crit', 'crítico'],
+      ['kill', 'baja'],
+      ['killBig', 'baja de un bruto'],
+      ['killSpit', 'baja de un escupidor'],
+      ['killDimmer', 'baja de un Apagador'],
+      ['groan', 'gruñido'],
+      ['groanBig', 'gruñido de bruto'],
+      ['gurgle', 'escupidor'],
+      ['whisper', 'Apagador'],
+      ['emerge', 'sale del suelo'],
+      ['spit', 'escupitajo'],
+      ['dimmerDrain', 'Apagador drenando la farola'],
+    ],
+  ],
+  [
+    'Tú',
+    [
+      ['hurt', 'daño'],
+      ['acidHit', 'ácido'],
+      ['heart', 'latido con poca vida'],
+      ['dash', 'esquiva'],
+      ['death', 'caída'],
+    ],
+  ],
+  [
+    'Oleadas y farola',
+    [
+      ['waveStart', 'empieza la oleada'],
+      ['actStart', 'empieza un acto'],
+      ['waveClear', 'oleada superada'],
+      ['lampOut', 'la farola se apaga'],
+      ['boom', 'explosión'],
+    ],
+  ],
+  [
+    'El Capataz',
+    [
+      ['bossArrive', 'llega'],
+      ['foremanRoar', 'ruge'],
+      ['foremanWindup', 'prepara la carga'],
+      ['foremanCharge', 'carga'],
+      ['foremanSlam', 'golpe'],
+      ['foremanCrash', 'choca'],
+      ['foremanRage', 'furia'],
+    ],
+  ],
+  [
+    'El Jardinero',
+    [
+      ['gardenerBloom', 'florece'],
+      ['gardenerRootsWind', 'raíces bajo tierra'],
+      ['gardenerRoots', 'raíces'],
+      ['gardenerSnipWind', 'abre las tijeras'],
+      ['gardenerSnip', 'tijeretazo'],
+      ['gardenerLunge', 'embestida'],
+      ['gardenerSeeds', 'semillas'],
+    ],
+  ],
+  [
+    'El Devorador',
+    [
+      ['devourerArrive', 'llega'],
+      ['devourerRing', 'anillo'],
+      ['devourerRain', 'lluvia de fuego'],
+      ['devourerBurn', 'llamas'],
+      ['devourerEclipse', 'eclipse'],
+      ['devourerMaw', 'abre las fauces'],
+      ['devourerBite', 'mordisco'],
+      ['devourerDown', 'cae'],
+    ],
+  ],
+];
+const testAt = SOUND_TEST.map(() => 0);
+export function soundTestScreen(back: () => void, playing = '') {
+  const muted = OPTS.vol <= 0 || OPTS.sfx <= 0;
+  screen(
+    'Probar sonidos',
+    muted
+      ? 'El sonido del juego está en silencio: súbelo en la pantalla anterior.'
+      : playing
+        ? 'Suena: ' + playing + '.'
+        : 'Cada toque en un grupo suena su siguiente efecto.',
+    [
+      ...SOUND_TEST.map(([group, list], g): MenuOption => {
+        const [, next] = list[testAt[g]];
+        return [
+          group + ' · siguiente: ' + next,
+          () => {
+            const [name, label] = list[testAt[g]];
+            testAt[g] = (testAt[g] + 1) % list.length;
+            tapMadeSound();
+            sfx(name);
+            soundTestScreen(back, label + ' (' + group + ')');
+          },
+        ];
+      }),
+      ['Volver', back, 'aux'],
+    ],
+  );
 }
 
 /* Ajustes: cada botón rota su valor, se guarda al momento y la

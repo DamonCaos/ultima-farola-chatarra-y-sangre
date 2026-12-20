@@ -914,6 +914,34 @@ test('ajustes: la pantalla de sonido rota los volúmenes y vuelve atrás', () =>
   assert.equal(btn('Sonido').children[1].textContent, 'Silencio');
 });
 
+test('ajustes: probar sonidos toca el siguiente de cada grupo', () => {
+  const { sandbox, elements } = loadGame();
+  const F = sandbox.Farola;
+  const log = fakeAudio(sandbox);
+  F.unlockAudio();
+  const btn = (name) => elements.menu.children.findLast((b) => b.children?.[0]?.textContent === name || b.textContent === name);
+  const text = () => elements.menu.children.findLast((c) => c.textContent?.startsWith('Suena') || c.textContent?.startsWith('Cada') || c.textContent?.startsWith('El sonido')).textContent;
+  F.soundScreen(() => {});
+  btn('Probar sonidos').onclick();
+  assert.match(text(), /Cada toque/);
+  assert.equal(btn('Disparos').children[1].textContent, 'siguiente: variantes clásicas');
+  // Cada toque suena una vez (sin el toque del menú) y pasa al siguiente.
+  for (const [i, next] of [['Piromante', 'Bobina'], ['Bobina', 'Chatarrero']].entries()) {
+    log.ctx.currentTime += 1;
+    const n = log.osc + log.src;
+    btn('Disparos').onclick();
+    assert.ok(log.osc + log.src > n, 'suena');
+    assert.equal(btn('Disparos').children[1].textContent, 'siguiente: ' + next[0]);
+    if (i === 1) assert.equal(text(), 'Suena: Piromante (Disparos).');
+  }
+  // Con el juego en silencio, lo dice.
+  F.OPTS.sfx = 0;
+  btn('El Devorador').onclick();
+  assert.match(text(), /en silencio/);
+  // Todos los nombres del banco existen en el catálogo.
+  for (const name of ['shotLamp', 'devourerDown', 'gardenerSeeds', 'dimmerDrain']) assert.ok(F.SFX[name]);
+});
+
 /* La capa fantasma de las transiciones (#menu-out) va en el body. */
 const ghostOf = (sandbox) => sandbox.document.body.children.find((el) => el.id === 'menu-out');
 
