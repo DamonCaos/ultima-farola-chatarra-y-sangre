@@ -82,6 +82,7 @@ npm run format        # prettier sobre src/ (format:check para comprobar)
   - Cada efecto tiene capas (`sweep`, `tone`, `noise`), copias máximas a la vez (`voices`), hueco mínimo (`gap`) y variación de tono (`vary`); hay además un tope global (`MAX_VOICES`). Los huecos son tablas fijas: tocar no crea objetos de control.
   - Canales `sfx` (juego), `ui` (menús) y `music`, con su volumen en `OPTS` (`settings.ts`) hacia el general (`OPTS.vol`) y un compresor. Tras cambiar un volumen, `applyVolumes()`.
   - Azar propio: el sonido no consume `R()`, hay test de ello.
+  - Interfaz (`ui*`): `screen()` y `play()` suenan solo si los llama un toque (el `onclick` de sus botones se envuelve con `tapped`); un botón que toca su propio sonido llama a `tapMadeSound()`.
   - El contexto lo crea `unlockAudio()` con el primer toque o tecla (`listenForUnlock` en `main.ts`) y al empezar partida; con la pestaña oculta se suspende. Sin `AudioContext` (Node) todo es no-op. Los tests usan un `AudioContext` simulado (`fakeAudio`).
 
 ### Efectos
@@ -113,6 +114,10 @@ npm run format        # prettier sobre src/ (format:check para comprobar)
 - Bombas (`bomb.ts`): en la oleada 4 de los actos I y II (`BOMB_WAVES`, escalón = `bombTier`), pegadas a la farola (`bombSpot` en `expedition.ts`). Nunca se guardan: `rogueClear` las anula antes del taller. Cada una trae un enigma (`PUZZLES`: `rules`, `liar`, `flash`) sin repetir en la expedición (`Run.puzzles`, que sí va en la partida guardada). `bomb.order` es siempre la solución (cables por posición; `faces` dice qué símbolo lleva cada uno) y es lo que leen tests y bot. El panel monta las pistas al abrirse (`buildPanel`) y `paintPanel` solo toca lo que cambia. El parpadeo de `flash` se pinta sobre la farola en `paintRogue` y espera a que se vea (`tickBomb(dt, lampSeen)`). Con el panel abierto no te mueves, disparas ni esquivas (`bombHandsBusy`), salvo mientras parpadea la farola.
 - `classic.ts`: variantes clásicas (fusibles, asedio, sin final, tienda), además de `hurt()` y `shoot()`.
 - `core.ts`: encuentros y derrota.
+- Menús: `screen(título, texto, opciones)` en `sprites.ts`, síncrona, con los botones como hijos directos de `#menu` (los tests los leen ahí y los simuladores usan `menuOptions()`).
+  - Misma pantalla refrescada: sin animación. Desde el juego: entrada escalonada (`enter`). Entre pantallas: la vieja se copia en la capa fantasma `#menu-out` (sin eventos) y sale mientras la nueva entra por el otro lado (`slide`); las etiquetas de `BACK` («Volver», «Salir»…) van al revés. `play()` funde la capa con el fondo.
+  - Los botones bloqueados tienen `pointer-events: none`; el toque llega a `#menu` y `denyAt` busca el botón debajo.
+  - Las animaciones de entrada solo tienen `from` y `fill-mode: backwards`: con `to` y `both` se quedarían encima del CSS de cada botón (opacidad de los bloqueados, hover).
 - Para comprobaciones visuales rápidas: menú «Variantes clásicas» → «Banco de pruebas» → «Asedio» → «Aguantar».
 - Para ver un jefe de acto en el navegador: menú «Banco de jefes», o `Farola.benchStart(1 | 2 | 3)` y el botón «Luchar contra…» del taller.
 - Para ver una bomba: menú «Banco de bombas», o `Farola.drillStart(0 | 1, 'rules' | 'liar' | 'flash' | null)`.
