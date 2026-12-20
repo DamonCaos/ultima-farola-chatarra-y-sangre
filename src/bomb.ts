@@ -68,11 +68,15 @@ export function shuffledOrder(rand: () => number = R, n = 4): number[] {
 /* ===== Enigmas =====
    Cada bomba trae uno al azar, sin repetir en la misma expedición.
    Ninguno enseña el orden tal cual: hay que deducirlo. */
-export const PUZZLES: BombPuzzle[] = ['rules'];
+export const PUZZLES: BombPuzzle[] = ['rules', 'liar'];
 export const PUZZLE_INFO: Record<BombPuzzle, [string, string]> = {
   rules: [
     'Las reglas',
     'Esta bomba no dice el orden: da unas reglas sobre los símbolos y solo un orden las cumple todas. Dedúcelo y corta.',
+  ],
+  liar: [
+    'El cable que miente',
+    'La bomba trae el orden escrito, pero dos cables llevan el símbolo cambiado. La carcasa dice si fiarte del color o del símbolo, y si se corta tal cual, al revés o saltándose un cable. Léela antes de cortar.',
   ],
 };
 
@@ -202,6 +206,43 @@ export function ruleText(r: BombRule) {
     .join('');
 }
 
+/* --- El cable que miente ---
+   Dos cables se intercambian el símbolo. El orden escrito usa las
+   parejas de siempre (☾ rojo, ✦ ámbar…), así que en esos dos cables
+   el color señala a uno y el símbolo al otro: la carcasa dice de cuál
+   fiarse. Copiar sin leerla falla justo ahí. Además, la carcasa puede
+   pedir cortarlo al revés o no cortar el cable que parpadea; la bomba
+   del parque siempre trae uno de esos dos giros. */
+export function makeLiar(n: number, tier: number, rand: () => number = R) {
+  const faces = Array.from({ length: n }, (_, i) => i),
+    a = Math.floor(rand() * n);
+  let b = Math.floor(rand() * (n - 1));
+  if (b >= a) b++;
+  [faces[a], faces[b]] = [faces[b], faces[a]];
+  const trust: Bomb['trust'] = rand() < 0.5 ? 'color' : 'symbol',
+    twists: Bomb['twist'][] = tier > 0 ? ['reverse', 'skip'] : ['written', 'reverse', 'skip'],
+    twist = twists[Math.floor(rand() * twists.length)],
+    chips = shuffledOrder(rand, n),
+    flicker = twist === 'skip' ? Math.floor(rand() * n) : -1;
+  // Cable al que señala cada pareja escrita según la regla.
+  let order = chips.map((k) => (trust === 'color' ? k : faces.indexOf(k)));
+  if (twist === 'reverse') order.reverse();
+  if (twist === 'skip') order = order.filter((c) => c !== flicker);
+  return { faces, chips, trust, twist, flicker, order };
+}
+export function trustText(trust: Bomb['trust']) {
+  return trust === 'color' ? 'Fíate del COLOR, no del símbolo' : 'Fíate del SÍMBOLO, no del color';
+}
+export function twistText(twist: Bomb['twist']) {
+  return twist === 'written'
+    ? 'Corta en el orden escrito'
+    : twist === 'reverse'
+      ? 'Al revés: del último al primero'
+      : REDUCED
+        ? 'El cable de borde a rayas no se corta'
+        : 'El cable que parpadea no se corta';
+}
+
 function shuffle<T>(a: T[], rand: () => number) {
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
@@ -228,8 +269,9 @@ export function spawnBomb(
 ): Bomb {
   const total = bombTime(diff),
     n = wireCount(tier),
-    faces = Array.from({ length: n }, (_, i) => i),
-    order = shuffledOrder(R, n);
+    liar = puzzle === 'liar' ? makeLiar(n, tier) : null,
+    faces = liar ? liar.faces : Array.from({ length: n }, (_, i) => i),
+    order = liar ? liar.order : shuffledOrder(R, n);
   return {
     x,
     y,
@@ -240,6 +282,10 @@ export function spawnBomb(
     faces,
     order,
     rules: puzzle === 'rules' ? makeRules(order) : [],
+    chips: liar ? liar.chips : [],
+    trust: liar ? liar.trust : 'color',
+    twist: liar ? liar.twist : 'written',
+    flicker: liar ? liar.flicker : -1,
     cut: 0,
     open: false,
     armed: true,
@@ -393,6 +439,27 @@ function buildPanel(bomb: Bomb) {
         line.append(typeof part === 'number' ? symbolSpan(part) : textSpan(part));
       clues.append(line);
     }
+  } else if (bomb.puzzle === 'liar') {
+    intro.textContent = 'Orden escrito en la bomba:';
+    const row = document.createElement('div');
+    row.className = 'bomb-chips';
+    bomb.chips.forEach((k, i) => {
+      if (i) {
+        const arrow = textSpan('→');
+        arrow.className = 'bomb-arrow';
+        row.append(arrow);
+      }
+      const chip = document.createElement('span');
+      chip.className = 'bomb-chip';
+      const name = textSpan(WIRES[k].name);
+      name.className = 'bomb-chip-name';
+      chip.append(symbolSpan(k), name);
+      row.append(chip);
+    });
+    const casing = document.createElement('div');
+    casing.className = 'bomb-casing';
+    casing.append(textSpan('▸ ' + trustText(bomb.trust)), textSpan('▸ ' + twistText(bomb.twist)));
+    clues.append(row, casing);
   }
   lastCut = -1;
 }
@@ -416,7 +483,7 @@ function paintPanel(bomb: Bomb) {
     wireButtons.forEach((b, i) => {
       const done = bomb.order.slice(0, bomb.cut).includes(i);
       b.disabled = done;
-      b.className = 'bomb-wire' + (done ? ' cut' : '');
+      b.className = 'bomb-wire' + (done ? ' cut' : '') + (i === bomb.flicker ? ' flicker' : '');
     });
   }
 }

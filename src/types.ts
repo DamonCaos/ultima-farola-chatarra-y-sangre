@@ -336,7 +336,7 @@ export interface Caravan extends Vec {
    salir a luchar y reentrar. armed evita que el panel se reabra
    solo al cerrarlo: hay que alejarse y volver a acercarse. */
 /* Enigmas de la bomba (bomb.ts). */
-export type BombPuzzle = 'rules';
+export type BombPuzzle = 'rules' | 'liar';
 export type BombRuleKind = 'before' | 'next' | 'apart' | 'gap' | 'middle' | 'edge' | 'notFirst' | 'notLast';
 /* Regla sobre los símbolos del orden secreto: a y b son índices de
    WIRES (b = -1 en las de un solo símbolo). */
@@ -358,6 +358,13 @@ export interface Bomb extends Vec {
   order: number[];
   // Las reglas: pistas del panel.
   rules: BombRule[];
+  // El cable que miente: orden escrito (índices de WIRES, cada uno con
+  // su color y su símbolo de siempre), de qué fiarse, el giro de la
+  // carcasa y el cable que parpadea y no se corta (-1 si no hay).
+  chips: number[];
+  trust: 'color' | 'symbol';
+  twist: 'written' | 'reverse' | 'skip';
+  flicker: number;
   cut: number;
   open: boolean;
   armed: boolean;

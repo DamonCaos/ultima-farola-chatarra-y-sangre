@@ -69,6 +69,14 @@ button .bd{display:block;margin-top:3px;font-size:.84em;font-weight:550;line-hei
 .bomb-clues{display:grid;gap:6px;margin:0 0 14px;text-align:left}
 .bomb-rule{padding:8px 12px;border-radius:10px;background:#ffffff0d;border-left:3px solid #ffb35c88;font:700 1.02rem/1.35 system-ui;color:#e9f0f8}
 .bomb-sym{display:inline-block;min-width:1.25em;text-align:center;font-size:1.35em;line-height:1;vertical-align:-.12em;text-shadow:0 0 10px currentColor}
+.bomb-chips{display:flex;align-items:center;justify-content:center;gap:2px;flex-wrap:wrap}
+.bomb-chip{display:flex;flex-direction:column;align-items:center;min-width:40px;padding:6px 3px 4px;border-radius:10px;background:#ffffff0d}
+.bomb-chip .bomb-sym{font-size:1.6rem}
+.bomb-chip-name{font:700 .72rem system-ui;color:#c9d4e3;text-transform:capitalize}
+.bomb-arrow{color:#8b97a8;font:800 .8rem system-ui}
+.bomb-casing{display:grid;gap:4px;margin-top:4px;padding:8px 12px;border:2px dashed #ffb35c99;border-radius:10px;background:#2a1f12cc;font:900 .92rem/1.35 ui-monospace,monospace;color:#ffd9a0;letter-spacing:.02em}
+.bomb-wire.flicker{animation:bomb-flicker .6s step-end infinite}
+@keyframes bomb-flicker{50%{background:#ffffff40;box-shadow:0 0 20px var(--wire),inset 0 0 14px var(--wire)}}
 .bomb-wires{display:grid;grid-template-columns:repeat(var(--n,4),1fr);gap:clamp(6px,2vw,10px);margin-bottom:12px}
 .bomb-wire[hidden]{display:none}
 .bomb-wire{width:auto;padding:14px 4px 10px;border:2px solid var(--wire);border-radius:12px;background:linear-gradient(180deg,#ffffff14,transparent),#141a2e;color:var(--t);cursor:pointer}
@@ -81,4 +89,4 @@ button .bd{display:block;margin-top:3px;font-size:.84em;font-weight:550;line-hei
 #bomb-back{width:100%;min-height:54px;border:0;border-radius:12px;background:linear-gradient(180deg,var(--l2),var(--l));color:#17100b;font:850 1.1rem system-ui,sans-serif;cursor:pointer;box-shadow:0 6px 22px #ffca7640}
 .bomb-card.shake{animation:bomb-shake .3s ease}
 @keyframes bomb-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
-@media(prefers-reduced-motion:reduce){.bomb-clock.urgent,.bomb-warn.level-2,.bomb-card.shake{animation:none}}
+@media(prefers-reduced-motion:reduce){.bomb-clock.urgent,.bomb-warn.level-2,.bomb-card.shake,.bomb-wire.flicker{animation:none}.bomb-wire.flicker{border-style:dashed}}

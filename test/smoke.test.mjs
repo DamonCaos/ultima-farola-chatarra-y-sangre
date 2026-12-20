@@ -995,6 +995,52 @@ test('bomba · reglas: solución única y todas las reglas hacen falta', () => {
   assert.equal(F.G.runR.bomb, null, 'cortando el orden deducido se desactiva');
 });
 
+test('bomba · cable que miente: la carcasa decide y copiar sin leer falla', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  let seed = 11;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const seen = new Set();
+  for (const tier of [0, 1]) {
+    const n = tier ? 5 : 4;
+    for (let i = 0; i < 200; i++) {
+      const L = F.makeLiar(n, tier, rand);
+      seen.add(L.trust + '/' + L.twist);
+      // Dos cables, y solo dos, llevan el símbolo cambiado.
+      const liars = [...L.faces].filter((f, c) => f !== c);
+      assert.equal(liars.length, 2);
+      assert.deepEqual([...L.faces].sort(), [...Array(n).keys()]);
+      // En esos dos, el color señala a un cable y el símbolo a otro.
+      const byColor = [...L.chips],
+        bySymbol = [...L.chips].map((k) => [...L.faces].indexOf(k));
+      assert.equal(byColor.filter((c, j) => c !== bySymbol[j]).length, 2);
+      let want = L.trust === 'color' ? byColor : bySymbol;
+      if (L.twist === 'reverse') want = want.reverse();
+      if (L.twist === 'skip') want = want.filter((c) => c !== L.flicker);
+      assert.deepEqual([...L.order], want);
+      assert.equal(new Set(L.order).size, L.order.length, 'sin cables repetidos');
+      if (L.twist === 'skip') {
+        assert.equal(L.order.length, n - 1);
+        assert.ok(!L.order.includes(L.flicker), 'el que parpadea no se corta');
+      } else assert.equal(L.flicker, -1);
+      if (tier) assert.notEqual(L.twist, 'written', 'la del parque siempre trae giro');
+    }
+  }
+  assert.equal(seen.size, 6, 'salen todas las combinaciones de carcasa');
+  // En juego: cortar el que parpadea es un error; el orden bueno desactiva.
+  bombScene(F);
+  let bomb;
+  do bomb = F.spawnBomb(470, 410, 'normal', 0, [], 'liar');
+  while (bomb.twist !== 'skip');
+  F.G.runR.bomb = bomb;
+  F.openBomb();
+  const t0 = bomb.t;
+  assert.equal(F.cutWire(bomb.flicker), 'error');
+  assert.equal(bomb.t, t0 - 8);
+  for (const w of bomb.order) F.cutWire(w);
+  assert.equal(F.G.runR.bomb, null, 'desactivada sin cortar el que parpadea');
+});
+
 test('bomba: el enigma no se repite en la expedición y se guarda con ella', () => {
   const { sandbox } = loadGame();
   const F = sandbox.Farola;
