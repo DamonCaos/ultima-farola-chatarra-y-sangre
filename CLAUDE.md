@@ -76,6 +76,14 @@ npm run format        # prettier sobre src/ (format:check para comprobar)
   - `playerMuzzle()` da la boca del arma y su altura `hz`. `G.p.va` es la puntería visual y no interviene en la mecánica.
 - Balas: salen y colisionan desde el jugador (`shoot()` en `classic.ts`). Solo el dibujo sube `b.hz` y se oculta hasta pasar la boca (`b.mx`/`b.my`).
 
+### Sonido
+
+- `audio.ts`: catálogo `SFX` de efectos con nombre, sintetizados con Web Audio (sin archivos). Se tocan con `sfx('nombre', pitch?, gain?)`; un sonido nuevo se añade al catálogo, no con osciladores sueltos.
+  - Cada efecto tiene capas (`sweep`, `tone`, `noise`), copias máximas a la vez (`voices`), hueco mínimo (`gap`) y variación de tono (`vary`); hay además un tope global (`MAX_VOICES`). Los huecos son tablas fijas: tocar no crea objetos de control.
+  - Canales `sfx` (juego), `ui` (menús) y `music`, con su volumen en `OPTS` (`settings.ts`) hacia el general (`OPTS.vol`) y un compresor. Tras cambiar un volumen, `applyVolumes()`.
+  - Azar propio: el sonido no consume `R()`, hay test de ello.
+  - El contexto lo crea `unlockAudio()` con el primer toque o tecla (`listenForUnlock` en `main.ts`) y al empezar partida; con la pestaña oculta se suspende. Sin `AudioContext` (Node) todo es no-op. Los tests usan un `AudioContext` simulado (`fakeAudio`).
+
 ### Efectos
 
 - La lógica de juego emite `fx({ t: 'kill' | 'shot' | 'step' | 'spawn' | 'punch' })` (`fxbus.ts`), siempre protegido con `fxOn()`.
