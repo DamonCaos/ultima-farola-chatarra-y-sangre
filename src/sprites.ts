@@ -652,7 +652,7 @@ function tapSound(name: 'uiNext' | 'uiBack' | 'uiTap' | 'uiGo') {
    de una sección, y no cuenta en menuOptions(). */
 const SECT = /(^| )sect( |$)/,
   HALF = /(^| )(half|mini)( |$)/;
-export function screen(title: string, text: string, opts: MenuOption[]) {
+export function screen(title: string, text: string, opts: MenuOption[], extra?: HTMLElement) {
   lastOpts = opts.filter((o) => !SECT.test(o[2] || ''));
   // Pantalla nueva: desde el juego entra con fundido escalonado; desde
   // otra pantalla, la vieja sale por un lado y la nueva entra por el
@@ -693,6 +693,8 @@ export function screen(title: string, text: string, opts: MenuOption[]) {
   const pe = document.createElement('p');
   pe.textContent = text;
   menu.append(pe);
+  // Algo más bajo el texto: el recuento del final de la expedición.
+  if (extra) menu.append(extra);
   // Las medias filas se reparten a izquierda y derecha de la rejilla
   // (style.css); una opción entera o una sección vuelve a la izquierda.
   let right = false;

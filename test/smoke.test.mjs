@@ -1190,6 +1190,37 @@ test('menús: los kits son tarjetas con su clase y el coste en una pastilla', ()
   assert.equal(marks.children.length, 2);
 });
 
+test('menús: el final de la expedición hace el recuento de fichas y prestigio', () => {
+  const { sandbox, elements } = loadGame();
+  const F = sandbox.Farola;
+  const tallyOf = () => elements.menu.children.findLast((k) => k.className === 'tally');
+  F.META.prestige.xp = 20;
+  F.META.prestige.lvl = 1;
+  F.META.bank = 0;
+  F.start('rogue', 0, 'marks', false, 'normal');
+  F.G.runR.cleared = 12;
+  F.G.wave = 13;
+  F.rogueFail();
+  // Sin fotogramas (Node, movimiento reducido) se queda en lo final.
+  const t = tallyOf();
+  assert.ok(t, 'hay recuento');
+  const [chips, xp, head, , up] = t.children;
+  assert.equal(chips.children[1].textContent, '+' + F.META.bank, 'lo cobrado (el almacén estaba vacío)');
+  assert.equal(xp.children[1].textContent, '+98 XP', '12 oleadas y el primer jefe');
+  assert.equal(head.children[0].textContent, '✦ Prestigio 4');
+  assert.equal(head.children[1].textContent, '34/36 XP');
+  assert.equal(up.textContent, '¡Nivel 4! 3 mejoras nuevas');
+  assert.notEqual(up.hidden, true, 'el aviso de nivel se ve');
+  // El laboratorio ni paga ni da experiencia: sin recuento.
+  const n = elements.menu.children.length;
+  F.start('rogue', 0, 'marks', true, 'normal');
+  F.rogueFail();
+  assert.equal(
+    elements.menu.children.slice(n).some((k) => k.className === 'tally'),
+    false,
+  );
+});
+
 /* La capa fantasma de las transiciones (#menu-out) va en el body. */
 const ghostOf = (sandbox) => sandbox.document.body.children.find((el) => el.id === 'menu-out');
 

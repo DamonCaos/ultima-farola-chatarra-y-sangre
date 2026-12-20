@@ -56,6 +56,7 @@ import {
 } from './runsave';
 import { IMG, best, ground, next, screen, start, tinted } from './sprites';
 import { sfx, sfxAt } from './audio';
+import { tallyPanel } from './tally';
 import { G, R, REDUCED, S, SIEGE_COUNT, TAU, hud, loadSave, menu, s, storeSave, x } from './state';
 import type {
   Bomb,
@@ -461,22 +462,12 @@ export function prestigeProgress() {
   const pr = META.prestige;
   return pr.xp - xpForLevel(pr.lvl) + '/' + levelNeed(pr.lvl) + ' XP';
 }
-export function prestigeLine() {
+/* Recuento del final (tally.ts): fichas, experiencia y barra de
+   prestigio. Nada en el laboratorio, que ni paga ni da experiencia. */
+function endTally(chips: number) {
+  if (G.runR.practice) return undefined;
   const g = lastGain;
-  if (!g.xp) return '';
-  return (
-    '\n\n✦ Prestigio +' +
-    g.xp +
-    ' XP' +
-    (g.to > g.from
-      ? ' · ¡nivel ' +
-        g.to +
-        '! ' +
-        (g.to - g.from > 1 ? g.to - g.from + ' mejoras nuevas' : 'Una mejora nueva')
-      : '') +
-    ' · al siguiente nivel: ' +
-    prestigeProgress()
-  );
+  return tallyPanel({ chips, bank: META.bank, xp: g.xp, xp0: META.prestige.xp - g.xp });
 }
 /* Botón para elegir las mejoras pendientes, si las hay. */
 function prestigeOption(after: () => void): MenuOption[] {
@@ -1356,14 +1347,12 @@ export function roguePayout(kind: 'extract' | 'win') {
       'Oleada ' +
       q.cleared +
       ' · ' +
-      (q.practice ? 'Práctica: sin fichas' : n + ' fichas al almacén') +
-      ' · ' +
+      (q.practice ? 'Práctica: sin fichas · ' : '') +
       q.contracts +
       ' contratos · ' +
       q.invest +
       ' chatarra invertida.' +
       opened +
-      prestigeLine() +
       '\n\n' +
       statsLine(),
     [
@@ -1371,6 +1360,7 @@ export function roguePayout(kind: 'extract' | 'win') {
       ['Nueva expedición', () => pickKit(false)],
       ['Volver al inicio', home],
     ],
+    endTally(n),
   );
 }
 /* Tras elegir las mejoras de prestigio del final de una expedición. */
@@ -1406,13 +1396,12 @@ export function rogueFail() {
       G.wave +
       ' · ' +
       q.cleared +
-      ' superadas · ' +
+      ' superadas' +
       (q.practice
-        ? 'Práctica: sin fichas'
+        ? ' · Práctica: sin fichas.'
         : q.onward
-          ? 'Seguiste tras un jefe: cobras la mitad, ' + n + ' fichas al almacén.'
-          : n + ' fichas al almacén.') +
-      prestigeLine() +
+          ? '. Seguiste tras un jefe: cobras la mitad.'
+          : '.') +
       '\n\n' +
       statsLine(),
     [
@@ -1420,6 +1409,7 @@ export function rogueFail() {
       ['Otra expedición', () => pickKit(q.practice)],
       ['Volver al inicio', home],
     ],
+    endTally(n),
   );
 }
 

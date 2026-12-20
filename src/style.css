@@ -64,6 +64,24 @@ button:active{transform:translateY(1px) scale(.995)}
 #menu button.kit:hover,#menu button.kit:focus-visible{color:var(--t);border-color:var(--kc);background:linear-gradient(100deg,var(--kc2),#1b2f48e6 70%)}
 #menu button.kit:disabled,#menu-out button.kit:disabled{background:#14202ecc;opacity:.6}
 #menu button.kit:disabled::before,#menu-out button.kit:disabled::before{filter:grayscale(1);box-shadow:none}
+/* Recuento del final de la expedición (tally.ts): fichas y
+   experiencia contando y la barra de prestigio, que destella al subir
+   de nivel. Cifras tabulares para que no bailen al contar. */
+#menu .tally,#menu-out .tally{grid-column:2/4;justify-self:stretch;display:grid;gap:7px;margin:2px 0 6px;padding:14px 16px 12px;border:1px solid #ffca7655;border-radius:14px;background:linear-gradient(180deg,#1a2a3ee6,#0d1726e6);box-shadow:0 10px 30px #0008,0 0 26px #ffca761a;text-align:left}
+.tl-row{display:flex;align-items:baseline;gap:10px}
+.tl-k{color:#c9d6e4;font:650 .92rem system-ui}
+.tl-v{margin-left:auto;color:var(--l);font:900 1.35rem/1 system-ui;font-variant-numeric:tabular-nums}
+.tl-n{min-width:5.6em;text-align:right;color:#8fa3b5;font:600 .78rem system-ui}
+.tl-pr{display:flex;justify-content:space-between;gap:10px;margin-top:4px;color:#ffe4ae;font:800 .92rem system-ui}
+.tl-xp{color:#c9d6e4;font-weight:650;font-variant-numeric:tabular-nums}
+.tl-bar{height:10px;border-radius:6px;background:#ffffff1a;overflow:hidden;box-shadow:inset 0 1px 3px #0008}
+.tl-bar i{display:block;height:100%;border-radius:6px;transform-origin:0 50%;background:linear-gradient(90deg,#ff9c4f,var(--l),#fff0cd)}
+.tl-up{color:var(--l2);font:850 .95rem system-ui;text-align:center;text-shadow:0 0 14px #ffca7699}
+.tl-up[hidden]{display:none}
+@keyframes tl-flash{30%{border-color:var(--l);box-shadow:0 10px 30px #0008,0 0 46px #ffca7688}}
+@keyframes tl-pop{40%{transform:scale(1.14)}}
+.tally.up{animation:tl-flash .7s ease}
+.tally.up .tl-lvl{display:inline-block;animation:tl-pop .45s ease}
 #pz{position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);width:40px;height:40px;padding:0;background:#0a1424cc;border:1px solid #9db5ca66;border-radius:10px;font-weight:800;display:none;backdrop-filter:blur(3px)}
 #dash[hidden]{display:none}
 #dash{box-shadow:0 6px 20px #0008,0 0 18px #9fd0ff33;border:1px solid #9fd0ff66!important}
