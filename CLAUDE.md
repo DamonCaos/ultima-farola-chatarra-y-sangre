@@ -78,10 +78,15 @@ npm run format        # prettier sobre src/ (format:check para comprobar)
 
 ### Sonido
 
-- `audio.ts`: catálogo `SFX` de efectos con nombre, sintetizados con Web Audio (sin archivos). Se tocan con `sfx('nombre', pitch?, gain?)`; un sonido nuevo se añade al catálogo, no con osciladores sueltos.
-  - Cada efecto tiene capas (`sweep`, `tone`, `noise`), copias máximas a la vez (`voices`), hueco mínimo (`gap`) y variación de tono (`vary`); hay además un tope global (`MAX_VOICES`). Los huecos son tablas fijas: tocar no crea objetos de control.
+- `audio.ts`: catálogo `SFX` de efectos con nombre, sintetizados con Web Audio (sin archivos). Se tocan con `sfx('nombre', pitch?, gain?, pan?)`; un sonido nuevo se añade al catálogo, no con osciladores sueltos.
+  - Cada efecto tiene capas (`sweep`, `tone`, `glide` y `noise`, con retardo `at` y ataque `atk`), copias máximas a la vez (`voices`), hueco mínimo (`gap`) y variación de tono (`vary`); hay además un tope global (`MAX_VOICES`). Los huecos son tablas fijas: tocar no crea objetos de control.
+  - Mezcla: `prio` (0 frecuente, 1 normal, 2 importante) limita las voces que puede ocupar cada nivel (`PRIO_VOICES`), así que disparos, impactos y bajas nunca dejan sin hueco a un jefe o a un mordisco; `duck` agacha la ruta de lo frecuente al sonar un golpe grande; `vol` multiplica todas las capas (es el mando para nivelar un sonido).
+  - Estéreo: `sfxAt(nombre, x, y)` panea según la posición en pantalla (cinco paneadores fijos, `PANS`; sin `StereoPannerNode` va al canal sin panear) y apaga lo que pasa fuera de la vista. Lo que ocurre en el mundo usa `sfxAt`; lo del jugador o global, `sfx`.
+  - Niveles: se igualaron midiendo cada efecto renderizado con la cadena real (OfflineAudioContext en Playwright), en RMS tras un paso alto de 300 Hz, que imita el altavoz de un móvil. Un sonido grave puede parecer fuerte en cascos y no oírse en el móvil.
   - Canales `sfx` (juego), `ui` (menús) y `music`, con su volumen en `OPTS` (`settings.ts`) hacia el general (`OPTS.vol`) y un compresor. Tras cambiar un volumen, `applyVolumes()`.
-  - Azar propio: el sonido no consume `R()`, hay test de ello.
+  - `soundscape.ts`: qué suena según el estado y no por un suceso: disparo por kit (`shotSound`), impacto, crítico y baja por tipo de zombi, gruñidos de los zombis a la vista, zumbido del Apagador, daño acumulado (mira la vida perdida en vez de sonar en cada sitio que la quita) y latido con poca vida. `tickSoundscape(dt)` va en `update()`.
+  - Ajustes › Sonido › «Probar sonidos» (`soundTestScreen`, grupos en `SOUND_TEST` de `menus.ts`) toca cada efecto del juego.
+  - Azar propio (`soundRand`): el sonido no consume `R()`, y la partida es idéntica con y sin sonido; hay tests de ello.
   - Interfaz (`ui*`): `screen()` y `play()` suenan solo si los llama un toque (el `onclick` de sus botones se envuelve con `tapped`); un botón que toca su propio sonido llama a `tapMadeSound()`.
   - El contexto lo crea `unlockAudio()` con el primer toque o tecla (`listenForUnlock` en `main.ts`) y al empezar partida; con la pestaña oculta se suspende. Sin `AudioContext` (Node) todo es no-op. Los tests usan un `AudioContext` simulado (`fakeAudio`).
 
