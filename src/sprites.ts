@@ -567,8 +567,17 @@ function buttonLabel(b: HTMLButtonElement, l: string) {
   t.textContent = l.slice(0, i);
   const d = document.createElement('span');
   d.className = 'bd';
-  d.textContent = l.slice(i + 3);
+  const rest = l.slice(i + 3),
+    lock = rest.indexOf(' 🔒 ');
+  d.textContent = lock < 0 ? rest : rest.slice(0, lock);
   b.append(t, d);
+  // Lo que va tras el candado (el coste de desbloquear) es una pastilla.
+  if (lock >= 0) {
+    const c = document.createElement('span');
+    c.className = 'chip';
+    c.textContent = rest.slice(lock + 1);
+    b.append(c);
+  }
 }
 let lastScreen = '';
 /* Opciones de la última pantalla: los tests y el simulador de

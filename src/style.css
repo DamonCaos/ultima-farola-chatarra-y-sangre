@@ -49,6 +49,21 @@ button:active{transform:translateY(1px) scale(.995)}
 #menu button.half .bd,#menu-out button.half .bd{font-size:.8em}
 #menu button.mini,#menu-out button.mini{padding:8px;font-size:.84rem;font-weight:650;background:#0d1a28a6;border-color:#52708155;box-shadow:none}
 #menu button.hot,#menu-out button.hot{border-color:var(--l);color:#ffe9c4;box-shadow:0 0 18px #ffca7633,0 4px 14px #0006}
+/* Kits como tarjetas (expedition.ts, clase k-<id>): icono y color del
+   kit a la izquierda, nombre y descripción a la derecha y, si está
+   bloqueado, el coste en una pastilla. Sin rejilla dentro del botón
+   (Safari antiguo) y sin color-mix: el color va por clase. */
+.k-marks{--kc:#ff9c6f;--kc2:#ff9c6f33;--ki:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff9c6f' d='M12 1.5S5.5 8.2 5.5 14.2a6.5 6.5 0 0 0 13 0c0-3.2-1.7-5.8-3.2-7.5-.3 2.1-1.3 3.4-2.6 3.9C13.4 8.2 13 4.6 12 1.5z'/%3E%3Cpath fill='%23ffe3b8' d='M12 12.4c-1.6 1.4-2.6 2.8-2.6 4.3a2.6 2.6 0 0 0 5.2 0c0-1.5-1-2.9-2.6-4.3z'/%3E%3C/svg%3E")}
+.k-coil{--kc:#8ff9f3;--kc2:#8ff9f32b;--ki:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%238ff9f3' d='M13.5 2 5 13.5h5.6L9.6 22 19 9.8h-5.8z'/%3E%3C/svg%3E")}
+.k-drone{--kc:#d7a4ff;--kc2:#d7a4ff30;--ki:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='7.2' fill='none' stroke='%23d7a4ff' stroke-width='3.6' stroke-dasharray='2.83 2.83'/%3E%3Ccircle cx='12' cy='12' r='5.6' fill='%23d7a4ff'/%3E%3Ccircle cx='12' cy='12' r='2.2' fill='%230b1522'/%3E%3C/svg%3E")}
+.k-keeper{--kc:#fff0a6;--kc2:#fff0a62b;--ki:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='3' r='1.5' fill='none' stroke='%23fff0a6' stroke-width='1.4'/%3E%3Cpath fill='%23fff0a6' d='M7.6 7.4 9.4 4.6h5.2l1.8 2.8z'/%3E%3Crect x='8.4' y='7.4' width='7.2' height='9.6' fill='%23fff0a6' fill-opacity='.3' stroke='%23fff0a6' stroke-width='1.5'/%3E%3Cellipse cx='12' cy='12.3' rx='1.7' ry='2.7' fill='%23fff'/%3E%3Cpath fill='%23fff0a6' d='M7.4 17h9.2l-1.2 3H8.6z'/%3E%3C/svg%3E")}
+#menu button.kit,#menu-out button.kit{position:relative;min-height:76px;padding:12px 14px 12px 76px;text-align:left;color:var(--t);font-weight:700;background:linear-gradient(100deg,var(--kc2),#14243acc 45%);border-color:#52708188;border-left:3px solid var(--kc);box-shadow:0 4px 14px #0006}
+#menu button.kit::before,#menu-out button.kit::before{content:'';position:absolute;left:13px;top:50%;width:48px;height:48px;margin-top:-24px;border-radius:12px;border:1px solid var(--kc);background:#0b1522 var(--ki) center/30px no-repeat;box-shadow:0 0 14px var(--kc2),inset 0 0 12px var(--kc2)}
+#menu button.kit .bt,#menu-out button.kit .bt{color:var(--kc);font-size:1.08rem}
+#menu button.kit .chip,#menu-out button.kit .chip{display:inline-block;margin-top:7px;padding:3px 10px;border-radius:999px;border:1px solid #ffca7670;background:#ffca761c;color:#ffe4ae;font:750 .78rem/1.3 system-ui}
+#menu button.kit:hover,#menu button.kit:focus-visible{color:var(--t);border-color:var(--kc);background:linear-gradient(100deg,var(--kc2),#1b2f48e6 70%)}
+#menu button.kit:disabled,#menu-out button.kit:disabled{background:#14202ecc;opacity:.6}
+#menu button.kit:disabled::before,#menu-out button.kit:disabled::before{filter:grayscale(1);box-shadow:none}
 #pz{position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);width:40px;height:40px;padding:0;background:#0a1424cc;border:1px solid #9db5ca66;border-radius:10px;font-weight:800;display:none;backdrop-filter:blur(3px)}
 #dash[hidden]{display:none}
 #dash{box-shadow:0 6px 20px #0008,0 0 18px #9fd0ff33;border:1px solid #9fd0ff66!important}

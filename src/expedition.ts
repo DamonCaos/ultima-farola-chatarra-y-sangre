@@ -629,6 +629,8 @@ export function pickKit(practice: boolean) {
           }
           start('rogue', 0, k, practice, G.diffSel, undefined, practice ? 0 : G.nightSel);
         },
+        // Tarjeta con el icono y el color del kit (style.css).
+        'kit k-' + k,
       ];
     });
   screen(
@@ -651,9 +653,9 @@ export function pickKit(practice: boolean) {
     [
       ...choices,
       [
-        'Dificultad: ' +
-          (G.diffSel === 'pesadilla' ? 'PESADILLA · +50% fichas' : 'Normal') +
-          ' — tocar para cambiar',
+        'Dificultad · ' +
+          (G.diffSel === 'pesadilla' ? 'PESADILLA, +50% fichas' : 'Normal') +
+          ' · toca para cambiar',
         () => {
           G.diffSel = G.diffSel === 'pesadilla' ? 'normal' : 'pesadilla';
           pickKit(practice);

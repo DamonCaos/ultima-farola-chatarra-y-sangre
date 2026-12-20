@@ -1167,6 +1167,29 @@ test('menús: secciones y medias filas en la rejilla', () => {
   assert.ok(elements.menu.children.slice(-12).some((k) => k.className === 'sect' && k.textContent === 'Progreso'));
 });
 
+test('menús: los kits son tarjetas con su clase y el coste en una pastilla', () => {
+  const { sandbox, elements } = loadGame();
+  const F = sandbox.Farola;
+  F.META.bank = 0;
+  F.pickKit(false);
+  const kits = F.menuOptions().filter((o) => / ?kit k-/.test(o[2] || ''));
+  assert.deepEqual(
+    Array.from(kits, (o) => o[2]),
+    Object.keys(F.KITS).map((k) => 'kit k-' + k),
+  );
+  // El bloqueado lleva el coste tras el candado, que se pinta aparte.
+  const coil = elements.menu.children.findLast((b) => b.children?.[0]?.textContent === F.KITS.coil.name);
+  assert.deepEqual(
+    coil.children.map((c) => c.className),
+    ['bt', 'bd', 'chip'],
+  );
+  assert.equal(coil.children[2].textContent, '🔒 Desbloquear por ' + F.KITS.coil.fee + ' fichas');
+  assert.ok(!coil.children[1].textContent.includes('🔒'));
+  // El abierto no lleva pastilla.
+  const marks = elements.menu.children.findLast((b) => b.children?.[0]?.textContent === F.KITS.marks.name);
+  assert.equal(marks.children.length, 2);
+});
+
 /* La capa fantasma de las transiciones (#menu-out) va en el body. */
 const ghostOf = (sandbox) => sandbox.document.body.children.find((el) => el.id === 'menu-out');
 

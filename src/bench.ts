@@ -208,7 +208,7 @@ export function bossBench() {
         'aux',
       ],
       [
-        'Dificultad: ' + (G.diffSel === 'pesadilla' ? 'Pesadilla' : 'Normal') + ' — tocar para cambiar',
+        'Dificultad · ' + (G.diffSel === 'pesadilla' ? 'Pesadilla' : 'Normal') + ' · toca para cambiar',
         () => {
           G.diffSel = G.diffSel === 'pesadilla' ? 'normal' : 'pesadilla';
           bossBench();
@@ -307,7 +307,7 @@ export function bombDrill() {
         'aux',
       ],
       [
-        'Dificultad: ' + (G.diffSel === 'pesadilla' ? 'Pesadilla' : 'Normal') + ' — tocar para cambiar',
+        'Dificultad · ' + (G.diffSel === 'pesadilla' ? 'Pesadilla' : 'Normal') + ' · toca para cambiar',
         () => {
           G.diffSel = G.diffSel === 'pesadilla' ? 'normal' : 'pesadilla';
           bombDrill();
