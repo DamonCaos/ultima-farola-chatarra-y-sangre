@@ -634,7 +634,7 @@ export function pauseScreen() {
   screen('Pausa', runSummary(), [
     ['Seguir', play],
     ['Reiniciar', () => confirmLeave(restart, pauseScreen)],
-    ['Ajustes · volumen, sacudida y efectos', () => settingsScreen(pauseScreen), 'aux'],
+    ['Ajustes · sonido, sacudida y efectos', () => settingsScreen(pauseScreen), 'aux'],
     ['Registro de errores', () => logScreen(pauseScreen), 'aux'],
     // En la expedición, si ya hay taller guardado, se puede salir y
     // continuar luego (repitiendo esta oleada) o abandonarla del todo.

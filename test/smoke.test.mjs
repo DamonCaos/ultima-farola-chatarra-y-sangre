@@ -685,7 +685,7 @@ test('sonido: volumen general y por canal', () => {
   F.OPTS.sfx = 0;
   F.OPTS.music = 0.25;
   assert.equal(F.sfx('shot'), false);
-  assert.equal(F.sfx('volume'), true);
+  assert.equal(F.sfx('uiTap'), true);
   F.applyVolumes();
   assert.deepEqual([master.gain.value, game.gain.value, ui.gain.value, music.gain.value], [0.5, 0, 1, 0.25]);
 });
@@ -715,18 +715,38 @@ test('sonido: se enciende con el primer toque y se calla con la pestaña oculta'
   assert.equal(log2.made, 1);
 });
 
-test('ajustes: la pantalla rota el volumen y vuelve atrás', () => {
-  const { sandbox, elements } = loadGame();
+test('ajustes: la pantalla de sonido rota los volúmenes y vuelve atrás', () => {
+  const { sandbox, elements, storage } = loadGame();
   const F = sandbox.window.Farola;
   let backed = false;
   F.settingsScreen(() => { backed = true; });
-  const vol = () => elements.menu.children.findLast((b) => b.children?.[0]?.textContent === 'Volumen');
-  assert.equal(vol().children[1].textContent, '75 %');
-  vol().onclick();
+  const btn = (name) => elements.menu.children.findLast((b) => (b.children?.[0]?.textContent ?? b.textContent) === name);
+  assert.equal(btn('Sonido').children[1].textContent, 'general 75 %, juego 100 %, menús 100 %');
+  btn('Sonido').onclick();
+  assert.equal(btn('Volumen general').children[1].textContent, '75 %');
+  btn('Volumen general').onclick();
   assert.equal(F.OPTS.vol, 1);
-  assert.equal(vol().children[1].textContent, '100 %');
-  elements.menu.children.findLast((b) => b.textContent === 'Volver').onclick();
+  assert.equal(btn('Volumen general').children[1].textContent, '100 %');
+  btn('Juego').onclick();
+  assert.equal(F.OPTS.sfx, 0, 'de 100 % vuelve a silencio');
+  assert.equal(btn('Juego').children[1].textContent, 'Silencio');
+  btn('Menús').onclick();
+  btn('Menús').onclick();
+  assert.equal(F.OPTS.ui, 0.25);
+  assert.deepEqual(
+    { ...JSON.parse(storage.farolaOpts), v: undefined },
+    { v: undefined, vol: 1, shake: 1, lite: false, sfx: 0, ui: 0.25, music: 1 },
+    'cada toque se guarda',
+  );
+  // Volver lleva a Ajustes con el resumen nuevo, y de ahí atrás.
+  btn('Volver').onclick();
+  assert.equal(btn('Sonido').children[1].textContent, 'general 100 %, juego Silencio, menús 25 %');
+  btn('Volver').onclick();
   assert.ok(backed);
+  // Con el general a cero, el resumen lo dice sin más.
+  F.OPTS.vol = 0;
+  F.settingsScreen(() => {});
+  assert.equal(btn('Sonido').children[1].textContent, 'Silencio');
 });
 
 test('menús: estadísticas, rangos en pastillas y resumen de pausa', () => {

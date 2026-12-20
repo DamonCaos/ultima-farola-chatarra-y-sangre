@@ -2290,7 +2290,7 @@ export function home() {
       ],
       ['Potenciadores eternos · ' + META.bank + ' fichas para gastar', () => permScreen(), 'aux'],
       ['Variantes clásicas', classicMenu, 'aux'],
-      ['Ajustes · volumen, sacudida y efectos', () => settingsScreen(home), 'aux'],
+      ['Ajustes · sonido, sacudida y efectos', () => settingsScreen(home), 'aux'],
       ['Registro de errores', () => logScreen(home), 'aux'],
     ],
   );

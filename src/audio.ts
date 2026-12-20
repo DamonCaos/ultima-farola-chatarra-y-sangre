@@ -25,19 +25,36 @@ export type Channel = 'sfx' | 'ui' | 'music';
    - sweep: oscilador que cae a un tercio de su tono, con ±7 % de
      variación (el beep de siempre);
    - tone: oscilador de tono fijo (los pitidos de la bomba);
-   - noise: ruido blanco filtrado; en paso bajo, el filtro se cierra. */
+   - noise: ruido blanco filtrado; en paso bajo, el filtro se cierra.
+   El último parámetro, at, retrasa la capa (segundos): con él se
+   encadenan notas dentro de un mismo efecto. */
 type Layer =
-  | { k: 'sweep' | 'tone'; f: number; t: number; w: OscillatorType; v: number }
-  | { k: 'noise'; t: number; v: number; f: number; filter: BiquadFilterType };
+  | { k: 'sweep' | 'tone'; f: number; t: number; w: OscillatorType; v: number; at: number }
+  | { k: 'noise'; t: number; v: number; f: number; filter: BiquadFilterType; at: number };
 
-const sweep = (f: number, t: number, w: OscillatorType, v: number): Layer => ({ k: 'sweep', f, t, w, v });
-const tone = (f: number, t: number, w: OscillatorType, v: number): Layer => ({ k: 'tone', f, t, w, v });
-const noise = (t: number, v: number, f: number, filter: BiquadFilterType = 'lowpass'): Layer => ({
+const sweep = (f: number, t: number, w: OscillatorType, v: number, at = 0): Layer => ({
+  k: 'sweep',
+  f,
+  t,
+  w,
+  v,
+  at,
+});
+const tone = (f: number, t: number, w: OscillatorType, v: number, at = 0): Layer => ({
+  k: 'tone',
+  f,
+  t,
+  w,
+  v,
+  at,
+});
+const noise = (t: number, v: number, f: number, filter: BiquadFilterType = 'lowpass', at = 0): Layer => ({
   k: 'noise',
   t,
   v,
   f,
   filter,
+  at,
 });
 
 interface Sound {
@@ -66,7 +83,7 @@ function def(layers: Layer[], o: SoundOpts = {}): Sound {
     voices,
     gap: o.gap ?? 0,
     vary: o.vary ?? 0,
-    dur: Math.max(...layers.map((l) => l.t)),
+    dur: Math.max(...layers.map((l) => l.at + l.t)),
     until: new Float64Array(voices),
     last: -1,
   };
@@ -157,8 +174,40 @@ export const SFX = {
   devourerBite: def([sweep(45, 0.6, 'sawtooth', 0.22)], { voices: 1 }),
   devourerDown: def([sweep(30, 2, 'sawtooth', 0.22), sweep(660, 1.6, 'triangle', 0.12)], { voices: 1 }),
 
-  // Menús
-  volume: def([sweep(660, 0.12, 'triangle', 0.1)], { bus: 'ui', voices: 1 }),
+  // Menús: cortos y suaves, por debajo del juego. Avanzar sube dos
+  // notas y volver las baja; entrar en la partida, un acorde que se
+  // abre; lo bloqueado, un zumbido grave doble.
+  uiTap: def([tone(1180, 0.045, 'triangle', 0.045), noise(0.02, 0.025, 4200, 'highpass')], {
+    bus: 'ui',
+    gap: 0.03,
+  }),
+  uiNext: def([tone(660, 0.06, 'triangle', 0.05), tone(880, 0.09, 'triangle', 0.045, 0.05)], {
+    bus: 'ui',
+    gap: 0.05,
+  }),
+  uiBack: def([tone(880, 0.06, 'triangle', 0.045), tone(587, 0.09, 'triangle', 0.045, 0.05)], {
+    bus: 'ui',
+    gap: 0.05,
+  }),
+  uiGo: def(
+    [
+      tone(523, 0.1, 'triangle', 0.05),
+      tone(784, 0.14, 'triangle', 0.045, 0.06),
+      noise(0.22, 0.03, 1800, 'lowpass', 0.02),
+    ],
+    { bus: 'ui', voices: 1 },
+  ),
+  uiOpen: def([tone(440, 0.08, 'sine', 0.06), tone(554, 0.1, 'sine', 0.04, 0.04)], {
+    bus: 'ui',
+    voices: 1,
+    gap: 0.1,
+  }),
+  uiDeny: def([tone(196, 0.07, 'square', 0.03), tone(185, 0.1, 'square', 0.03, 0.08)], {
+    bus: 'ui',
+    voices: 1,
+    gap: 0.15,
+  }),
+  uiTick: def([tone(1500, 0.025, 'sine', 0.025)], { bus: 'ui', gap: 0.03 }),
 };
 
 export type SfxName = keyof typeof SFX;
@@ -264,31 +313,31 @@ function noiseBuffer(ac: AudioContext) {
 }
 
 function playLayer(ac: AudioContext, L: Layer, pitch: number, gain: number, out: AudioNode, now: number) {
-  const g = ac.createGain();
-  g.gain.setValueAtTime(L.v * gain, now);
-  g.gain.exponentialRampToValueAtTime(0.001, now + L.t);
+  const at = now + L.at,
+    g = ac.createGain();
+  g.gain.setValueAtTime(L.v * gain, at);
+  g.gain.exponentialRampToValueAtTime(0.001, at + L.t);
   if (L.k === 'noise') {
     const src = ac.createBufferSource(),
       f = ac.createBiquadFilter(),
       freq = L.f * pitch;
     src.buffer = noiseBuffer(ac);
     f.type = L.filter;
-    f.frequency.setValueAtTime(freq * (0.9 + rand() * 0.2), now);
-    if (L.filter === 'lowpass')
-      f.frequency.exponentialRampToValueAtTime(Math.max(60, freq * 0.25), now + L.t);
+    f.frequency.setValueAtTime(freq * (0.9 + rand() * 0.2), at);
+    if (L.filter === 'lowpass') f.frequency.exponentialRampToValueAtTime(Math.max(60, freq * 0.25), at + L.t);
     src.connect(f).connect(g).connect(out);
-    src.start(now, rand() * 0.3);
-    src.stop(now + L.t);
+    src.start(at, rand() * 0.3);
+    src.stop(at + L.t);
     return;
   }
   const o = ac.createOscillator(),
     f = L.f * pitch * (L.k === 'sweep' ? 0.93 + rand() * 0.14 : 1);
   o.type = L.w;
-  o.frequency.setValueAtTime(f, now);
-  if (L.k === 'sweep') o.frequency.exponentialRampToValueAtTime(f / 3, now + L.t);
+  o.frequency.setValueAtTime(f, at);
+  if (L.k === 'sweep') o.frequency.exponentialRampToValueAtTime(f / 3, at + L.t);
   o.connect(g).connect(out);
-  o.start(now);
-  o.stop(now + L.t);
+  o.start(at);
+  o.stop(at + L.t);
 }
 
 /* Toca un efecto del catálogo. pitch multiplica su tono y gain su

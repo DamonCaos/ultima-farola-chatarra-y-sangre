@@ -35,22 +35,45 @@ export function volumeLabel(v: number) {
   return v <= 0 ? 'Silencio' : Math.round(v * 100) + ' %';
 }
 
+/* Resumen de la línea «Sonido» de Ajustes. */
+function soundSummary() {
+  if (OPTS.vol <= 0) return 'Silencio';
+  return (
+    'general ' +
+    volumeLabel(OPTS.vol) +
+    ', juego ' +
+    volumeLabel(OPTS.sfx) +
+    ', menús ' +
+    volumeLabel(OPTS.ui)
+  );
+}
+
+/* Sonido: un volumen general y uno por canal. Cada botón rota su
+   valor, se guarda y se aplica al momento; el toque del menú ya
+   suena con el volumen nuevo y el del juego toca una muestra. */
+export function soundScreen(back: () => void) {
+  const turn = (key: 'vol' | 'sfx' | 'ui', fallback: number, after?: () => void) => () => {
+    OPTS[key] = nextOf(VOL_STEPS, OPTS[key]) ?? fallback;
+    saveOpts();
+    applyVolumes();
+    after?.();
+    soundScreen(back);
+  };
+  screen('Sonido', 'El volumen general manda sobre los otros dos.', [
+    ['Volumen general · ' + volumeLabel(OPTS.vol), turn('vol', 0.75)],
+    ['Juego · ' + volumeLabel(OPTS.sfx), turn('sfx', 1, () => sfx('dash'))],
+    ['Menús · ' + volumeLabel(OPTS.ui), turn('ui', 1)],
+    ['Volver', back, 'aux'],
+  ]);
+}
+
 /* Ajustes: cada botón rota su valor, se guarda al momento y la
    pantalla se refresca sin animación (mismo título). */
 export function settingsScreen(back: () => void) {
   G.state = G.state === 'pause' ? 'pause' : 'menu';
   const shakeName = (SHAKE_STEPS.find(([v]) => v === OPTS.shake) || SHAKE_STEPS[0])[1];
   screen('Ajustes', 'Se guardan en este dispositivo.', [
-    [
-      'Volumen · ' + volumeLabel(OPTS.vol),
-      () => {
-        OPTS.vol = nextOf(VOL_STEPS, OPTS.vol) ?? 0.75;
-        saveOpts();
-        applyVolumes();
-        sfx('volume');
-        settingsScreen(back);
-      },
-    ],
+    ['Sonido · ' + soundSummary(), () => soundScreen(() => settingsScreen(back))],
     [
       'Sacudida de cámara · ' + shakeName,
       () => {
