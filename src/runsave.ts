@@ -8,10 +8,11 @@
    Lo que solo vive dentro de una oleada (zombis, balas, chatarra en el
    suelo, powerups activos, la bomba, la caravana) no se guarda: en el
    taller ya no existe. */
+import { BOMB_WAVES, PUZZLES } from './bomb';
 import { ACT_WAVES, CAMPAIGN_WAVES } from './campaign';
 import { isLegacy } from './eternal';
 import { G, dropSave, loadSave, storeSave } from './state';
-import type { Difficulty, KitId, ShopState } from './types';
+import type { BombPuzzle, Difficulty, KitId, ShopState } from './types';
 
 export const RUN_KEY = 'farolaRun1';
 
@@ -79,6 +80,8 @@ export interface RunSave {
   legacy?: string | null;
   // Jefe tras el que se eligió seguir (sin el campo, ver onwardOf).
   onward?: number;
+  // Enigmas de bomba ya salidos (sin el campo, ninguno).
+  puzzles?: BombPuzzle[];
 }
 
 export function runSnapshot(pending: RunPending): RunSave {
@@ -105,6 +108,7 @@ export function runSnapshot(pending: RunPending): RunSave {
     rises: q.rises || 0,
     legacy: q.legacy || null,
     onward: q.onward || 0,
+    puzzles: [...(q.puzzles || [])],
   };
 }
 
@@ -162,6 +166,15 @@ export function validRunSave(d: Record<string, unknown>): boolean {
     if (!Number.isInteger(o) || o < 0 || o % ACT_WAVES || o >= CAMPAIGN_WAVES || o > (d.wave as number))
       return false;
   }
+  if (
+    d.puzzles !== undefined &&
+    !(
+      Array.isArray(d.puzzles) &&
+      d.puzzles.length <= BOMB_WAVES.length &&
+      d.puzzles.every((k) => PUZZLES.includes(k as BombPuzzle))
+    )
+  )
+    return false;
   return true;
 }
 /* Guardados de antes de la campaña de 30 oleadas no traen el campo.
@@ -219,6 +232,7 @@ export function applyRunSave(s: RunSave) {
   q.rises = s.rises || 0;
   q.legacy = s.legacy || null;
   q.onward = onwardOf(s);
+  q.puzzles = [...(s.puzzles || [])];
   q.lvl = { ...s.run.lvl };
   q.ev = { ...s.run.ev };
   // Sin tirada guardada, el taller tira al llegar, como en una visita nueva.

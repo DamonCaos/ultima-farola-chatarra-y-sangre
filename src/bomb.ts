@@ -18,7 +18,7 @@
 import { fx, fxOn } from './fxbus';
 import { OPTS, audioOut, noise } from './settings';
 import { G, R, REDUCED } from './state';
-import type { Bomb } from './types';
+import type { Bomb, BombPuzzle, BombRule, BombRuleKind } from './types';
 
 /* Dos bombas por expedición, en la oleada 4 de los dos primeros
    actos: la de la calle (4 cables) y la del parque (5 cables, más
@@ -65,15 +65,181 @@ export function shuffledOrder(rand: () => number = R, n = 4): number[] {
   return order;
 }
 
-export function spawnBomb(x: number, y: number, diff: string, tier = 0): Bomb {
-  const total = bombTime(diff);
+/* ===== Enigmas =====
+   Cada bomba trae uno al azar, sin repetir en la misma expedición.
+   Ninguno enseña el orden tal cual: hay que deducirlo. */
+export const PUZZLES: BombPuzzle[] = ['rules'];
+export const PUZZLE_INFO: Record<BombPuzzle, [string, string]> = {
+  rules: [
+    'Las reglas',
+    'Esta bomba no dice el orden: da unas reglas sobre los símbolos y solo un orden las cumple todas. Dedúcelo y corta.',
+  ],
+};
+
+/* --- Las reglas ---
+   Del orden secreto se sacan todas las reglas verdaderas y se van
+   eligiendo al azar las que descartan órdenes, hasta que solo queda
+   uno; luego se quitan las que sobran. Con 4 cables salen 3 reglas y
+   con 5, 4: se comprueba a fuerza bruta (24 o 120 órdenes) que la
+   solución es única y que todas hacen falta. */
+const PERMS: number[][][] = [];
+function perms(n: number): number[][] {
+  if (PERMS[n]) return PERMS[n];
+  const out: number[][] = [];
+  const go = (head: number[], rest: number[]) => {
+    if (!rest.length) out.push(head);
+    rest.forEach((v, i) =>
+      go(
+        [...head, v],
+        rest.filter((_, j) => j !== i),
+      ),
+    );
+  };
+  go(
+    [],
+    Array.from({ length: n }, (_, i) => i),
+  );
+  return (PERMS[n] = out);
+}
+/* order: símbolos por puesto (el primero, el segundo…). */
+export function ruleHolds(r: BombRule, order: number[]): boolean {
+  const n = order.length,
+    pa = order.indexOf(r.a),
+    pb = r.b >= 0 ? order.indexOf(r.b) : -1;
+  switch (r.k) {
+    case 'before':
+      return pa < pb;
+    case 'next':
+      return pb === pa + 1;
+    case 'apart':
+      return Math.abs(pa - pb) > 1;
+    case 'gap':
+      return Math.abs(pa - pb) === 2;
+    case 'middle':
+      return pa > 0 && pa < n - 1;
+    case 'edge':
+      return pa === 0 || pa === n - 1;
+    case 'notFirst':
+      return pa > 0;
+    case 'notLast':
+      return pa < n - 1;
+  }
+}
+export function ruleSolutions(rules: BombRule[], n: number): number[][] {
+  return perms(n).filter((o) => rules.every((r) => ruleHolds(r, o)));
+}
+const SOLO: BombRuleKind[] = ['middle', 'edge', 'notFirst', 'notLast'];
+const PAIR: BombRuleKind[] = ['before', 'next', 'apart', 'gap'];
+function trueRules(order: number[]): BombRule[] {
+  const n = order.length,
+    out: BombRule[] = [];
+  for (let a = 0; a < n; a++) {
+    for (const k of SOLO) if (ruleHolds({ k, a, b: -1 }, order)) out.push({ k, a, b: -1 });
+    for (let b = 0; b < n; b++) {
+      // «No van seguidos» y «hay justo uno entre» son simétricas.
+      if (a === b) continue;
+      for (const k of PAIR) {
+        if ((k === 'apart' || k === 'gap') && b < a) continue;
+        if (ruleHolds({ k, a, b }, order)) out.push({ k, a, b });
+      }
+    }
+  }
+  return out;
+}
+export function makeRules(order: number[], rand: () => number = R): BombRule[] {
+  const n = order.length,
+    want = n > 4 ? 4 : 3,
+    pool = trueRules(order);
+  let best: BombRule[] = [];
+  for (let tries = 0; tries < 80; tries++) {
+    shuffle(pool, rand);
+    let left = perms(n),
+      chosen: BombRule[] = [];
+    for (const r of pool) {
+      const next = left.filter((o) => ruleHolds(r, o));
+      if (next.length < left.length) {
+        chosen.push(r);
+        left = next;
+        if (left.length === 1) break;
+      }
+    }
+    for (let i = chosen.length - 1; i >= 0; i--) {
+      const without = chosen.filter((_, j) => j !== i);
+      if (ruleSolutions(without, n).length === 1) chosen = without;
+    }
+    // Variedad: nada de tres reglas del mismo tipo.
+    const kinds = new Set(chosen.map((r) => r.k)).size;
+    if (chosen.length === want && kinds >= Math.min(3, want)) return chosen;
+    if (!best.length || Math.abs(chosen.length - want) < Math.abs(best.length - want)) best = chosen;
+  }
+  return best;
+}
+/* Texto de una regla en trozos: los números son símbolos (WIRES),
+   para pintarlos con su color en el panel. */
+export function ruleParts(r: BombRule): (string | number)[] {
+  switch (r.k) {
+    case 'before':
+      return [r.a, ' va antes que ', r.b];
+    case 'next':
+      return [r.b, ' va justo después de ', r.a];
+    case 'apart':
+      return [r.a, ' y ', r.b, ' no van seguidos'];
+    case 'gap':
+      return ['Entre ', r.a, ' y ', r.b, ' hay justo un cable'];
+    case 'middle':
+      return [r.a, ' no va ni primero ni último'];
+    case 'edge':
+      return [r.a, ' va primero o último'];
+    case 'notFirst':
+      return [r.a, ' no va primero'];
+    case 'notLast':
+      return [r.a, ' no va último'];
+  }
+}
+export function ruleText(r: BombRule) {
+  return ruleParts(r)
+    .map((p) => (typeof p === 'number' ? WIRES[p].symbol : p))
+    .join('');
+}
+
+function shuffle<T>(a: T[], rand: () => number) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* Enigma de una bomba nueva: uno que no haya salido en la expedición
+   (used) o, si ya salieron todos, cualquiera. */
+export function pickPuzzle(used: readonly string[] = [], rand: () => number = R): BombPuzzle {
+  const fresh = PUZZLES.filter((k) => !used.includes(k)),
+    from = fresh.length ? fresh : PUZZLES;
+  return from[Math.floor(rand() * from.length)];
+}
+
+export function spawnBomb(
+  x: number,
+  y: number,
+  diff: string,
+  tier = 0,
+  used: readonly string[] = [],
+  puzzle: BombPuzzle = pickPuzzle(used),
+): Bomb {
+  const total = bombTime(diff),
+    n = wireCount(tier),
+    faces = Array.from({ length: n }, (_, i) => i),
+    order = shuffledOrder(R, n);
   return {
     x,
     y,
     tier,
+    puzzle,
     t: total,
     total,
-    order: shuffledOrder(R, wireCount(tier)),
+    faces,
+    order,
+    rules: puzzle === 'rules' ? makeRules(order) : [],
     cut: 0,
     open: false,
     armed: true,
@@ -151,28 +317,31 @@ clock.className = 'bomb-clock';
 const warn = document.createElement('div');
 warn.className = 'bomb-warn';
 warn.setAttribute('aria-live', 'polite');
-const orderLine = document.createElement('p');
-orderLine.className = 'bomb-order';
+const intro = document.createElement('p');
+intro.className = 'bomb-order';
+// Pistas del enigma: se montan al abrir el panel, no en cada fotograma.
+const clues = document.createElement('div');
+clues.className = 'bomb-clues';
 const feedback = document.createElement('p');
 feedback.className = 'bomb-feedback';
 feedback.setAttribute('aria-live', 'polite');
 const wireRow = document.createElement('div');
 wireRow.className = 'bomb-wires';
+const wireSyms: HTMLSpanElement[] = [];
 const wireButtons: HTMLButtonElement[] = WIRES.map((w, i) => {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'bomb-wire';
   b.style.cssText = '--wire:' + w.color;
-  b.setAttribute('aria-label', 'Cortar cable ' + w.name + ' ' + w.symbol);
   const sym = document.createElement('span');
   sym.className = 'bomb-wire-sym';
-  sym.textContent = w.symbol;
   const name = document.createElement('span');
   name.className = 'bomb-wire-name';
   name.textContent = w.name;
   b.append(sym, name);
   b.onclick = () => cutWire(i);
   wireRow.append(b);
+  wireSyms.push(sym);
   return b;
 });
 const backBtn = document.createElement('button');
@@ -180,12 +349,53 @@ backBtn.type = 'button';
 backBtn.id = 'bomb-back';
 backBtn.textContent = '⚔ Volver a luchar';
 backBtn.onclick = () => closeBomb();
-card.append(title, clock, warn, orderLine, wireRow, feedback, backBtn);
+card.append(title, clock, warn, intro, clues, wireRow, feedback, backBtn);
 panel.append(card);
 document.body.append(panel);
 
 let lastClock = '';
 let lastWarn = -1;
+let lastCut = -1;
+
+/* Un símbolo con el color de su cable, para las pistas. */
+function symbolSpan(k: number) {
+  const el = document.createElement('span');
+  el.className = 'bomb-sym';
+  el.style.cssText = 'color:' + WIRES[k].color;
+  el.textContent = WIRES[k].symbol;
+  return el;
+}
+function textSpan(text: string) {
+  const el = document.createElement('span');
+  el.textContent = text;
+  return el;
+}
+
+/* Lo fijo del panel para esta bomba: pistas y caras de los cables.
+   Se llama al abrir, así no se toca el DOM en cada fotograma. */
+function buildPanel(bomb: Bomb) {
+  const n = wireCount(bomb.tier);
+  wireRow.style.cssText = '--n:' + n;
+  wireButtons.forEach((b, i) => {
+    b.hidden = i >= n;
+    if (i >= n) return;
+    const face = WIRES[bomb.faces[i]].symbol;
+    wireSyms[i].textContent = face;
+    b.setAttribute('aria-label', 'Cortar cable ' + WIRES[i].name + ' ' + face);
+  });
+  clues.textContent = '';
+  if (bomb.puzzle === 'rules') {
+    intro.textContent = 'Solo un orden cumple todas las reglas:';
+    for (const r of bomb.rules) {
+      const line = document.createElement('div');
+      line.className = 'bomb-rule';
+      for (const part of ruleParts(r))
+        line.append(typeof part === 'number' ? symbolSpan(part) : textSpan(part));
+      clues.append(line);
+    }
+  }
+  lastCut = -1;
+}
 
 function paintPanel(bomb: Bomb) {
   const secs = Math.max(0, Math.ceil(bomb.t));
@@ -201,15 +411,14 @@ function paintPanel(bomb: Bomb) {
     warn.textContent = level === 2 ? '‼ ¡Los tienes encima! ‼' : level === 1 ? '❗ ¡Se acercan! ❗' : '';
     warn.className = 'bomb-warn level-' + level;
   }
-  orderLine.textContent =
-    'Corta en este orden: ' + bomb.order.map((w, i) => (i < bomb.cut ? '✓' : WIRES[w].symbol)).join('  →  ');
-  const n = wireCount(bomb.tier);
-  wireButtons.forEach((b, i) => {
-    const done = bomb.order.slice(0, bomb.cut).includes(i);
-    b.hidden = i >= n;
-    b.disabled = done;
-    b.className = 'bomb-wire' + (done ? ' cut' : '');
-  });
+  if (bomb.cut !== lastCut) {
+    lastCut = bomb.cut;
+    wireButtons.forEach((b, i) => {
+      const done = bomb.order.slice(0, bomb.cut).includes(i);
+      b.disabled = done;
+      b.className = 'bomb-wire' + (done ? ' cut' : '');
+    });
+  }
 }
 
 export function openBomb() {
@@ -221,7 +430,7 @@ export function openBomb() {
   feedback.textContent = '';
   lastClock = '';
   lastWarn = -1;
-  wireRow.style.cssText = '--n:' + wireCount(bomb.tier);
+  buildPanel(bomb);
   paintPanel(bomb);
   panel.hidden = false;
   tone(880, 0.09, 'square', 0.05);
@@ -255,7 +464,7 @@ export function cutWire(i: number): 'ok' | 'error' | 'done' | 'none' {
       defuseBomb();
       return 'done';
     }
-    feedback.textContent = '✓ Cable cortado. Siguiente: ' + WIRES[bomb.order[bomb.cut]].symbol;
+    feedback.textContent = '✓ Cable cortado (' + bomb.cut + '/' + bomb.order.length + ')';
     paintPanel(bomb);
     return 'ok';
   }

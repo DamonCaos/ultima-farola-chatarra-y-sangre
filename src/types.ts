@@ -335,12 +335,29 @@ export interface Caravan extends Vec {
    de corte de los 4 cables y cut el progreso, que persiste al
    salir a luchar y reentrar. armed evita que el panel se reabra
    solo al cerrarlo: hay que alejarse y volver a acercarse. */
+/* Enigmas de la bomba (bomb.ts). */
+export type BombPuzzle = 'rules';
+export type BombRuleKind = 'before' | 'next' | 'apart' | 'gap' | 'middle' | 'edge' | 'notFirst' | 'notLast';
+/* Regla sobre los símbolos del orden secreto: a y b son índices de
+   WIRES (b = -1 en las de un solo símbolo). */
+export interface BombRule {
+  k: BombRuleKind;
+  a: number;
+  b: number;
+}
 export interface Bomb extends Vec {
   // Escalón: 0 la de la calle (oleada 4), 1 la del parque (oleada 14).
   tier: number;
+  puzzle: BombPuzzle;
   t: number;
   total: number;
+  // Símbolo que lleva cada cable (índice de WIRES); el color es el de
+  // su posición. Normalmente coinciden.
+  faces: number[];
+  // La solución: cables que hay que cortar, en orden.
   order: number[];
+  // Las reglas: pistas del panel.
+  rules: BombRule[];
   cut: number;
   open: boolean;
   armed: boolean;
@@ -389,6 +406,8 @@ export interface Run {
   caravan: Caravan | null;
   caravanRewarded: boolean;
   bomb: Bomb | null;
+  // Enigmas de bomba ya salidos en la expedición: no se repiten.
+  puzzles?: BombPuzzle[];
   // Taller aleatorio (expedition.ts): ofertas comunes de la visita.
   shop: ShopState;
   // Chatarra al rojo: cargas de daño por recogida y su temporizador.

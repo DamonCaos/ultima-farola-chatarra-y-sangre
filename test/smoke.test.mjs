@@ -963,6 +963,63 @@ test('bomba: la oleada no se completa con la bomba activa aunque no queden zombi
   assert.equal(F.bombBlocksWaveClear(), false);
 });
 
+test('bomba · reglas: solución única y todas las reglas hacen falta', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  let seed = 7;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (const n of [4, 5]) {
+    for (let i = 0; i < 150; i++) {
+      const order = F.shuffledOrder(rand, n);
+      const rules = F.makeRules(order, rand);
+      assert.equal(rules.length, n === 4 ? 3 : 4, '3 reglas con 4 cables y 4 con 5');
+      const sols = F.ruleSolutions(rules, n);
+      assert.equal(sols.length, 1, 'un solo orden posible');
+      assert.equal(JSON.stringify([...sols[0]]), JSON.stringify([...order]), 'y es el de la bomba');
+      for (let j = 0; j < rules.length; j++) {
+        const without = rules.filter((_, k) => k !== j);
+        assert.ok(F.ruleSolutions(without, n).length > 1, 'ninguna regla sobra');
+      }
+      assert.ok(new Set(rules.map((r) => r.k)).size >= 3, 'variedad de reglas');
+      for (const r of rules) assert.match(F.ruleText(r), /[☾✦⚙☠✚]/);
+    }
+  }
+  // La bomba de las reglas: el orden secreto no aparece en el panel.
+  bombScene(F);
+  const bomb = (F.G.runR.bomb = F.spawnBomb(470, 410, 'normal', 0, [], 'rules'));
+  assert.equal(bomb.puzzle, 'rules');
+  assert.equal(bomb.rules.length, 3);
+  assert.equal(F.ruleSolutions(bomb.rules, 4).length, 1);
+  F.openBomb();
+  for (const w of bomb.order) F.cutWire(w);
+  assert.equal(F.G.runR.bomb, null, 'cortando el orden deducido se desactiva');
+});
+
+test('bomba: el enigma no se repite en la expedición y se guarda con ella', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  const all = [...F.PUZZLES];
+  // Sin repetir mientras queden enigmas nuevos.
+  for (let i = 0; i < all.length; i++) {
+    const used = all.filter((_, j) => j !== i);
+    assert.equal(F.pickPuzzle(used), all[i]);
+  }
+  assert.ok(all.includes(F.pickPuzzle(all)), 'si ya salieron todos, cualquiera');
+  // La expedición apunta el de la bomba y lo guarda en el taller.
+  F.start('rogue', 0, 'marks', false, 'normal');
+  F.G.wave = 4;
+  F.rogueBegin();
+  const first = F.G.runR.bomb.puzzle;
+  assert.deepEqual([...F.G.runR.puzzles], [first]);
+  const snap = F.runSnapshot('work');
+  assert.deepEqual([...snap.puzzles], [first]);
+  assert.ok(F.validRunSave(JSON.parse(JSON.stringify(snap))));
+  // Un guardado viejo sin el campo sigue valiendo.
+  const old = JSON.parse(JSON.stringify(snap));
+  delete old.puzzles;
+  assert.ok(F.validRunSave(old));
+});
+
 test('bomba: el aviso de cercanía crece con los zombis', () => {
   const { sandbox } = loadGame();
   const F = sandbox.window.Farola;
@@ -1069,6 +1126,9 @@ test('guardado de partida: datos corruptos o imposibles no se continúan', () =>
     (s) => (s.run.ev.loop = 1),
     (s) => delete s.run.scrap,
     (s) => (s.taught = 'todo'),
+    (s) => (s.puzzles = ['sudoku']),
+    (s) => (s.puzzles = 'rules'),
+    (s) => (s.puzzles = ['rules', 'rules', 'rules']),
   ];
   for (const breakIt of bad) {
     const s = JSON.parse(JSON.stringify(good));

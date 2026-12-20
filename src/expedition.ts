@@ -1,5 +1,5 @@
 import { BENCH_ESCORT, benchEnd, benchMarks, bossBench } from './bench';
-import { bombTier, hideBombPanel, spawnBomb, tickBomb } from './bomb';
+import { BOMB_ERROR_PENALTY, PUZZLE_INFO, bombTier, hideBombPanel, spawnBomb, tickBomb } from './bomb';
 import { actBossDown, bossTag, clearBossFx, initActBoss } from './bosses';
 import {
   ACT_NAMES,
@@ -247,6 +247,7 @@ export function newRun(kit: KitId, practice: boolean, diff: Difficulty | undefin
     caravan: null,
     caravanRewarded: false,
     bomb: null,
+    puzzles: [],
     shop: { wave: 0, offers: [], rolls: 0, keep: null },
     heat: 0,
     heatT: 0,
@@ -1073,15 +1074,25 @@ export function rogueBegin() {
   const tier = bombTier(G.wave);
   if (tier >= 0 && !q.bench) {
     const at = bombSpot();
-    q.bomb = spawnBomb(at.x, at.y, q.diff, tier);
+    q.bomb = spawnBomb(at.x, at.y, q.diff, tier, q.puzzles || []);
+    q.puzzles = [...(q.puzzles || []), q.bomb.puzzle];
     const cut = nightBombCut();
     if (cut) q.bomb.t = q.bomb.total = q.bomb.total - cut;
     G.fx.msg = { t: 2.6, n: '💣 ¡Hay una bomba junto a la farola!', col: '#ff9c76' };
+    // La primera vez, la bomba y su enigma en un solo aviso; después,
+    // solo el enigma nuevo.
+    const [name, how] = PUZZLE_INFO[q.bomb.puzzle];
+    if (!G.taught.has('bomb')) G.taught.add('bomb-' + q.bomb.puzzle);
     hint(
       'bomb',
-      'La bomba',
-      'Alguien ha dejado una bomba junto a la farola y el reloj ya corre: no se pausa nunca, ni siquiera mientras la desactivas. Acércate para abrir el panel y corta los cables en el orden de símbolos. Los zombis seguirán viniendo: si se acercan, sal a luchar con el botón del panel y vuelve cuando despejes la zona; tu progreso se guarda. Desactivarla paga chatarra, una ficha y luz al máximo. La oleada no termina hasta desactivar la bomba o que explote, aunque acabes con todos los zombis. Si explota, dolerá, pero la partida sigue.',
+      'La bomba · ' + name,
+      'Alguien ha dejado una bomba junto a la farola y el reloj ya corre: no se pausa nunca, ni siquiera mientras la desactivas. Acércate para abrir el panel. ' +
+        how +
+        ' Un cable equivocado quita ' +
+        BOMB_ERROR_PENALTY +
+        ' s. Los zombis seguirán viniendo: si se acercan, sal a luchar con el botón del panel y vuelve cuando despejes la zona; tu progreso se guarda. Desactivarla paga chatarra, fichas y luz al máximo. La oleada no termina hasta desactivarla o que explote. Si explota, dolerá, pero la partida sigue.',
     );
+    hint('bomb-' + q.bomb.puzzle, 'Bomba · ' + name, how);
   }
   if (bossWave(G.wave)) G.fx.msg = { t: 2, n: BOSS_NAMES[actOf(G.wave) - 1], col: '#ff9c76' };
 }
