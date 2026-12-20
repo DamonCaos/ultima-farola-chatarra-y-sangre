@@ -31,6 +31,10 @@ export const BOMB_BLAST_DAMAGE = [34, 50];
    proporción: si no, probar cables al azar salía más barato que
    pensar. */
 export const BOMB_ERROR_PENALTY = 8;
+// El panel se abre a menos de BOMB_OPEN px y, tras cerrarlo, vuelve a
+// poder abrirse al pasar de BOMB_REARM.
+export const BOMB_OPEN = 48;
+export const BOMB_REARM = 64;
 // «La farola parpadea»: volver a verla cuesta esto (la primera, gratis).
 export const BOMB_REPLAY_COST = 3;
 export const BOMB_BLAST_HP_FLOOR = 12;
@@ -617,8 +621,10 @@ export function openBomb() {
 }
 
 /* Salir a luchar: el progreso (bomb.cut) y el reloj quedan como
-   están. Para reentrar hay que alejarse y volver a acercarse
-   (armed), así el panel no se reabre solo al cerrar. */
+   están. Para reentrar hay que salir de encima de la bomba y volver
+   (armed), así el panel no se reabre solo al cerrar. Basta un paso
+   (BOMB_REARM): con la bomba pegada a la farola, pedir más obligaba a
+   alejarse de la luz y el panel parecía no abrirse. */
 export function closeBomb() {
   const bomb = bombActive();
   if (bomb) {
@@ -752,8 +758,8 @@ export function tickBomb(dt: number, lampSeen = true) {
   }
   const dist = Math.hypot(G.p.x - bomb.x, G.p.y - bomb.y);
   if (!bomb.open) {
-    if (dist > 82) bomb.armed = true;
-    else if (bomb.armed && dist < 48) openBomb();
+    if (dist > BOMB_REARM) bomb.armed = true;
+    else if (bomb.armed && dist < BOMB_OPEN) openBomb();
   }
   if (bomb.t <= 0) {
     explodeBomb();

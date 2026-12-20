@@ -2309,7 +2309,7 @@ function drawLampFlash(bomb: Bomb) {
 /* Sitio de la bomba: pegada a la farola y dentro de su luz, a un lado
    del poste para no taparlo. La farola está siempre en el centro, así
    que se elige el lado contrario al jugador: el panel se abre a menos
-   de 48 px y así no salta nada más aparecer la bomba. */
+   de 48 px (BOMB_OPEN) y así no salta nada más aparecer la bomba. */
 export function bombSpot() {
   const l = loc(),
     side = G.p && G.p.x > l.x + 4 ? -1 : 1,

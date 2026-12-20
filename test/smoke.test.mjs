@@ -885,6 +885,15 @@ test('bomba: el progreso persiste al salir a luchar y reentrar', () => {
   F.tickBomb(0.016);
   assert.equal(bomb.open, true, 'reentra al acercarse de nuevo');
   assert.equal(bomb.cut, 2, 'el progreso del puzle sigue intacto');
+  // Basta un paso fuera de la bomba (no hay que salir de la luz).
+  F.closeBomb();
+  F.G.p.x = bomb.x + F.BOMB_REARM + 2;
+  F.G.p.y = bomb.y;
+  F.tickBomb(0.016);
+  F.G.p.x = bomb.x;
+  F.tickBomb(0.016);
+  assert.equal(bomb.open, true, 'un paso fuera y vuelve a abrirse');
+  assert.ok(F.BOMB_REARM < 70);
 });
 
 test('bomba: cable equivocado resta 8 s y no pierde progreso', () => {
