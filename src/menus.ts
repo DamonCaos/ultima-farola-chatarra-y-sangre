@@ -1,7 +1,7 @@
 // Pantallas de menú que no son de una partida concreta: ajustes.
 import { legacyInfo } from './eternal';
 import { REC, type SfxName, applyVolumes, loadRecordings, sfx, soundsRecorded } from './audio';
-import { type MusicPreview, type Sting, musicPreview, sting } from './music';
+import { type MusicPreview, type Sting, musicPreview, previewTrack, sting } from './music';
 import { OPTS, saveOpts } from './settings';
 import { screen, tapMadeSound } from './sprites';
 import {
@@ -249,7 +249,8 @@ export function soundTestScreen(back: () => void, playing = '') {
 /* Probar música: cada pieza en sus tres intensidades, los golpes
    musicales y el ambiente de cada acto, sin tener que llegar a ellos
    jugando. Mientras se está aquí manda lo elegido; al salir vuelve lo
-   que toque según la partida. */
+   que toque según la partida. Con la música grabada, dice qué pista
+   suena, y «Tipo de sonido» cambia a la generada para compararlas. */
 const MUSIC_TEST: [string, MusicPreview][] = [
   ['tema del menú', { act: 0, heat: 0, boss: false }],
   ['la calle, tranquila', { act: 1, heat: 0.2, boss: false }],
@@ -261,6 +262,7 @@ const MUSIC_TEST: [string, MusicPreview][] = [
   ['el infierno, tranquilo', { act: 3, heat: 0.2, boss: false }],
   ['el infierno, con la horda encima', { act: 3, heat: 0.95, boss: false }],
   ['el infierno, contra el Devorador', { act: 3, heat: 0.95, boss: true }],
+  ['el taller, entre oleadas', { act: 1, heat: 0, boss: false, rest: true }],
 ];
 const STING_TEST: [Sting, string][] = [
   ['wave', 'empieza la oleada'],
@@ -278,6 +280,13 @@ const AMB_TEST: [string, MusicPreview][] = [
 ];
 const musicAt = [0, 0, 0];
 let musicPiece: MusicPreview = MUSIC_TEST[0][1];
+let musicSaid: (() => string) | null = null; // lo que suena, rehecho al cambiar de tipo
+
+/* Una pieza y, si suena grabada, la pista. */
+function pieceLine(i: number) {
+  const t = previewTrack(MUSIC_TEST[i][1]);
+  return MUSIC_TEST[i][0] + (t ? ' (' + t + ')' : '');
+}
 
 export function musicTestScreen(back: () => void, playing = '') {
   const leave = () => {
@@ -291,6 +300,7 @@ export function musicTestScreen(back: () => void, playing = '') {
     count: number,
     label: (i: number) => string,
     act: (i: number) => void,
+    said = label,
   ): MenuOption => [
     ['Pieza', 'Golpes musicales', 'Ambiente'][g] + ' · siguiente: ' + label(musicAt[g]),
     () => {
@@ -298,7 +308,8 @@ export function musicTestScreen(back: () => void, playing = '') {
       musicAt[g] = (i + 1) % count;
       act(i);
       tapMadeSound();
-      musicTestScreen(back, label(i));
+      musicSaid = () => said(i);
+      musicTestScreen(back, said(i));
     },
   ];
   screen(
@@ -317,6 +328,7 @@ export function musicTestScreen(back: () => void, playing = '') {
         MUSIC_TEST.length,
         (i) => MUSIC_TEST[i][0],
         (i) => musicPreview((musicPiece = MUSIC_TEST[i][1])),
+        pieceLine,
       ),
       next(
         1,
@@ -334,6 +346,14 @@ export function musicTestScreen(back: () => void, playing = '') {
         (i) => AMB_TEST[i][0],
         (i) => musicPreview(AMB_TEST[i][1]),
       ),
+      [
+        'Tipo de sonido · ' + recLabel() + ': toca para cambiar',
+        () => {
+          flipRec();
+          musicTestScreen(back, musicSaid && playing ? musicSaid() : '');
+        },
+        'aux',
+      ],
       ['Volver · a la música del juego', leave, 'aux'],
     ],
   );
