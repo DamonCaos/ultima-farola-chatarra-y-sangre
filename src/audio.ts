@@ -128,6 +128,7 @@ interface SoundOpts {
   bus?: Channel;
   prio?: Prio;
   duck?: number;
+  vol?: number; // multiplica todas las capas (para nivelar sin tocar sus proporciones)
   voices?: number;
   gap?: number;
   vary?: number;
@@ -135,6 +136,7 @@ interface SoundOpts {
 
 function def(layers: Layer[], o: SoundOpts = {}): Sound {
   const voices = o.voices ?? 2;
+  if (o.vol) layers = layers.map((l) => ({ ...l, v: l.v * o.vol }));
   return {
     bus: o.bus ?? 'sfx',
     layers,
@@ -152,7 +154,11 @@ function def(layers: Layer[], o: SoundOpts = {}): Sound {
 /* ===== Catálogo =====
    Los números son tono (Hz), duración (s), forma de onda y volumen.
    Lo frecuente va con prioridad 0; lo que avisa de algo serio, con 2.
-   duck agacha lo frecuente mientras suena (jefes, explosiones). */
+   duck agacha lo frecuente mientras suena (jefes, explosiones).
+   Nivelado midiendo cada efecto renderizado (OfflineAudioContext) y
+   con un paso alto de 300 Hz, como el altavoz de un móvil: lo que solo
+   tenía graves (la farola que se apaga, el latido, el impacto) lleva
+   ahora algo de medios para que se oiga sin cascos. */
 export const SFX = {
   // Disparos: uno por kit y el de siempre para las variantes clásicas.
   shot: def(
@@ -162,7 +168,7 @@ export const SFX = {
   // Piromante: chasquido cálido con chisporroteo.
   shotFire: def(
     [noise(0.09, 0.06, 1400), glide(180, 0.4, 0.08, 'sawtooth', 0.02), noise(0.03, 0.02, 5000, 'highpass')],
-    { voices: 4, gap: 0.04, prio: 0, vary: 0.05 },
+    { voices: 4, gap: 0.04, prio: 0, vary: 0.05, vol: 1.7 },
   ),
   // Bobina: chispazo eléctrico con zumbido.
   shotCoil: def(
@@ -171,7 +177,7 @@ export const SFX = {
       noise(0.05, 0.05, 3000, 'bandpass', 0, 0, 4),
       tone(90, 0.04, 'sawtooth', 0.02),
     ],
-    { voices: 4, gap: 0.04, prio: 0, vary: 0.05 },
+    { voices: 4, gap: 0.04, prio: 0, vary: 0.05, vol: 1.35 },
   ),
   // Chatarrero: golpe metálico, con armónicos que no casan (chapa).
   shotScrap: def(
@@ -181,20 +187,21 @@ export const SFX = {
       noise(0.07, 0.05, 1000),
       sweep(200, 0.05, 'square', 0.014),
     ],
-    { voices: 4, gap: 0.04, prio: 0, vary: 0.05 },
+    { voices: 4, gap: 0.04, prio: 0, vary: 0.05, vol: 1.4 },
   ),
   // Farolero: destello limpio y brillante.
   shotLamp: def(
     [glide(1500, 0.4, 0.07, 'sine', 0.03), noise(0.04, 0.03, 3800, 'highpass'), noise(0.07, 0.035, 800)],
-    { voices: 4, gap: 0.04, prio: 0, vary: 0.04 },
+    { voices: 4, gap: 0.04, prio: 0, vary: 0.04, vol: 0.9 },
   ),
 
   // Impactos y bajas
-  zHit: def([noise(0.07, 0.05, 600), glide(140, 0.5, 0.06, 'sine', 0.04)], {
+  zHit: def([noise(0.07, 0.06, 1100), glide(220, 0.5, 0.06, 'triangle', 0.04)], {
     voices: 3,
     gap: 0.045,
     prio: 0,
     vary: 0.15,
+    vol: 1.3,
   }),
   crit: def(
     [
@@ -202,18 +209,27 @@ export const SFX = {
       tone(1600, 0.03, 'square', 0.015),
       glide(180, 0.33, 0.08, 'sine', 0.05),
     ],
-    { voices: 2, gap: 0.06, vary: 0.08 },
+    { voices: 2, gap: 0.06, vary: 0.08, vol: 1.4 },
   ),
-  kill: def([sweep(110, 0.12, 'sawtooth', 0.04), noise(0.16, 0.1, 520)], { voices: 4, gap: 0.03, prio: 0 }),
+  kill: def(
+    [sweep(110, 0.12, 'sawtooth', 0.04), noise(0.16, 0.1, 520), noise(0.1, 0.09, 1400, 'bandpass', 0, 0, 1)],
+    { voices: 4, gap: 0.03, prio: 0 },
+  ),
   killBig: def(
-    [sweep(80, 0.2, 'sawtooth', 0.05), noise(0.28, 0.13, 380), glide(70, 0.5, 0.3, 'sine', 0.09)],
-    { gap: 0.05, vary: 0.06 },
+    [
+      sweep(80, 0.2, 'sawtooth', 0.05),
+      noise(0.28, 0.13, 380),
+      glide(70, 0.5, 0.3, 'sine', 0.09),
+      noise(0.2, 0.06, 1000, 'bandpass', 0, 0, 1),
+    ],
+    { gap: 0.05, vary: 0.06, vol: 1.4 },
   ),
   killSpit: def([noise(0.2, 0.1, 900, 'bandpass', 0, 0, 2), glide(300, 0.3, 0.15, 'triangle', 0.04)], {
     voices: 3,
     gap: 0.04,
     prio: 0,
     vary: 0.1,
+    vol: 1.25,
   }),
   killDimmer: def(
     [
@@ -222,7 +238,7 @@ export const SFX = {
       noise(0.12, 0.03, 6000, 'highpass'),
       sweep(110, 0.12, 'sawtooth', 0.03),
     ],
-    { gap: 0.05, vary: 0.05 },
+    { gap: 0.05, vary: 0.05, vol: 0.7 },
   ),
   boom: def([noise(0.45, 0.22, 900), tone(55, 0.4, 'sine', 0.12)], { voices: 3, gap: 0.05, duck: 0.25 }),
 
@@ -250,6 +266,7 @@ export const SFX = {
       gap: 0.5,
       prio: 0,
       vary: 0.1,
+      vol: 0.8,
     },
   ),
   whisper: def(
@@ -258,19 +275,20 @@ export const SFX = {
       glide(880, 0.75, 1, 'sine', 0.012, 0, 0.4),
       glide(1320, 0.75, 1, 'sine', 0.008, 0, 0.4),
     ],
-    { voices: 1, gap: 0.8, prio: 0, vary: 0.06 },
+    { voices: 1, gap: 0.8, prio: 0, vary: 0.06, vol: 0.45 },
   ),
   emerge: def(
     [
       noise(0.6, 0.12, 260, 'lowpass', 0, 0.05),
       glide(60, 0.66, 0.5, 'sine', 0.08),
-      noise(0.25, 0.03, 1500, 'bandpass', 0.1, 0, 1),
+      noise(0.25, 0.06, 1500, 'bandpass', 0.1, 0, 1),
     ],
     { gap: 0.12, vary: 0.1 },
   ),
   spit: def([glide(220, 2.4, 0.08, 'triangle', 0.04), noise(0.12, 0.06, 1200, 'bandpass', 0, 0, 2)], {
     gap: 0.08,
     vary: 0.1,
+    vol: 1.7,
   }),
   acidHit: def(
     [
@@ -278,7 +296,7 @@ export const SFX = {
       noise(0.15, 0.06, 900, 'bandpass', 0, 0, 2),
       glide(300, 0.4, 0.1, 'square', 0.015),
     ],
-    { voices: 1, gap: 0.2, prio: 2 },
+    { voices: 1, gap: 0.2, prio: 2, vol: 0.7 },
   ),
   dimmerDrain: def(
     [
@@ -286,25 +304,25 @@ export const SFX = {
       glide(440, 0.5, 0.7, 'sine', 0.03, 0, 0.1),
       noise(0.6, 0.02, 2000, 'bandpass', 0, 0, 6),
     ],
-    { voices: 1, gap: 0.6 },
+    { voices: 1, gap: 0.6, vol: 0.55 },
   ),
 
   // Jugador
   hurt: def(
-    [noise(0.14, 0.12, 900), glide(220, 0.5, 0.12, 'square', 0.03), glide(120, 0.5, 0.16, 'sine', 0.08)],
+    [noise(0.14, 0.18, 1400), glide(220, 0.5, 0.12, 'square', 0.05), glide(120, 0.5, 0.16, 'sine', 0.08)],
     { voices: 1, gap: 0.25, prio: 2, vary: 0.08 },
   ),
   heart: def(
     [
-      tone(58, 0.12, 'triangle', 0.14, 0, 0.01),
-      noise(0.06, 0.04, 400),
-      tone(52, 0.14, 'triangle', 0.1, 0.16, 0.01),
-      noise(0.06, 0.03, 380, 'lowpass', 0.16),
+      glide(150, 0.4, 0.12, 'sine', 0.2),
+      noise(0.05, 0.06, 600, 'bandpass', 0, 0, 1.2),
+      glide(130, 0.4, 0.14, 'sine', 0.15, 0.16),
+      noise(0.05, 0.045, 550, 'bandpass', 0.16, 0, 1.2),
     ],
     { voices: 1, gap: 0.4, prio: 2 },
   ),
   dash: def([sweep(600, 0.15, 'triangle', 0.08), noise(0.15, 0.04, 1800, 'bandpass', 0, 0.03, 1)]),
-  death: def([sweep(70, 0.6, 'sine', 0.15), noise(0.8, 0.08, 600), glide(160, 0.25, 0.9, 'sawtooth', 0.04)], {
+  death: def([sweep(70, 0.6, 'sine', 0.15), noise(0.8, 0.14, 900), glide(160, 0.25, 0.9, 'sawtooth', 0.07)], {
     voices: 1,
     prio: 2,
     duck: 0.6,
@@ -313,7 +331,7 @@ export const SFX = {
   powerBomb: def([sweep(70, 0.6, 'sawtooth', 0.2), noise(0.6, 0.12, 700)], { voices: 1, prio: 2, duck: 0.5 }),
   rescue: def([sweep(440, 0.2, 'triangle', 0.1)]),
   flankWarn: def([sweep(320, 0.18, 'square', 0.06)], { prio: 2 }),
-  flankIn: def([sweep(150, 0.22, 'sawtooth', 0.07)], { prio: 2, duck: 0.2 }),
+  flankIn: def([sweep(150, 0.22, 'sawtooth', 0.07)], { prio: 2, duck: 0.2, vol: 1.5 }),
 
   // Oleadas
   waveStart: def(
@@ -331,21 +349,25 @@ export const SFX = {
       noise(1.6, 0.06, 400, 'lowpass', 0, 0.5),
       tone(196, 1.4, 'sine', 0.04, 0.4, 0.2),
     ],
-    { voices: 1, prio: 2, duck: 0.4 },
+    { voices: 1, prio: 2, duck: 0.4, vol: 1.4 },
   ),
   waveClear: def(
     [tone(523, 0.35, 'sine', 0.06), tone(659, 0.35, 'sine', 0.05, 0.1), tone(784, 0.6, 'sine', 0.05, 0.2)],
-    { voices: 1, prio: 2 },
+    { voices: 1, prio: 2, vol: 0.55 },
   ),
 
   // Expedición: kits, farola y encuentros
   scrap: def([sweep(840, 0.07, 'triangle', 0.03)], { voices: 3, gap: 0.03, vary: 240 / 840, prio: 0 }),
-  chain: def([sweep(140, 0.14, 'triangle', 0.09), noise(0.18, 0.06, 1100)]),
+  chain: def([sweep(140, 0.14, 'triangle', 0.09), noise(0.18, 0.09, 1600)]),
   discharge: def([sweep(540, 0.17, 'triangle', 0.11), noise(0.2, 0.05, 2600, 'bandpass', 0, 0, 3)], {
     duck: 0.2,
   }),
   droneOver: def([sweep(770, 0.16, 'triangle', 0.11)]),
-  acidSplash: def([sweep(125, 0.18, 'triangle', 0.05)], { voices: 3, gap: 0.03, prio: 0 }),
+  acidSplash: def([sweep(125, 0.18, 'triangle', 0.05), noise(0.16, 0.1, 1000, 'bandpass', 0, 0, 1.5)], {
+    voices: 3,
+    gap: 0.03,
+    prio: 1,
+  }),
   revive: def([sweep(660, 0.35, 'triangle', 0.13), glide(330, 2, 0.6, 'sine', 0.06, 0.1, 0.1)], {
     voices: 1,
     prio: 2,
@@ -365,7 +387,14 @@ export const SFX = {
   ),
   caravanSafe: def([sweep(660, 0.3, 'triangle', 0.12)], { voices: 1, prio: 2 }),
   caravanLost: def([sweep(90, 0.4, 'sawtooth', 0.12)], { voices: 1, prio: 2 }),
-  lampOut: def([sweep(90, 0.36, 'sine', 0.09)], { voices: 1, prio: 2 }),
+  lampOut: def(
+    [
+      sweep(90, 0.36, 'sine', 0.09),
+      glide(520, 0.25, 0.5, 'triangle', 0.06),
+      noise(0.3, 0.04, 1500, 'bandpass', 0, 0, 2),
+    ],
+    { voices: 1, prio: 2 },
+  ),
   fuseFound: def([sweep(690, 0.14, 'triangle', 0.11)], { voices: 1, prio: 2 }),
   lampFix: def([sweep(460, 0.34, 'triangle', 0.12)], { voices: 1, prio: 2 }),
   relayDone: def([sweep(540, 0.36, 'triangle', 0.13)], { voices: 1, prio: 2 }),
@@ -374,12 +403,16 @@ export const SFX = {
   // Bomba
   bombOpen: def([tone(880, 0.09, 'square', 0.05)], { voices: 1, prio: 2 }),
   bombCut: def([tone(520, 0.12, 'triangle', 0.09)], { prio: 2 }),
-  bombWrong: def([tone(160, 0.25, 'sawtooth', 0.11)], { voices: 1, prio: 2 }),
+  bombWrong: def([tone(160, 0.25, 'sawtooth', 0.11)], { voices: 1, prio: 2, vol: 1.4 }),
   bombDefused: def(
     [tone(660, 0.16, 'triangle', 0.11), tone(880, 0.22, 'triangle', 0.11), tone(1320, 0.3, 'triangle', 0.09)],
     { voices: 1, prio: 2 },
   ),
-  bombBlast: def([noise(0.7, 0.3, 700), tone(55, 0.7, 'sine', 0.18)], { voices: 1, prio: 2, duck: 0.8 }),
+  bombBlast: def([noise(0.7, 0.3, 700), tone(55, 0.7, 'sine', 0.18), noise(0.5, 0.1, 1500)], {
+    voices: 1,
+    prio: 2,
+    duck: 0.8,
+  }),
   bombTick: def([tone(980, 0.06, 'square', 0.04)], { voices: 1, prio: 2 }),
   flashNote: def([tone(392, 0.22, 'sine', 0.07)], { prio: 2 }),
 
@@ -447,15 +480,16 @@ export const SFX = {
       noise(0.8, 0.03, 2500, 'bandpass', 0, 0.3, 2),
       sweep(70, 0.9, 'sawtooth', 0.08),
     ],
-    { voices: 1, prio: 2, duck: 0.4 },
+    { voices: 1, prio: 2, duck: 0.4, vol: 0.7 },
   ),
   gardenerRootsWind: def([sweep(110, 0.5, 'sawtooth', 0.1), noise(0.6, 0.08, 250, 'lowpass', 0, 0.3)], {
     voices: 1,
     prio: 2,
+    vol: 1.25,
   }),
   gardenerRoots: def(
     [sweep(70, 0.4, 'sawtooth', 0.15), noise(0.35, 0.15, 900), noise(0.2, 0.05, 1800, 'bandpass', 0, 0, 1)],
-    { voices: 1, prio: 2, duck: 0.4 },
+    { voices: 1, prio: 2, duck: 0.4, vol: 1.25 },
   ),
   gardenerSnipWind: def(
     [
@@ -471,7 +505,7 @@ export const SFX = {
       sweep(140, 0.25, 'sawtooth', 0.12),
       noise(0.06, 0.08, 6000, 'highpass'),
     ],
-    { voices: 1, prio: 2, duck: 0.3 },
+    { voices: 1, prio: 2, duck: 0.3, vol: 1.25 },
   ),
   gardenerLungeWind: def(
     [glide(220, 1.9, 0.2, 'square', 0.06), noise(0.2, 0.04, 1200, 'bandpass', 0, 0.1, 1)],
@@ -484,6 +518,7 @@ export const SFX = {
     voices: 1,
     prio: 2,
     duck: 0.2,
+    vol: 1.25,
   }),
   gardenerSeeds: def([sweep(330, 0.15, 'triangle', 0.08), noise(0.1, 0.03, 3000, 'highpass')], { prio: 1 }),
 
@@ -493,13 +528,16 @@ export const SFX = {
     [
       sweep(38, 1.4, 'sawtooth', 0.2),
       glide(76, 0.5, 1.6, 'sawtooth', 0.06, 0, 0.4),
-      noise(1.8, 0.14, 500, 'lowpass', 0, 0.5),
+      noise(1.8, 0.14, 900, 'lowpass', 0, 0.5),
       tone(30, 1.8, 'sine', 0.2, 0, 0.3),
       glide(660, 0.5, 1.5, 'triangle', 0.03, 0.5, 0.3),
+      glide(220, 0.5, 1.4, 'sawtooth', 0.1, 0, 0.25),
     ],
     { voices: 1, prio: 2, duck: 0.7 },
   ),
-  devourerRing: def([sweep(160, 0.25, 'triangle', 0.08), noise(0.3, 0.04, 900, 'bandpass', 0, 0, 3)]),
+  devourerRing: def([sweep(160, 0.25, 'triangle', 0.08), noise(0.3, 0.04, 900, 'bandpass', 0, 0, 3)], {
+    vol: 1.6,
+  }),
   devourerRain: def([sweep(260, 0.3, 'sawtooth', 0.07), noise(0.4, 0.06, 1800)]),
   devourerBurn: def(
     [
@@ -513,8 +551,9 @@ export const SFX = {
     [
       sweep(40, 1.6, 'sawtooth', 0.22),
       glide(220, 0.25, 1.8, 'sine', 0.08, 0, 0.3),
-      noise(1.8, 0.1, 300, 'lowpass', 0, 0.6),
+      noise(1.8, 0.1, 700, 'lowpass', 0, 0.6),
       tone(27.5, 1.8, 'sine', 0.2, 0, 0.4),
+      glide(196, 0.5, 1.6, 'sawtooth', 0.1, 0, 0.35),
     ],
     { voices: 1, prio: 2, duck: 0.7 },
   ),
@@ -529,8 +568,9 @@ export const SFX = {
   devourerMaw: def(
     [
       sweep(70, 1.2, 'sawtooth', 0.16),
-      noise(1.3, 0.12, 400, 'lowpass', 0, 0.3),
+      noise(1.3, 0.12, 800, 'lowpass', 0, 0.3),
       glide(110, 0.5, 1.2, 'sawtooth', 0.05, 0, 0.2),
+      glide(330, 0.5, 1, 'sawtooth', 0.05, 0, 0.3),
     ],
     { voices: 1, prio: 2, duck: 0.5 },
   ),
@@ -538,8 +578,9 @@ export const SFX = {
     [
       sweep(45, 0.6, 'sawtooth', 0.22),
       noise(0.3, 0.2, 1500),
-      noise(0.4, 0.1, 700, 'bandpass', 0, 0, 2),
+      noise(0.4, 0.1, 1000, 'bandpass', 0, 0, 2),
       tone(40, 0.5, 'sine', 0.2),
+      glide(240, 0.4, 0.35, 'sawtooth', 0.1),
     ],
     { voices: 1, prio: 2, duck: 0.7 },
   ),
@@ -731,7 +772,10 @@ function playLayer(ac: AudioContext, L: Layer, pitch: number, gain: number, out:
     const src = ac.createBufferSource(),
       f = ac.createBiquadFilter(),
       freq = L.f * pitch;
+    // En bucle: el búfer dura 0,6 s y empieza en un punto al azar; sin
+    // bucle, las capas largas (rugidos, explosiones) se cortaban antes.
     src.buffer = noiseBuffer(ac);
+    src.loop = true;
     f.type = L.filter;
     if (L.q) f.Q.value = L.q;
     f.frequency.setValueAtTime(freq * (0.9 + rand() * 0.2), at);

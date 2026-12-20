@@ -666,12 +666,13 @@ test('sonido: cada efecto tiene sus voces, su hueco mínimo y hay un tope global
   const ok = names.filter((n) => F.sfx(n)).length;
   assert.equal(ok, F.audioState().max);
   assert.ok(ok < names.length);
-  // Un efecto con capas crea sus nodos y nada más: oscilador + ruido.
+  // Un efecto con capas crea sus nodos y nada más: uno por capa.
   ac.currentTime += 5;
   const osc = log.osc, src = log.src;
   F.sfx('kill');
-  assert.equal(log.osc - osc, 1);
-  assert.equal(log.src - src, 1);
+  const layers = F.SFX.kill.layers;
+  assert.equal(log.osc - osc, layers.filter((l) => l.k === 'osc').length);
+  assert.equal(log.src - src, layers.filter((l) => l.k === 'noise').length);
 });
 
 test('sonido: lo frecuente deja voces libres para lo importante', () => {
@@ -680,11 +681,17 @@ test('sonido: lo frecuente deja voces libres para lo importante', () => {
   const log = fakeAudio(sandbox);
   F.unlockAudio();
   log.ctx.currentTime = 1;
-  // Prioridad 0 (disparos, gruñidos): como mucho 14 a la vez.
+  // Prioridad 0 (disparos, gruñidos): como mucho 14 a la vez, aunque
+  // se toquen todos sin parar durante un segundo.
   const low = Object.keys(F.SFX).filter((n) => F.SFX[n].prio === 0 && F.SFX[n].bus === 'sfx');
-  let n = 0;
-  for (let round = 0; round < 6; round++) for (const name of low) if (F.sfx(name)) n++;
-  assert.equal(n, 14);
+  let most = 0;
+  for (let step = 0; step < 30; step++) {
+    log.ctx.currentTime += 0.031;
+    for (const name of low) F.sfx(name);
+    most = Math.max(most, F.audioState().voices);
+  }
+  assert.equal(most, 14);
+  assert.equal(F.audioState().voices, 14);
   assert.equal(F.sfx('zHit'), false, 'lo frecuente ya no entra');
   // Lo importante sí: el daño y un jefe.
   assert.equal(F.sfx('hurt'), true);
@@ -807,7 +814,7 @@ test('sonido: el daño se oye, con poca vida late y los zombis gruñen', () => {
     p.hp = p.max * life;
     step();
     let n = 0;
-    for (let i = 0; i < 150; i++) if (step().includes(58)) n++;
+    for (let i = 0; i < 150; i++) if (step().some((f) => f > 140 && f < 160)) n++;
     return n;
   };
   assert.equal(beats(0.5), 0, 'con media vida, nada');

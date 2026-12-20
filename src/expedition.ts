@@ -55,7 +55,7 @@ import {
   type RunSave,
 } from './runsave';
 import { IMG, best, ground, next, screen, start, tinted } from './sprites';
-import { sfx } from './audio';
+import { sfx, sfxAt } from './audio';
 import { G, R, REDUCED, S, SIEGE_COUNT, TAU, hud, loadSave, menu, s, storeSave, x } from './state';
 import type {
   Bomb,
@@ -1658,7 +1658,7 @@ export function acidRain(dt: number) {
       }
       for (const z of G.Z) if (Math.hypot(z.x - o.x, z.y - o.y) < o.r) hurt(z, 11);
       blood(o.x, o.y, '#9bff54', 17);
-      sfx('acidSplash');
+      sfxAt('acidSplash', o.x, o.y);
     }
     return o.t > -0.36;
   });
