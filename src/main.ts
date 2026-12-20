@@ -141,7 +141,15 @@ import {
 } from './bosses';
 import { frameSteps, loop } from './render';
 import { OPTS, readOpts, saveOpts } from './settings';
-import { confirmLeave, formatTime, runSummary, settingsScreen, statsLine, volumeLabel } from './menus';
+import {
+  confirmLeave,
+  formatTime,
+  resetScreen,
+  runSummary,
+  settingsScreen,
+  statsLine,
+  volumeLabel,
+} from './menus';
 import { evolutionList, mark, pips, prestigeDamage, prestigeScreen, prestigeView, rank } from './expedition';
 import { MARKS, cleanPrestige, levelNeed, levelOf, rollMarks, runXp, xpForLevel } from './prestige';
 import { BENCH_ESCORT, BENCH_PRESTIGE, benchBudget, benchStart, bossBench, simulatedMarks } from './bench';
@@ -203,6 +211,7 @@ import { BENCH_ESCORT, BENCH_PRESTIGE, benchBudget, benchStart, bossBench, simul
   OPTS,
   saveOpts,
   settingsScreen,
+  resetScreen,
   volumeLabel,
   runSummary,
   statsLine,

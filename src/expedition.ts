@@ -107,8 +107,8 @@ function contractDetail(id: string, detail: string, wave: number) {
 // Noches que hay (ver NIGHTS más abajo). Va antes de rootMeta(), que se
 // ejecuta al cargar el módulo y lo necesita ya definido.
 export const MAX_NIGHT = 5;
-export function rootMeta(): Meta {
-  const base: Meta = {
+function freshMeta(): Meta {
+  return {
     bank: 0,
     best: 0,
     opened: { marks: true, coil: false, drone: false, keeper: false },
@@ -118,6 +118,9 @@ export function rootMeta(): Meta {
     legacy: null,
     prestige: emptyPrestige(),
   };
+}
+export function rootMeta(): Meta {
+  const base = freshMeta();
   const d = loadSave<Meta & Record<string, unknown>>(
     'farolaRogue3',
     null,
@@ -142,6 +145,26 @@ export function rootMeta(): Meta {
 export const META: Meta = rootMeta();
 export function saveR() {
   storeSave('farolaRogue3', META);
+}
+/* Borrar progreso (desde Ajustes, con confirmación): deja el juego
+   como recién instalado. Fichas, potenciadores, kits, récord,
+   victorias, noches, prestigio, la expedición guardada y lo de las
+   variantes clásicas (puntos, tienda y récord). Se quedan los ajustes
+   y el registro de errores, que no son progreso. META y SV se vacían
+   en su sitio porque los demás módulos los tienen importados. */
+export function resetProgress() {
+  Object.assign(META, freshMeta());
+  saveR();
+  dropRun();
+  Object.assign(SV, { pts: 0, n: 0, lv: {} });
+  save();
+  best(0);
+  // Sin noches desbloqueadas, empezar de noche no tiene sentido; y los
+  // avisos de cada mecánica vuelven a salir como la primera vez.
+  G.nightSel = 0;
+  G.taught.clear();
+  pickLater = false;
+  lastGain = { xp: 0, from: 0, to: 0 };
 }
 /* ===== Noches =====
    Escalones de dificultad que se desbloquean al ganar una expedición:

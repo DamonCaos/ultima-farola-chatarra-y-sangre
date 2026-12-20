@@ -231,7 +231,7 @@ Canvas 2D con luz dinámica y contraste de estilos: escenario, farola, caja, roc
 
 ## Ajustes y accesibilidad
 
-Desde el inicio o la pausa: volumen (con silencio), intensidad de la sacudida de cámara y efectos reducidos (menos partículas y destellos). Se guardan en el dispositivo. Los menús se recorren con las flechas y Enter o Espacio, abandonar una partida pide confirmación, la pausa resume tu kit, evoluciones y mejoras, y el final de partida muestra bajas, tiempo y mejor cadena. Las animaciones respetan `prefers-reduced-motion`.
+Desde el inicio o la pausa: volumen (con silencio), intensidad de la sacudida de cámara y efectos reducidos (menos partículas y destellos). Se guardan en el dispositivo. Solo desde el inicio, **Borrar progreso** deja el juego como recién instalado (fichas, potenciadores, kits, récord, victorias, noches, prestigio, la expedición guardada y lo de las variantes clásicas) tras una confirmación que dice lo que se pierde; los ajustes se quedan. Los menús se recorren con las flechas y Enter o Espacio, abandonar una partida pide confirmación, la pausa resume tu kit, evoluciones y mejoras, y el final de partida muestra bajas, tiempo y mejor cadena. Las animaciones respetan `prefers-reduced-motion`.
 
 ## Registro de errores y anti-softlock
 

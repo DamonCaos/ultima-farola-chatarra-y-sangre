@@ -1394,6 +1394,61 @@ const plain = (o) => JSON.parse(JSON.stringify(o));
 const metaWith = (extra) =>
   JSON.stringify({ v: 1, bank: 0, best: 0, wins: 0, nights: 0, opened: { marks: true }, ...extra });
 
+test('ajustes: borrar progreso pide confirmación, lo deja todo a cero y respeta los ajustes', () => {
+  const meta = metaWith({
+    bank: 91,
+    best: 22,
+    wins: 2,
+    nights: 3,
+    opened: { marks: true, coil: true, drone: true },
+    perm: { hide: 2, pockets: 1 },
+    prestige: { xp: 500, marks: { fuerza: 2 } },
+  });
+  const opts = JSON.stringify({ v: 1, vol: 0.25, shake: 0, lite: true });
+  const { sandbox, storage } = loadGame({
+    farolaRogue3: meta,
+    farolaS: JSON.stringify({ v: 1, pts: 300, n: 5, lv: { sp: 2 } }),
+    farola2: JSON.stringify({ v: 1, best: 4200 }),
+    farolaOpts: opts,
+  });
+  const F = sandbox.Farola;
+  F.G.nightSel = 3;
+  F.start('rogue', 0, 'marks', false, 'normal');
+  F.G.runR.scrap = 12;
+  F.storeRun('work');
+  assert.ok(storage.farolaRun1, 'hay una expedición guardada');
+  F.home();
+  const find = (p) => F.menuOptions().find((o) => o[0].startsWith(p));
+  // En la pausa no se ofrece; en el inicio, sí.
+  F.G.state = 'pause';
+  F.settingsScreen(() => {});
+  assert.equal(find('Borrar progreso'), undefined);
+  F.home();
+  F.settingsScreen(F.home);
+  find('Borrar progreso')[1]();
+  assert.ok(F.menuOptions()[0][0].startsWith('No'), 'lo primero es no borrar');
+  F.menuOptions()[0][1]();
+  assert.equal(F.META.bank, 91, 'decir que no no toca nada');
+  find('Borrar progreso')[1]();
+  find('Sí, borrarlo todo')[1]();
+  assert.equal(F.META.bank, 0);
+  assert.equal(F.META.best, 0);
+  assert.equal(F.META.wins, 0);
+  assert.equal(F.META.nights, 0);
+  assert.equal(F.META.opened.coil, false);
+  assert.equal(Object.keys(F.META.perm).length, 0);
+  assert.equal(F.META.prestige.lvl, 0);
+  assert.equal(F.mark('fuerza'), 0);
+  assert.equal(F.G.nightSel, 0, 'la siguiente expedición no empieza de noche');
+  assert.equal(JSON.parse(storage.farolaRogue3).bank, 0, 'guardado');
+  assert.equal(storage.farolaRun1, undefined, 'sin expedición guardada');
+  assert.equal(JSON.parse(storage.farolaS).pts, 0);
+  assert.equal(Object.keys(JSON.parse(storage.farolaS).lv).length, 0);
+  assert.equal(JSON.parse(storage.farola2).best, 0);
+  assert.equal(storage.farolaOpts, opts, 'los ajustes se quedan');
+  assert.ok(F.menuOptions()[0][0].startsWith('Volver al inicio'));
+});
+
 test('eternos: el guardado viejo carga sin potenciadores y los rangos raros se descartan', () => {
   const old = JSON.stringify({ v: 1, bank: 5, best: 7, wins: 1, opened: { marks: true } });
   assert.deepEqual(plain(loadGame({ farolaRogue3: old }).sandbox.Farola.META.perm), {});

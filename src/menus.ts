@@ -2,8 +2,21 @@
 import { legacyInfo } from './eternal';
 import { OPTS, saveOpts } from './settings';
 import { beep, screen } from './sprites';
-import { COMMON, KITS, SPECIAL, evolutionList, fichaMult, pips, rank, perm, legacy } from './expedition';
+import {
+  COMMON,
+  KITS,
+  META,
+  SPECIAL,
+  evolutionList,
+  fichaMult,
+  pips,
+  rank,
+  perm,
+  legacy,
+  resetProgress,
+} from './expedition';
 import { G, menu } from './state';
+import type { MenuOption } from './types';
 
 const VOL_STEPS = [0, 0.25, 0.5, 0.75, 1];
 const SHAKE_STEPS: [number, string][] = [
@@ -56,8 +69,52 @@ export function settingsScreen(back: () => void) {
         settingsScreen(back);
       },
     ],
+    // Solo desde el inicio: a media partida, en la pausa, no se ofrece.
+    ...(G.state === 'menu'
+      ? [
+          [
+            'Borrar progreso · empezar de cero (los ajustes se quedan)',
+            () => resetScreen(back),
+            'aux',
+          ] as MenuOption,
+        ]
+      : []),
     ['Volver', back, 'aux'],
   ]);
+}
+
+const count = (n: number, one: string, many: string) => n + ' ' + (n === 1 ? one : many);
+/* Confirmación de borrar progreso: dice lo que se pierde con sus
+   números y deja «No» como primera opción. */
+export function resetScreen(back: () => void) {
+  const P = META.prestige,
+    perms = Object.values(META.perm).reduce((a, b) => a + b, 0),
+    kits = Object.values(META.opened).filter(Boolean).length - 1;
+  screen(
+    '¿Borrar todo el progreso?',
+    'Se pierde para siempre: ' +
+      count(META.bank, 'ficha', 'fichas') +
+      ', ' +
+      count(perms, 'rango', 'rangos') +
+      ' de potenciadores eternos, ' +
+      count(kits, 'kit desbloqueado', 'kits desbloqueados') +
+      ', el prestigio (nivel ' +
+      P.lvl +
+      '), el récord, las victorias y las noches, la expedición guardada y los puntos de las variantes clásicas. Los ajustes se quedan. No se puede deshacer.',
+    [
+      ['No, volver', () => settingsScreen(back)],
+      [
+        'Sí, borrarlo todo',
+        () => {
+          resetProgress();
+          screen('Progreso borrado', 'Empiezas de cero, como la primera vez. Suerte ahí fuera.', [
+            ['Volver al inicio', back],
+          ]);
+        },
+        'aux',
+      ],
+    ],
+  );
 }
 
 /* Línea de estadísticas del final de partida. */

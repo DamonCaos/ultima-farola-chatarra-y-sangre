@@ -47,6 +47,7 @@ npm run format        # prettier sobre src/ (format:check para comprobar)
 - El guardado (`loadSave`/`storeSave`, `SAVE_V`) está versionado, con validación y migración, y los tests lo cubren. No romper la compatibilidad.
 - La expedición en curso se guarda aparte (`runsave.ts`, clave `farolaRun1`) en cada parada entre oleadas: taller (`'work'`), evoluciones (`'evo'`) y doble o nada (`'bonus'`). `validRunSave` lo valida entero; un campo nuevo de `Run` que deba sobrevivir a una recarga va en `runSnapshot`, `validRunSave` y `applyRunSave`. `payRogue` y empezar otra expedición la borran (`dropRun`).
 - Progresión entre expediciones en `META` (clave `farolaRogue3`): `META.perm` (potenciadores eternos, id → rango), `META.prestige` (experiencia, nivel, mejoras por elegir, oferta y mejoras elegidas) y `META.legacy` (legado pendiente de guardados viejos). Sus datos están en `eternal.ts` y `prestige.ts`, que no importan nada porque `rootMeta()` los usa al cargar el módulo (mismo motivo por el que `MAX_NIGHT` va antes de `rootMeta`).
+- «Borrar progreso» (Ajustes, solo desde el inicio, con `resetScreen`) llama a `resetProgress()`: vacía `META` y `SV` en su sitio (otros módulos los tienen importados), borra la expedición guardada y el récord clásico (`farola2`) y pone `G.nightSel` a 0. No toca los ajustes (`farolaOpts`) ni el registro (`farolaLog`). Un guardado nuevo debe entrar ahí también.
 
 ### Dibujo: ActorSpec y capas
 
