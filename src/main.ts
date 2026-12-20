@@ -451,7 +451,25 @@ function domFallback() {
   requestAnimationFrame(loop);
 }
 
+/* Letra de los títulos: Big Shoulders Display Black (SIL OFL 1.1,
+   public/assets/fonts/OFL.txt), solo el subconjunto latino. Se carga
+   con FontFace y una ruta relativa a la página, como los sprites: una
+   url() en el CSS la resolvería Vite contra el script, que como módulo
+   no tiene currentScript, y acabaría en la raíz. Si no llega, los
+   títulos siguen con la del sistema. */
+function loadTitleFont() {
+  if (typeof FontFace != 'function' || !document.fonts) return;
+  const f = new FontFace('Big Shoulders', 'url(assets/fonts/big-shoulders-display-900.woff2)', {
+    weight: '900',
+    display: 'swap',
+    unicodeRange: 'U+0000-00FF,U+2000-206F',
+  });
+  document.fonts.add(f);
+  f.load().catch(() => {});
+}
+
 installErrorCapture();
+loadTitleFont();
 listenForUnlock();
 size();
 home();

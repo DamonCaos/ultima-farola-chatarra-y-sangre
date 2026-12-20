@@ -28,8 +28,10 @@ canvas{touch-action:none;position:fixed;inset:0;display:block}
 #menu[data-live] h1{text-shadow:0 0 34px #fc963966,0 6px 36px #fc963955,0 2px 4px #000}
 #menu-bg{width:100%;height:100%;opacity:0;transition:opacity .5s ease;pointer-events:none}
 #menu-bg.on{opacity:1}
-#menu .kicker,#menu-out .kicker{color:#8fcfdc;font:750 11px/1.5 system-ui;letter-spacing:.28em;text-transform:uppercase}
-h1{font:900 clamp(2.5rem,11vw,5.25rem)/.92 system-ui;letter-spacing:-.035em;text-shadow:0 0 34px #fc963955,0 6px 36px #fc963948;margin:2px 0 6px;color:var(--l)}
+#menu .kicker,#menu-out .kicker{color:#8fcfdc;font:750 11px/1.3 system-ui;letter-spacing:.28em;text-transform:uppercase}
+/* Títulos con Big Shoulders Display Black (main.ts la carga); mientras
+   llega, o si falla, la del sistema. */
+h1{font:900 clamp(2.8rem,12.4vw,6rem)/.86 'Big Shoulders',system-ui,sans-serif;letter-spacing:.01em;text-shadow:0 0 34px #fc963955,0 6px 36px #fc963948;margin:2px 0 6px;color:var(--l)}
 #menu p,#menu-out p{font-size:clamp(.85rem,3.8vw,1rem);line-height:1.55;max-width:43ch;color:#c9d6e4;margin-bottom:2px;white-space:pre-line;overflow-wrap:anywhere}
 #menu>*,#menu-out>*{grid-column:1/-1}
 #menu>button,#menu-out>button{grid-column:2/4;justify-self:stretch;width:auto}
