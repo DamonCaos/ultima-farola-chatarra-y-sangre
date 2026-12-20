@@ -42,11 +42,13 @@ button .bt{display:block}
 button .bd{display:block;margin-top:3px;font-size:.84em;font-weight:550;line-height:1.35;opacity:.78}
 #menu button{transition:transform .12s ease,background .18s ease,border-color .18s ease,box-shadow .18s ease}
 #menu button:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 8px 24px #0008,0 0 18px #ffca7633}
-/* Entrada de pantalla: fundido y subida escalonados */
-@keyframes menu-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* Entrada de pantalla: fundido y subida escalonados. Sin «to» y sin
+   quedarse al final (backwards): acaban en el valor propio de cada
+   botón, así los bloqueados siguen apagados y el hover aún levanta. */
+@keyframes menu-in{from{opacity:0;transform:translateY(10px)}}
 @keyframes menu-bg{from{opacity:0}to{opacity:1}}
 #menu.enter{animation:menu-bg .28s ease both}
-#menu.enter>*{animation:menu-in .42s cubic-bezier(.2,.8,.2,1) both}
+#menu.enter>*{animation:menu-in .42s cubic-bezier(.2,.8,.2,1) backwards}
 #menu button:disabled .bd,#menu-out button:disabled .bd{opacity:.9}
 /* Aviso emergente: entra con un pequeño zoom */
 @keyframes card-in{from{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:none}}
@@ -57,20 +59,20 @@ button .bd{display:block;margin-top:3px;font-size:.84em;font-weight:550;line-hei
 @keyframes menu-out-fwd{to{opacity:0;transform:translateX(-26px)}}
 @keyframes menu-out-back{to{opacity:0;transform:translateX(26px)}}
 @keyframes menu-out-game{to{opacity:0}}
-@keyframes menu-in-fwd{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
-@keyframes menu-in-back{from{opacity:0;transform:translateX(-26px)}to{opacity:1;transform:none}}
+@keyframes menu-in-fwd{from{opacity:0;transform:translateX(26px)}}
+@keyframes menu-in-back{from{opacity:0;transform:translateX(-26px)}}
 #menu-out{z-index:20;pointer-events:none}
 #menu-out.fwd,#menu-out.back{background:none;animation:menu-out-fwd .16s ease-in both}
 #menu-out.back{animation-name:menu-out-back}
 #menu-out.game{animation:menu-out-game .22s ease-out both}
-#menu.slide>*{animation:menu-in-fwd .3s cubic-bezier(.2,.8,.2,1) both}
+#menu.slide>*{animation:menu-in-fwd .3s cubic-bezier(.2,.8,.2,1) backwards}
 #menu.slide.back>*{animation-name:menu-in-back}
 /* Toque en un botón bloqueado: tiembla */
 @keyframes nope{20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
 @keyframes nope-blink{50%{opacity:.15}}
 #menu button.nope{animation:nope .3s ease both}
 /* Movimiento reducido: sin desplazamientos ni temblores, solo fundidos */
-@keyframes menu-fade{from{opacity:0}to{opacity:1}}
+@keyframes menu-fade{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){button,#hud .track i{transition:none}#hint-modal .hint-card{animation:none}#menu.enter>*,#menu.slide>*,#menu.slide.back>*{animation-name:menu-fade}#menu-out.fwd,#menu-out.back{animation-name:menu-out-game}#menu button.nope{animation-name:nope-blink}}
 
 /* Panel de la bomba: pantalla completa pero el mundo sigue detrás
