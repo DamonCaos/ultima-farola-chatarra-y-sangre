@@ -1,5 +1,5 @@
 import { BOMB_WAVES, bombHandsBusy, bombOpen } from './bomb';
-import { OPTS, audioOut } from './settings';
+import { sfx, unlockAudio } from './audio';
 import { snapCamera, worldSize } from './camera';
 import { confirmLeave, runSummary, settingsScreen } from './menus';
 import { GAIT, frameIndex, lungePose, poseFor, spriteScale } from './anim';
@@ -36,7 +36,7 @@ import { artSize, drawDevourer, drawGardener } from './bossart';
 import { DEVOURER, clearBossFx, eclipseLevel } from './bosses';
 import { dropRun, loadRun, type RunSave } from './runsave';
 import { fadeFromBlack, teachWave } from './render';
-import { CU, G, R, S, SAVE_V, SIEGE_COUNT, TAU, c, db, menu, pz, s, storeSave, xo, xu } from './state';
+import { CU, G, S, SAVE_V, SIEGE_COUNT, TAU, c, db, menu, pz, s, storeSave, xo, xu } from './state';
 import type { BombDrill, GameMode, KitId, Difficulty, MenuOption, Vec, Zombie } from './types';
 
 /* ===== Sprites (assets/sprites) =====
@@ -537,21 +537,6 @@ export function size() {
   snapCamera();
 }
 // El resize lo escuchan engine.ts (Phaser) o el respaldo de main.ts.
-export function beep(f: number, t: number, type: OscillatorType, v: number) {
-  const out = audioOut();
-  if (!G.ac || !out || OPTS.vol <= 0) return;
-  f *= 0.93 + R() * 0.14;
-  const o = G.ac.createOscillator(),
-    g = G.ac.createGain();
-  o.type = type;
-  o.frequency.setValueAtTime(f, G.ac.currentTime);
-  o.frequency.exponentialRampToValueAtTime(f / 3, G.ac.currentTime + t);
-  g.gain.setValueAtTime(v, G.ac.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, G.ac.currentTime + t);
-  o.connect(g).connect(out);
-  o.start();
-  o.stop(G.ac.currentTime + t);
-}
 export function best(v?: number) {
   try {
     if (v != null) {
@@ -726,7 +711,7 @@ export function dash() {
     } else G.score += 25;
   }
   if (G.runR) rogueDash(near);
-  beep(600, 0.15, 'triangle', 0.08);
+  sfx('dash');
 }
 db.onpointerdown = (e) => {
   e.preventDefault();
@@ -768,12 +753,7 @@ export function start(
   G.lastHUD = '';
   G.taught = new Set();
   clearHints();
-  try {
-    G.ac = G.ac || new AudioContext();
-    void G.ac.resume();
-  } catch {
-    /* sin audio */
-  }
+  unlockAudio();
   G.p = {
     x: G.W / 2,
     y: G.H / 2,

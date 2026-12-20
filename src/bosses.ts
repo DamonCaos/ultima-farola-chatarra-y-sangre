@@ -28,7 +28,7 @@ import { hint } from './core';
 import { hurt } from './classic';
 import { lightFloor, loc, zombieHpFor } from './expedition';
 import { OPTS } from './settings';
-import { beep } from './sprites';
+import { sfx } from './audio';
 import { G, R, REDUCED, TAU, x } from './state';
 import type { Zombie } from './types';
 
@@ -299,7 +299,7 @@ export function initActBoss(z: Zombie, act: number) {
     if (G.lamp) G.lamp.energy = Math.max(lightFloor(), G.lamp.energy - 10);
     flashScreen(0.35);
     G.shake = Math.max(G.shake, 14);
-    beep(38, 1.4, 'sawtooth', 0.2);
+    sfx('devourerArrive');
   }
 }
 
@@ -395,7 +395,7 @@ function tickHazards(dt: number) {
     roots.t -= dt;
     if (was > 0 && roots.t <= 0) {
       G.shake = Math.max(G.shake, 9);
-      beep(70, 0.4, 'sawtooth', 0.15);
+      sfx('gardenerRoots');
       for (const k of [-0.38, 0, 0.38]) {
         const a = roots.a + k;
         if (
@@ -442,7 +442,7 @@ function tickGardener(z: Zombie, dt: number, m: Mem) {
     G.shake = Math.max(G.shake, 12);
     flashScreen(0.18);
     puff(z.x, z.y - 70, 26, '#ff9ac3cc', 140);
-    beep(220, 0.8, 'triangle', 0.16);
+    sfx('gardenerBloom');
     hint(
       'gardener-bloom',
       'El Jardinero florece',
@@ -465,8 +465,7 @@ function tickGardener(z: Zombie, dt: number, m: Mem) {
           hitPlayer(GARDENER.snipDamage, 12, 120, toP);
         puff(z.x + Math.cos(a) * 70, z.y + Math.sin(a) * 70, 12, '#7fbf5acc', 120);
         G.shake = Math.max(G.shake, 6);
-        beep(900, 0.08, 'square', 0.1);
-        beep(140, 0.25, 'sawtooth', 0.12);
+        sfx('gardenerSnip');
         z.bossState = 'recover';
         z.bossT = 0.45;
         m.a = (m.len > 0 ? GARDENER.lungeCd : GARDENER.snipCd) * (two ? 0.8 : 1);
@@ -486,7 +485,7 @@ function tickGardener(z: Zombie, dt: number, m: Mem) {
         z.bossT = m.len / GARDENER.lungeSpeed;
         z.chargeHit = false;
         G.shake = Math.max(G.shake, 4);
-        beep(180, 0.2, 'sawtooth', 0.1);
+        sfx('gardenerLunge');
       }
       break;
     case 'lunge': {
@@ -529,7 +528,7 @@ function tickGardener(z: Zombie, dt: number, m: Mem) {
             y1: Math.max(30, Math.min(G.H - 30, sy)),
             t: 0,
           });
-        beep(330, 0.15, 'triangle', 0.08);
+        sfx('gardenerSeeds');
         z.bossState = 'idle';
         m.b = two ? GARDENER.sowCd * 0.85 : GARDENER.sowCd;
       }
@@ -546,7 +545,7 @@ function tickGardener(z: Zombie, dt: number, m: Mem) {
         z.bossState = 'exposed';
         z.bossT = GARDENER.exposed;
         G.fx.msg = { t: 1.6, n: '¡JARDINERO ENRAIZADO!', col: '#ffd23b' };
-        beep(190, 0.3, 'triangle', 0.12);
+        sfx('bossExposed');
       }
       break;
     case 'bloom':
@@ -563,19 +562,19 @@ function tickGardener(z: Zombie, dt: number, m: Mem) {
         z.chargeA = toP;
         roots = { x: z.x, y: z.y, a: toP, t: z.bossT, hit: false };
         m.c = GARDENER.rootCd;
-        beep(110, 0.5, 'sawtooth', 0.1);
+        sfx('gardenerRootsWind');
       } else if (m.a <= 0 && dist < GARDENER.snipRange + 40) {
         z.bossState = 'snipwind';
         z.bossT = m.wind = nightmare() ? GARDENER.snipWindNightmare : GARDENER.snipWind;
         z.chargeA = toP;
-        beep(520, 0.12, 'square', 0.07);
+        sfx('gardenerSnipWind');
       } else if (m.a <= 0 && dist < 640) {
         // Zancada: lejos de las tijeras, salta hacia ti.
         z.bossState = 'lungewind';
         z.bossT = m.wind = GARDENER.lungeWind * (nightmare() ? 0.85 : 1);
         z.chargeA = toP;
         m.len = Math.min(GARDENER.lungeMax, dist - GARDENER.lungeStop);
-        beep(300, 0.2, 'square', 0.08);
+        sfx('gardenerLungeWind');
       } else if (m.b <= 0) {
         z.bossState = 'sow';
         z.bossT = 0.55;
@@ -606,7 +605,7 @@ function ring(z: Zombie, m: Mem) {
     fire(z.x, z.y - 30, (i * TAU) / n + m.spin, DEVOURER.orbSpeed);
   }
   m.spin += 0.17;
-  beep(160, 0.25, 'triangle', 0.08);
+  sfx('devourerRing');
 }
 function rain(n: number) {
   for (let i = 0; i < n; i++) {
@@ -618,7 +617,7 @@ function rain(n: number) {
       t: DEVOURER.rainWarn * (nightmare() ? 0.85 : 1) + i * 0.06,
     });
   }
-  beep(260, 0.3, 'sawtooth', 0.07);
+  sfx('devourerRain');
 }
 function choir(n: number) {
   if (G.Z.length >= 36) return;
@@ -651,7 +650,7 @@ function tickDevourer(z: Zombie, dt: number, m: Mem) {
     G.shake = Math.max(G.shake, 14);
     flashScreen(0.25);
     puff(z.x, z.y - 90, 30, '#ff7a2acc', 160);
-    beep(50, 1, 'sawtooth', 0.2);
+    sfx('devourerBurn');
     hint(
       'devourer-fire',
       'El Devorador arde',
@@ -667,7 +666,7 @@ function tickDevourer(z: Zombie, dt: number, m: Mem) {
     G.fx.msg = { t: 2.4, n: '¡ECLIPSE!', col: '#d8c4ff' };
     G.shake = Math.max(G.shake, 16);
     flashScreen(0.4);
-    beep(40, 1.6, 'sawtooth', 0.22);
+    sfx('devourerEclipse');
     hint(
       'devourer-eclipse',
       'Eclipse',
@@ -734,7 +733,7 @@ function tickDevourer(z: Zombie, dt: number, m: Mem) {
         G.fx.msg = { t: 1.6, n: '¡SUELTA LA LUZ!', col: '#ffd23b' };
         G.shake = Math.max(G.shake, 10);
         puff(z.x, z.y - 90, 16, '#fff0c0cc', 130);
-        beep(300, 0.3, 'triangle', 0.13);
+        sfx('devourerRelease');
       }
       break;
     case 'stagger': {
@@ -765,7 +764,7 @@ function tickDevourer(z: Zombie, dt: number, m: Mem) {
         z.bossT = DEVOURER.mawTime * (nightmare() ? 0.88 : 1);
         m.e = 99;
         G.fx.msg = { t: 1.3, n: '¡ABRE LAS FAUCES!', col: '#ff6a5a' };
-        beep(70, 1.2, 'sawtooth', 0.16);
+        sfx('devourerMaw');
       }
       break;
     }
@@ -782,7 +781,7 @@ function tickDevourer(z: Zombie, dt: number, m: Mem) {
         G.shake = Math.max(G.shake, 12);
         flashScreen(0.12);
         puff(z.x, z.y - 40, 20, '#c9b8ffcc', 150);
-        beep(45, 0.6, 'sawtooth', 0.22);
+        sfx('devourerBite');
         z.bossState = 'exposed';
         z.bossT = DEVOURER.biteExposed;
       }
@@ -853,8 +852,7 @@ export function actBossDown(z: Zombie) {
   G.shake = Math.max(G.shake, 18);
   flashScreen(0.6);
   G.fx.msg = { t: 3, n: 'EL DEVORADOR CAE', col: '#fff0c0' };
-  beep(30, 2, 'sawtooth', 0.22);
-  beep(660, 1.6, 'triangle', 0.12);
+  sfx('devourerDown');
 }
 
 /* ---------- Dibujo ---------- */

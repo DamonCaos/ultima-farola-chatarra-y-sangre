@@ -560,15 +560,159 @@ test('torreta y clones apuntan al zombi vivo más cercano', () => {
 test('ajustes: valores por defecto, guardado y datos corruptos', () => {
   const { sandbox, storage } = loadGame();
   const F = sandbox.window.Farola;
-  assert.deepEqual({ ...F.readOpts() }, { vol: 0.75, shake: 1, lite: false });
-  F.OPTS.vol = 0.25; F.OPTS.shake = 0; F.OPTS.lite = true;
+  assert.deepEqual({ ...F.readOpts() }, { vol: 0.75, shake: 1, lite: false, sfx: 1, ui: 1, music: 1 });
+  F.OPTS.vol = 0.25; F.OPTS.shake = 0; F.OPTS.lite = true; F.OPTS.music = 0.5;
   F.saveOpts();
   const saved = JSON.parse(storage.farolaOpts);
   assert.equal(saved.v, 1);
-  assert.deepEqual({ ...F.readOpts() }, { vol: 0.25, shake: 0, lite: true });
-  const bad = loadGame({ farolaOpts: JSON.stringify({ v: 1, vol: 7, shake: -3 }) });
-  assert.deepEqual({ ...bad.sandbox.Farola.readOpts() }, { vol: 1, shake: 0, lite: false }, 'valores fuera de rango se recortan');
+  assert.deepEqual({ ...F.readOpts() }, { vol: 0.25, shake: 0, lite: true, sfx: 1, ui: 1, music: 0.5 });
+  const bad = loadGame({ farolaOpts: JSON.stringify({ v: 1, vol: 7, shake: -3, sfx: 4, ui: -1, music: 'x' }) });
+  assert.deepEqual(
+    { ...bad.sandbox.Farola.readOpts() },
+    { vol: 1, shake: 0, lite: false, sfx: 1, ui: 0, music: 1 },
+    'valores fuera de rango se recortan; lo que no es un número, a tope',
+  );
+  // Un guardado de antes de los canales los toma a tope y conserva lo suyo.
+  const old = loadGame({ farolaOpts: JSON.stringify({ v: 1, vol: 0.5, shake: 0.5, lite: true }) });
+  assert.deepEqual({ ...old.sandbox.Farola.OPTS }, { vol: 0.5, shake: 0.5, lite: true, sfx: 1, ui: 1, music: 1 });
   assert.equal(F.volumeLabel(0), 'Silencio');
+});
+
+/* AudioContext simulado: cuenta lo que se crea y guarda las
+   ganancias, para probar audio.ts sin navegador. */
+function fakeAudio(sandbox) {
+  const log = { made: 0, osc: 0, src: 0, gains: [], ctx: null };
+  const param = (v = 0) => ({
+    value: v,
+    setValueAtTime(x) { this.value = x; },
+    exponentialRampToValueAtTime() {},
+    setTargetAtTime(x) { this.value = x; },
+  });
+  const node = (extra = {}) => ({ connect: (n) => n, start() {}, stop() {}, ...extra });
+  sandbox.AudioContext = class {
+    constructor() {
+      this.currentTime = 0;
+      this.sampleRate = 8000;
+      this.state = 'suspended';
+      this.destination = node();
+      log.made++;
+      log.ctx = this;
+    }
+    resume() { this.state = 'running'; return Promise.resolve(); }
+    suspend() { this.state = 'suspended'; return Promise.resolve(); }
+    createGain() { const g = node({ gain: param(1) }); log.gains.push(g); return g; }
+    createOscillator() { log.osc++; return node({ frequency: param(), type: '' }); }
+    createBufferSource() { log.src++; return node({ buffer: null }); }
+    createBiquadFilter() { return node({ frequency: param(), type: '' }); }
+    createDynamicsCompressor() { return node({ threshold: param(), ratio: param() }); }
+    createBuffer(_ch, len) { const d = new Float32Array(len); return { sampleRate: 8000, getChannelData: () => d }; }
+  };
+  return log;
+}
+
+test('sonido: sin audio no pasa nada, y con audio no toca el azar de la partida', () => {
+  let calls = 0;
+  const { sandbox } = loadGame({}, { random: () => (calls++, 0.5) });
+  const F = sandbox.Farola;
+  // Sin AudioContext (Node, navegador sin audio): ni error ni sonido.
+  F.unlockAudio();
+  assert.equal(F.sfx('shot'), false);
+  assert.equal(F.audioState().state, 'none');
+  const log = fakeAudio(sandbox);
+  F.unlockAudio();
+  assert.equal(F.audioState().state, 'running');
+  const before = calls;
+  for (const name of Object.keys(F.SFX)) {
+    log.ctx.currentTime += 3;
+    assert.equal(F.sfx(name), true, name + ' suena');
+  }
+  F.sfx('bombCut', 1.5);
+  F.sfx('bombTick', 1240 / 980, 0.07 / 0.04);
+  assert.equal(calls, before, 'el sonido usa su propio azar, no R()');
+  assert.ok(log.osc > 50 && log.src > 3);
+});
+
+test('sonido: cada efecto tiene sus voces, su hueco mínimo y hay un tope global', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  const log = fakeAudio(sandbox);
+  F.unlockAudio();
+  const ac = log.ctx;
+  ac.currentTime = 1;
+  assert.equal(F.sfx('kill'), true);
+  assert.equal(F.sfx('kill'), false, 'dos bajas en el mismo instante: una');
+  // Bajas seguidas: nunca más de 4 a la vez; al acabar, vuelve a haber hueco.
+  let played = 1;
+  for (let i = 1; i < 12; i++) {
+    ac.currentTime = 1 + i * 0.031;
+    if (F.sfx('kill')) played++;
+    assert.ok(F.audioState().voices <= F.SFX.kill.voices);
+  }
+  assert.ok(played < 12 && played >= 6, 'unas suenan y otras se saltan: ' + played);
+  ac.currentTime += 1;
+  assert.equal(F.sfx('kill'), true);
+  // Todo a la vez: el tope global manda.
+  ac.currentTime += 5;
+  const names = Object.keys(F.SFX);
+  const ok = names.filter((n) => F.sfx(n)).length;
+  assert.equal(ok, F.audioState().max);
+  assert.ok(ok < names.length);
+  // Un efecto con capas crea sus nodos y nada más: oscilador + ruido.
+  ac.currentTime += 5;
+  const osc = log.osc, src = log.src;
+  F.sfx('kill');
+  assert.equal(log.osc - osc, 1);
+  assert.equal(log.src - src, 1);
+});
+
+test('sonido: volumen general y por canal', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  const log = fakeAudio(sandbox);
+  F.unlockAudio();
+  const ac = log.ctx;
+  const [master, game, ui, music] = log.gains;
+  assert.equal(master.gain.value, F.OPTS.vol);
+  assert.deepEqual([game.gain.value, ui.gain.value, music.gain.value], [1, 1, 1]);
+  // Silencio general: no se crea nada.
+  F.OPTS.vol = 0;
+  ac.currentTime = 1;
+  const osc = log.osc;
+  assert.equal(F.sfx('shot'), false);
+  assert.equal(log.osc, osc);
+  // Juego en silencio, menús no.
+  F.OPTS.vol = 0.5;
+  F.OPTS.sfx = 0;
+  F.OPTS.music = 0.25;
+  assert.equal(F.sfx('shot'), false);
+  assert.equal(F.sfx('volume'), true);
+  F.applyVolumes();
+  assert.deepEqual([master.gain.value, game.gain.value, ui.gain.value, music.gain.value], [0.5, 0, 1, 0.25]);
+});
+
+test('sonido: se enciende con el primer toque y se calla con la pestaña oculta', () => {
+  const { sandbox, listeners, docListeners } = loadGame();
+  const F = sandbox.Farola;
+  const log = fakeAudio(sandbox);
+  assert.equal(F.audioState().state, 'none', 'nada antes de tocar');
+  for (const fn of listeners.pointerdown) fn({ pointerId: 1, clientX: 0, clientY: 0 });
+  assert.equal(log.made, 1);
+  assert.equal(F.audioState().state, 'running', 'también en los menús');
+  for (const fn of listeners.keydown) fn({ key: 'Shift' });
+  assert.equal(log.made, 1, 'un solo contexto');
+  sandbox.document.hidden = true;
+  for (const fn of docListeners.visibilitychange) fn();
+  assert.equal(F.audioState().state, 'suspended');
+  log.ctx.currentTime = 1;
+  assert.equal(F.sfx('shot'), false, 'oculta, no suena');
+  sandbox.document.hidden = false;
+  for (const fn of docListeners.visibilitychange) fn();
+  assert.equal(F.audioState().state, 'running');
+  // Empezar una partida también lo enciende (el clic del menú).
+  const other = loadGame();
+  const log2 = fakeAudio(other.sandbox);
+  other.sandbox.Farola.start('rogue', 0, 'marks', false, 'normal');
+  assert.equal(log2.made, 1);
 });
 
 test('ajustes: la pantalla rota el volumen y vuelve atrás', () => {

@@ -54,7 +54,8 @@ import {
   storeRun,
   type RunSave,
 } from './runsave';
-import { IMG, beep, best, ground, next, screen, start, tinted } from './sprites';
+import { IMG, best, ground, next, screen, start, tinted } from './sprites';
+import { sfx } from './audio';
 import { G, R, REDUCED, S, SIEGE_COUNT, TAU, hud, loadSave, menu, s, storeSave, x } from './state';
 import type {
   Bomb,
@@ -369,7 +370,7 @@ export function secondWick() {
   G.fx.inv = Math.max(G.fx.inv || 0, 2.5);
   G.flash = Math.max(G.flash, 0.5);
   G.fx.msg = { t: 2.2, n: msg, col: '#ffe08a' };
-  beep(660, 0.35, 'triangle', 0.13);
+  sfx('revive');
   return true;
 }
 /* ===== Legados =====
@@ -1210,7 +1211,7 @@ export function spawnBoss(z: Zombie, act: number) {
   if (act < 3) G.fx.msg = { t: 2.2, n: BOSS_NAMES[act - 1].toUpperCase(), col: '#ff5d4d' };
   G.shake = Math.max(G.shake, 10);
   G.fx.stop = Math.max(G.fx.stop || 0, 0.12);
-  beep(55, 0.7, 'sawtooth', 0.16);
+  sfx('bossArrive');
 }
 export function caravanReward(crossed: boolean) {
   return crossed ? { scrap: 12, fichas: 1 } : { scrap: 8, fichas: 1 };
@@ -1227,7 +1228,7 @@ export function payCaravan(crossed: boolean) {
     n: (crossed ? '¡La caravana ha cruzado!' : 'Caravana a salvo') + ' +' + reward.scrap + ' ⚙ · +1 ficha',
     col: '#ffe08a',
   };
-  beep(660, 0.3, 'triangle', 0.12);
+  sfx('caravanSafe');
 }
 export function rogueClear() {
   const q = G.runR,
@@ -1517,7 +1518,7 @@ export function discharge() {
     G.fx.dcd = Math.max(0.15, G.fx.dcd - killed * 0.35);
   }
   if (targets.length) {
-    beep(540, 0.17, 'triangle', 0.11);
+    sfx('discharge');
     G.fx.msg = { t: 0.9, n: 'Descarga · ' + targets.length + ' alcanzados', col: '#9bffed' };
   }
 }
@@ -1574,7 +1575,7 @@ export function rogueKill(z: Zombie) {
       });
     }
   }
-  if (q.chain === 1 || q.chain % 4 === 0) beep(140, 0.14, 'triangle', 0.09);
+  if (q.chain === 1 || q.chain % 4 === 0) sfx('chain');
 }
 export function dronePoints() {
   const q = G.runR,
@@ -1610,7 +1611,7 @@ export function takeScrap(d: ScrapDrop) {
     q.heatT = 4;
   }
   blood(d.x, d.y, '#ffde8d', 6);
-  beep(840 + R() * 240, 0.07, 'triangle', 0.03);
+  sfx('scrap');
   if (q.motes.length < 25)
     q.motes.push({ x: d.x, y: d.y - 7, t: 0.53, label: '+' + d.val + ' ⚙', scrap: true });
   if (q.kit === 'drone') {
@@ -1620,7 +1621,7 @@ export function takeScrap(d: ScrapDrop) {
       q.meter %= 8;
       q.over = Math.max(q.over, q.ev.swarmDrone ? 6 : 4.2);
       G.fx.msg = { t: 1, n: '¡Dron en sobrecarga!', col: '#e4aeff' };
-      beep(770, 0.16, 'triangle', 0.11);
+      sfx('droneOver');
     }
   }
 }
@@ -1657,7 +1658,7 @@ export function acidRain(dt: number) {
       }
       for (const z of G.Z) if (Math.hypot(z.x - o.x, z.y - o.y) < o.r) hurt(z, 11);
       blood(o.x, o.y, '#9bff54', 17);
-      beep(125, 0.18, 'triangle', 0.05);
+      sfx('acidSplash');
     }
     return o.t > -0.36;
   });
@@ -1779,7 +1780,7 @@ export function tickRogue(dt: number) {
       blood(caravan.x, caravan.y, '#ffb35c', 26);
       G.shake = Math.max(G.shake, 8);
       G.fx.msg = { t: 2.2, n: 'La caravana ha caído', col: '#ff9c76' };
-      beep(90, 0.4, 'sawtooth', 0.12);
+      sfx('caravanLost');
       q.caravan = null;
     }
   }
@@ -2378,7 +2379,7 @@ export function updateLamp(dt: number) {
   if (G.lamp.energy <= 0 && !G.lamp.out) {
     G.lamp.out = true;
     G.fx.msg = { t: 2.4, n: 'La farola se ha apagado', col: '#ff9c83' };
-    beep(90, 0.36, 'sine', 0.09);
+    sfx('lampOut');
   }
 }
 export function interactLamp() {
@@ -2389,7 +2390,7 @@ export function interactLamp() {
     G.lamp.fuse = null;
     G.lamp.carry = true;
     G.fx.msg = { t: 1.55, n: 'Fusible encontrado. Vuelve.', col: '#98f2ff' };
-    beep(690, 0.14, 'triangle', 0.11);
+    sfx('fuseFound');
   }
   if (G.lamp.carry && Math.hypot(l.x - G.p.x, l.y - G.p.y) < 24) {
     G.lamp.installed++;
@@ -2399,7 +2400,7 @@ export function interactLamp() {
     G.p.hp = Math.min(G.p.max, G.p.hp + 28);
     G.fx.inv = Math.max(G.fx.inv || 0, 0.9);
     G.fx.msg = { t: 2, n: G.lamp.installed === 3 ? '¡Luz estable!' : 'Farola recargada', col: '#ffca76' };
-    beep(460, 0.34, 'triangle', 0.12);
+    sfx('lampFix');
     placeFuse();
   }
 }

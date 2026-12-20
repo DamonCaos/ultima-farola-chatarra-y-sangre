@@ -102,7 +102,6 @@ export interface GameStateShape {
   flash: number;
   last: number;
   now: number;
-  ac: AudioContext | null;
   joy: Joy | null;
   keys: Record<string, number>;
   runR: Run | null;
@@ -151,7 +150,6 @@ export const G: GameStateShape = {
   flash: 0,
   last: 0,
   now: 0,
-  ac: null,
   joy: null,
   keys: {},
   runR: null,

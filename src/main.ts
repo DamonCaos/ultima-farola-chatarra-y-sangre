@@ -157,6 +157,7 @@ import {
 } from './bosses';
 import { frameSteps, loop } from './render';
 import { OPTS, readOpts, saveOpts } from './settings';
+import { SFX, applyVolumes, audioState, listenForUnlock, sfx, unlockAudio } from './audio';
 import {
   confirmLeave,
   formatTime,
@@ -235,6 +236,11 @@ import {
   readOpts,
   OPTS,
   saveOpts,
+  SFX,
+  sfx,
+  unlockAudio,
+  applyVolumes,
+  audioState,
   settingsScreen,
   resetScreen,
   volumeLabel,
@@ -412,6 +418,7 @@ function domFallback() {
 }
 
 installErrorCapture();
+listenForUnlock();
 size();
 home();
 if (!bootPhaser()) domFallback();

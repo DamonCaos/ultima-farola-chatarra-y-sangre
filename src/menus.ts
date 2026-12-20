@@ -1,7 +1,8 @@
 // Pantallas de menú que no son de una partida concreta: ajustes.
 import { legacyInfo } from './eternal';
+import { applyVolumes, sfx } from './audio';
 import { OPTS, saveOpts } from './settings';
-import { beep, screen } from './sprites';
+import { screen } from './sprites';
 import {
   COMMON,
   KITS,
@@ -45,7 +46,8 @@ export function settingsScreen(back: () => void) {
       () => {
         OPTS.vol = nextOf(VOL_STEPS, OPTS.vol) ?? 0.75;
         saveOpts();
-        beep(660, 0.12, 'triangle', 0.1);
+        applyVolumes();
+        sfx('volume');
         settingsScreen(back);
       },
     ],

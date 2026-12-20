@@ -1,9 +1,10 @@
-import { OPTS, sfxBoom, sfxKill } from './settings';
+import { sfx } from './audio';
+import { OPTS } from './settings';
 import { fx, fxOn } from './fxbus';
 import { BOSS_FURY } from './boss';
 import { hint, siege, siegeEntry } from './core';
 import { home, prestigeDamage, rank, rogueEnemy, rogueKill } from './expedition';
-import { beep, playerMuzzle, screen } from './sprites';
+import { playerMuzzle, screen } from './sprites';
 import { G, R, SIEGE_COUNT, TAU, loadSave, menu, s, storeSave } from './state';
 import type { MenuOption, ShopItem, ClassicSave, Vec, Zombie } from './types';
 
@@ -201,12 +202,12 @@ export function shop() {
 export function take(k: string) {
   const [n, col, t] = PW[k];
   G.fx.msg = { t: 1.6, n, col };
-  beep(900, 0.25, 'triangle', 0.1);
+  sfx('power');
   if (k == 'bomba') {
     G.flash = 0.5;
     G.shake = 16;
     G.Z.forEach((z) => hurt(z, z.boss ? 200 : 9999));
-    beep(70, 0.6, 'sawtooth', 0.2);
+    sfx('powerBomb');
   } else if (k == 'empuje') {
     G.flash = 0.25;
     G.Z.forEach((z) => {
@@ -313,18 +314,17 @@ export function hurt(z: Zombie, d: number, crit = false) {
       G.fx.stop = Math.max(G.fx.stop || 0, 0.18);
       G.shake = Math.max(G.shake, 12);
       G.flash = Math.max(G.flash, 0.25);
-      beep(60, 0.5, 'sawtooth', 0.18);
+      sfx('bossDown');
     }
     G.score += Math.round(z.r);
     if (G.p.vamp) G.p.hp = Math.min(G.p.max, G.p.hp + G.p.vamp);
     splat(z.x, z.y + z.r * 0.6, z.r * 1.1, z.hitA ?? R() * TAU);
     blood(z.x, z.y - z.r * 1.1, '#8e0f19', 8, z.hitA);
     blood(z.x, z.y - z.r * 1.1, z.col, 3);
-    beep(110, 0.12, 'sawtooth', 0.04);
-    sfxKill();
+    sfx('kill');
     if (G.p.boom && R() < 0.25 * G.p.boom) {
       blood(z.x, z.y, '#ff9a2e', 25);
-      sfxBoom();
+      sfx('boom');
       if (fxOn()) fx({ t: 'punch', k: 0.03 });
       G.Z.forEach((o) => {
         if (Math.hypot(o.x - z.x, o.y - z.y) < 75) hurt(o, 20 + G.wave * 5);

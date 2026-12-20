@@ -15,6 +15,7 @@ export function bundleCode() {
 export function loadGame(storage = {}, { dpr = 1, width = 1280, height = 800, random = null } = {}) {
   const elements = {};
   const listeners = {};
+  const docListeners = {};
   const transforms = [];
   const gradient = { addColorStop() {} };
   const ctx = new Proxy(
@@ -80,7 +81,9 @@ export function loadGame(storage = {}, { dpr = 1, width = 1280, height = 800, ra
       getElementById: (id) => (elements[id] ??= makeElement()),
       createElement: () => makeElement(),
       createTextNode: (text) => ({ textContent: text }),
-      addEventListener() {},
+      addEventListener: (type, fn) => {
+        (docListeners[type] ??= []).push(fn);
+      },
     },
   };
   sandbox.window = sandbox;
@@ -93,5 +96,5 @@ export function loadGame(storage = {}, { dpr = 1, width = 1280, height = 800, ra
     vm.runInContext('Math.random = __random;', sandbox);
   }
   vm.runInContext(bundleCode(), sandbox, { filename: 'dist bundle' });
-  return { sandbox, elements, storage, listeners, transforms };
+  return { sandbox, elements, storage, listeners, docListeners, transforms };
 }

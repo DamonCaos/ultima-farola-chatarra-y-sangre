@@ -16,7 +16,7 @@
 // juego: pausa explícita (bloqueada con el panel abierto), avisos
 // emergentes de primera vez y pestaña oculta.
 import { fx, fxOn } from './fxbus';
-import { OPTS, audioOut, noise } from './settings';
+import { sfx } from './audio';
 import { G, R, REDUCED } from './state';
 import type { Bomb, BombPuzzle, BombRule, BombRuleKind } from './types';
 
@@ -399,23 +399,6 @@ export function threatLevel(dist: number): 0 | 1 | 2 {
   return dist < 110 ? 2 : dist < 240 ? 1 : 0;
 }
 
-/* Pitido propio por el bus de audio común (settings.ts), sin
-   pasar por beep() de sprites.ts para no crear otro ciclo de
-   imports: bomb.ts solo depende de state, settings y fxbus. */
-function tone(freq: number, dur: number, type: OscillatorType, vol: number) {
-  const out = audioOut();
-  if (!G.ac || !out || OPTS.vol <= 0) return;
-  const o = G.ac.createOscillator(),
-    g = G.ac.createGain();
-  o.type = type;
-  o.frequency.setValueAtTime(freq, G.ac.currentTime);
-  g.gain.setValueAtTime(vol, G.ac.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, G.ac.currentTime + dur);
-  o.connect(g).connect(out);
-  o.start();
-  o.stop(G.ac.currentTime + dur);
-}
-
 /* ===== Panel de cables (DOM, identidad ámbar/noche) =====
    Se crea una vez, como el modal de avisos de state.ts, y se
    muestra/oculta. No es un modal del juego: el estado sigue en
@@ -625,7 +608,7 @@ export function openBomb() {
   buildPanel(bomb);
   paintPanel(bomb);
   panel.hidden = false;
-  tone(880, 0.09, 'square', 0.05);
+  sfx('bombOpen');
 }
 
 /* Salir a luchar: el progreso (bomb.cut) y el reloj quedan como
@@ -653,7 +636,7 @@ export function cutWire(i: number): 'ok' | 'error' | 'done' | 'none' {
   if (!bomb || !bomb.open) return 'none';
   if (bomb.order[bomb.cut] === i) {
     bomb.cut++;
-    tone(520 + bomb.cut * 140, 0.12, 'triangle', 0.09);
+    sfx('bombCut', (520 + bomb.cut * 140) / 520);
     if (bomb.cut >= bomb.order.length) {
       defuseBomb();
       return 'done';
@@ -664,7 +647,7 @@ export function cutWire(i: number): 'ok' | 'error' | 'done' | 'none' {
   }
   bomb.t = Math.max(0, bomb.t - BOMB_ERROR_PENALTY);
   feedback.textContent = '✗ ¡Cable equivocado! −' + BOMB_ERROR_PENALTY + ' s';
-  tone(160, 0.25, 'sawtooth', 0.11);
+  sfx('bombWrong');
   if (!REDUCED) {
     card.className = 'bomb-card';
     void card.offsetWidth;
@@ -697,9 +680,7 @@ export function defuseBomb() {
       ' · luz al máximo',
     col: '#ffe08a',
   };
-  tone(660, 0.16, 'triangle', 0.11);
-  tone(880, 0.22, 'triangle', 0.11);
-  tone(1320, 0.3, 'triangle', 0.09);
+  sfx('bombDefused');
 }
 
 /* Explosión: castiga sin terminar la partida. Daño fuerte con
@@ -720,8 +701,7 @@ export function explodeBomb() {
   G.shake = Math.max(G.shake, 16);
   G.flash = Math.max(G.flash, 0.4);
   G.fx.msg = { t: 2.6, n: '💥 ¡La bomba ha explotado! La farola titubea…', col: '#ff9c76' };
-  noise(0.7, 0.3, 700);
-  tone(55, 0.7, 'sine', 0.18);
+  sfx('bombBlast');
   if (fxOn()) fx({ t: 'punch', k: 0.05 });
   for (let i = 0; i < 42; i++) {
     const a = R() * Math.PI * 2,
@@ -756,7 +736,7 @@ export function tickBomb(dt: number, lampSeen = true) {
       const i = flashIndex(bomb);
       if (i >= 0 && i !== bomb.flashI) {
         bomb.flashI = i;
-        tone(FLASH_NOTES[bomb.order[i]], 0.22, 'sine', 0.07);
+        sfx('flashNote', FLASH_NOTES[bomb.order[i]] / FLASH_NOTES[0]);
       }
       if (bomb.flashT >= flashLength(bomb)) {
         bomb.flashT = -1;
@@ -768,7 +748,7 @@ export function tickBomb(dt: number, lampSeen = true) {
   bomb.beepT -= dt;
   if (bomb.beepT <= 0 && bomb.t > 0) {
     bomb.beepT = bomb.t > 30 ? 2 : bomb.t > 15 ? 1 : bomb.t > 7 ? 0.5 : 0.25;
-    tone(bomb.t <= 7 ? 1240 : 980, 0.06, 'square', bomb.t <= 15 ? 0.07 : 0.04);
+    sfx('bombTick', bomb.t <= 7 ? 1240 / 980 : 1, bomb.t <= 15 ? 0.07 / 0.04 : 1);
   }
   const dist = Math.hypot(G.p.x - bomb.x, G.p.y - bomb.y);
   if (!bomb.open) {

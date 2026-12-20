@@ -1,7 +1,7 @@
 import { bombBlocksWaveClear, bombHandsBusy } from './bomb';
 import { inView } from './camera';
 import { fx, fxOn } from './fxbus';
-import { sfxBoom, sfxShot } from './settings';
+import { sfx } from './audio';
 import { tickAnim } from './anim';
 import { fury, tickBoss } from './boss';
 import { bossHolds, dawnPending, playerSpeedMult, tickActBoss } from './bosses';
@@ -22,7 +22,7 @@ import {
   updateLamp,
   win,
 } from './expedition';
-import { beep, next, playerMuzzle, screen } from './sprites';
+import { next, playerMuzzle, screen } from './sprites';
 import { DAWN, G, R, TAU } from './state';
 import type { Bullet, Zombie } from './types';
 
@@ -70,7 +70,7 @@ function rescueZombie(z: Zombie, reason: string) {
   z.anchorHp = z.hp;
   z.rescueT = 6;
   blood(z.x, z.y, '#7f8fff', 16);
-  beep(440, 0.2, 'triangle', 0.1);
+  sfx('rescue');
   G.fx.msg = { t: 1.6, n: 'Un zombi atascado vuelve a la arena', col: '#aebaff' };
   logEvent(
     'softlock',
@@ -269,7 +269,7 @@ export function update(dt: number) {
       }
       G.fx.flank = null;
       G.shake = Math.max(G.shake, 4);
-      beep(150, 0.22, 'sawtooth', 0.07);
+      sfx('flankIn');
     }
   }
   G.spawnT -= dt;
@@ -292,7 +292,7 @@ export function update(dt: number) {
         n: 2 + Math.floor(Math.min(G.wave, 15) / 3) + (G.runR.diff === 'pesadilla' ? 1 : 0),
       };
       G.fx.msg = { t: 1.1, n: '¡Entran por los flancos!', col: '#ff9c76' };
-      beep(320, 0.18, 'square', 0.06);
+      sfx('flankWarn');
     }
   }
   /* Goteo de la bomba: si los refuerzos se acabaron y la bomba
@@ -359,8 +359,7 @@ export function update(dt: number) {
           G.fx.fuego > 0 || (G.p.gren && ++G.p.n % Math.max(2, 9 - G.p.gren) == 0),
           m,
         );
-      beep(220, 0.07, 'square', 0.025);
-      sfxShot();
+      sfx('shot');
       if (fxOn()) fx({ t: 'shot', x: m.x, y: m.y, a: G.p.a });
     }
   }
@@ -572,7 +571,7 @@ export function update(dt: number) {
       }
       if (b.boom) {
         blood(b.x, b.y, '#ff9a2e', 14);
-        sfxBoom();
+        sfx('boom');
         if (fxOn()) fx({ t: 'punch', k: 0.02 });
         G.shake = 4;
         G.Z.forEach((o) => {

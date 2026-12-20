@@ -2,7 +2,8 @@ import { hideBombPanel } from './bomb';
 import { statsLine } from './menus';
 import { SV, save } from './classic';
 import { home, lampRadius, loc, placeFuse, rogueFail, secondWick } from './expedition';
-import { beep, best, play, screen, start } from './sprites';
+import { best, play, screen, start } from './sprites';
+import { sfx } from './audio';
 import { G, R, RELAY_TIME, TAU, hintModal, hintOk, hintText, hintTitle, hud, x } from './state';
 
 // Núcleo: encuentros especiales (apagón y asedio), derrota y dibujo
@@ -155,7 +156,7 @@ export function tickEncounter(dt: number) {
       b.clock = 0;
       b.progress = 0;
       G.score += 60;
-      beep(540, 0.36, 'triangle', 0.13);
+      sfx('relayDone');
       G.fx.inv = Math.max(0.65, G.fx.inv || 0);
       G.flash = 0.15;
       if (blackout()) {
@@ -179,7 +180,7 @@ export function tickEncounter(dt: number) {
         g.hp = Math.min(100, g.hp + 35);
         g.spare = 0;
         g.repair = 0;
-        beep(520, 0.32, 'triangle', 0.12);
+        sfx('repair');
         G.fx.msg = { t: 1.9, n: 'Farola reparada +35', col: '#ffca76' };
       }
     } else g.repair = 0;
@@ -210,7 +211,7 @@ export function lose() {
   hideBombPanel();
   G.flash = Math.max(G.flash, 0.35);
   G.shake = Math.max(G.shake, 14);
-  beep(70, 0.6, 'sine', 0.15);
+  sfx('death');
   if (G.runR) {
     rogueFail();
     return;
