@@ -12,7 +12,8 @@
 // El bot no es una persona: decide cada «reflejos» segundos (0,22 por
 // defecto, un jugador corriente en el móvil), ve todo el mapa, esquiva
 // con la esquiva cuando algo le toca, recoge chatarra y orbes si no hay
-// zombis cerca, vuelve a la farola, desactiva la bomba cable a cable y
+// zombis cerca, vuelve a la farola, desactiva las bombas pensando sus
+// enigmas (informa de cada una: enigma, resultado y tiempo sobrante) y
 // compra en el taller lo que haría alguien sin mucha estrategia: base y
 // kit primero, evolución cuando le llega. Sirve para comparar cambios
 // de balance entre sí, no como verdad absoluta.
@@ -114,7 +115,8 @@ function handleMenu(F, rand, log) {
 
 /* ===== Una expedición ===== */
 function playRun(F, rand) {
-  const log = { contracts: [], hpLost: {}, bossT: {} };
+  const log = { contracts: [], hpLost: {}, bossT: {}, bombs: [] };
+  let bomb = null;
   resetBot();
   F.start('rogue', 0, KIT, false, 'normal');
   let t = 0,
@@ -138,6 +140,13 @@ function playRun(F, rand) {
       }
       steer(F);
       F.update(DT);
+      // Cada bomba: oleada, enigma, si se desactivó y cuánto sobró.
+      const now = F.bombActive();
+      if (bomb && now !== bomb)
+        log.bombs.push(
+          `o${F.G.wave} ${bomb.puzzle} ${/desactivada/.test(F.G.fx.msg?.n || '') ? 'ok ' + Math.ceil(bomb.t) + ' s' : 'BUM'}`,
+        );
+      bomb = now;
       F.G.modal = null;
       F.G.modalQ = [];
       t += DT;
@@ -232,6 +241,7 @@ for (let s = SEED0; s < SEED0 + SEEDS; s++) {
         Object.entries(res.log.bossT)
           .map(([w, t]) => ` · jefe o${w}: ${t.toFixed(0)} s, ${(res.log.hpLost[w] || 0).toFixed(2)} vidas`)
           .join('') +
+        (res.log.bombs.length ? ' · bombas: ' + res.log.bombs.join(', ') : '') +
         (res.log.stuck ? ' · ATASCO: ' + res.log.stuck : '') +
         (VERBOSE
           ? ` · vida perdida ${lostTop} · ${JSON.stringify(res.lvl)} · ${res.log.contracts.join(' ')}`

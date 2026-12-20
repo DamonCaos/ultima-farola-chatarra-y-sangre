@@ -2,7 +2,8 @@
 // reflejos de móvil. Decide cada «reflejos» segundos, ve todo el mapa,
 // esquiva con la esquiva cuando algo le va a tocar o un jefe le va a
 // pegar, recoge chatarra y orbes si no hay zombis cerca, completa
-// relés y asedios, desactiva la bomba cable a cable y, contra los
+// relés y asedios, desactiva la bomba (pensando cada enigma como una
+// persona: no corta nada hasta haberlo «resuelto») y, contra los
 // jefes, guarda distancia y se aparta de cargas, conos, raíces,
 // fuego, orbes y fauces. Lo usan expedicion.mjs y jefes.mjs.
 export const DT = 1 / 60;
@@ -21,6 +22,13 @@ export function mulberry32(a) {
 let clock = 0,
   cutT = 0,
   REACT = 0.22;
+/* Lo que tarda en resolver cada enigma de bomba antes del primer
+   corte (bomba de 4 cables, de 5) y entre corte y corte, con el panel
+   abierto: lo pensado no se pierde al salir a luchar. La farola que
+   parpadea no se piensa: hay que haber visto el parpadeo entero. */
+const THINK = { rules: [12, 20], liar: [5, 8], flash: [1.5, 2] };
+const CUT_GAP = { rules: 1.6, liar: 1.2, flash: 1.4 };
+const thought = new WeakMap();
 /* Reflejos del bot (segundos entre decisiones) y reinicio entre partidas. */
 export function setReflexes(r) {
   REACT = r;
@@ -34,16 +42,24 @@ export function steer(F) {
   const G = F.G,
     p = G.p,
     q = G.runR;
-  // Con el panel de la bomba abierto: un cable cada ~1,1 s si no hay
-  // nadie encima; si se acercan, sale a pelear.
+  // Con el panel de la bomba abierto: piensa el enigma y corta cable a
+  // cable si no hay nadie encima; si se acercan, sale a pelear.
   const bomb = F.bombActive();
   if (bomb && bomb.open) {
     if (bomb.threat < 110) {
       F.closeBomb();
       return;
     }
+    // Mientras la farola parpadea, mira; si no llegó a verla, la pide.
+    if (bomb.puzzle === 'flash' && (bomb.flashT >= 0 || (bomb.flashWait && F.replayFlash() !== 'none')))
+      return;
+    const left = thought.has(bomb) ? thought.get(bomb) : THINK[bomb.puzzle][bomb.tier > 0 ? 1 : 0];
+    if (left > 0) {
+      thought.set(bomb, left - DT);
+      return;
+    }
     if ((cutT -= DT) <= 0) {
-      cutT = 1.1;
+      cutT = CUT_GAP[bomb.puzzle];
       F.cutWire(bomb.order[bomb.cut]);
     }
     return;
@@ -160,8 +176,14 @@ export function steer(F) {
     }
     goal = { x: hold.x, y: hold.y, w: 2.2 };
   }
-  if (!goal && bomb && !bomb.open && (bomb.threat > 140 || bomb.t < 18))
-    goal = { x: bomb.x, y: bomb.y, w: 1.6 };
+  // A la bomba; tras salir del panel, primero un paso fuera para que
+  // vuelva a abrirse (BOMB_REARM).
+  if (!goal && bomb && !bomb.open && (bomb.threat > 140 || bomb.t < 18)) {
+    const out = Math.hypot(p.x - bomb.x, p.y - bomb.y) || 1;
+    goal = bomb.armed
+      ? { x: bomb.x, y: bomb.y, w: 1.6 }
+      : { x: bomb.x + ((p.x - bomb.x) / out) * 90, y: bomb.y + ((p.y - bomb.y) / out) * 90, w: 1.6 };
+  }
   if (!goal) {
     let best = 260;
     for (const d of [...q.drops, ...G.D]) {
