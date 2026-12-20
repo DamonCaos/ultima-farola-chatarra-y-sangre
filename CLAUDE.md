@@ -102,12 +102,14 @@ npm run format        # prettier sobre src/ (format:check para comprobar)
   - `bossHolds(z)`: su patrón lo mueve o lo planta; el bucle no lo mueve ni lo gira y la red anti-atascos no se lo lleva. Al morir el Devorador, `dawnPending()` retiene el cierre de la oleada hasta que amanece.
   - El arte (`bossart.ts`) es un lienzo propio como el soldado, redibujado a 30 Hz (`ART_HZ`). Brillos, fuego, orbes y rayos son lienzos de `bake()` estampados con drawImage: nada de degradados ni objetos nuevos por fotograma.
 - Escenario: `th()` da el tema del acto. `ground()` se repinta al empezar cada acto (oleada 11 y 21) y al continuar una partida; el parque y el infierno salen de `scenery.ts` con su propia semilla (no consumen `R()`).
-- `bomb.ts`: la bomba de la oleada 4. Nunca se guarda: `rogueClear` la anula antes del taller.
+- Bombas (`bomb.ts`): en la oleada 4 de los actos I y II (`BOMB_WAVES`, escalón = `bombTier`), pegadas a la farola (`bombSpot` en `expedition.ts`). Nunca se guardan: `rogueClear` las anula antes del taller. Cada una trae un enigma (`PUZZLES`: `rules`, `liar`, `flash`) sin repetir en la expedición (`Run.puzzles`, que sí va en la partida guardada). `bomb.order` es siempre la solución (cables por posición; `faces` dice qué símbolo lleva cada uno) y es lo que leen tests y bot. El panel monta las pistas al abrirse (`buildPanel`) y `paintPanel` solo toca lo que cambia. El parpadeo de `flash` se pinta sobre la farola en `paintRogue` y espera a que se vea (`tickBomb(dt, lampSeen)`).
 - `classic.ts`: variantes clásicas (fusibles, asedio, sin final, tienda), además de `hurt()` y `shoot()`.
 - `core.ts`: encuentros y derrota.
 - Para comprobaciones visuales rápidas: menú «Variantes clásicas» → «Banco de pruebas» → «Asedio» → «Aguantar».
 - Para ver un jefe de acto en el navegador: menú «Banco de jefes», o `Farola.benchStart(1 | 2 | 3)` y el botón «Luchar contra…» del taller.
+- Para ver una bomba: menú «Banco de bombas», o `Farola.drillStart(0 | 1, 'rules' | 'liar' | 'flash' | null)`.
 - Banco de jefes (`bench.ts`): run de práctica con `Run.bench` = acto. Empieza en el taller de la oleada anterior (`start(..., bench)` pone la oleada y el suelo; `benchReady` equipa y abre el taller) y `rogueBegin` saca al jefe con su escolta (`BENCH_ESCORT`), sin tandas por los flancos. No se guarda ni toca la expedición guardada: `storeRun`, `markRevived`, `markRisen` y el `dropRun` de `start()` lo respetan, y `rogueClear`/`rogueFail` acaban en `benchEnd` en vez de cobrar. Lleva el prestigio del jugador o uno simulado (`simulatedMarks`): `mark()` consulta `benchMarks()`, que solo da algo dentro del banco, así que no toca `META`. El equipo «típico» (`benchBudget`) es lo que ha invertido de media el simulador de expediciones al llegar a cada jefe.
+- Banco de bombas (`bench.ts`, `Run.drill`): la oleada 4 con la bomba (`tier`) y el enigma elegidos. Sigue las reglas del banco de jefes (ni se guarda ni paga; los mismos puntos que miran `bench` miran `drill`) y acaba en `drillEnd` al resolverse la bomba (`drill.endT`), al cerrar la oleada o al caer.
 
 ### Tests
 

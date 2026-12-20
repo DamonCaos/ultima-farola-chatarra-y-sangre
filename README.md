@@ -29,7 +29,7 @@ Al final del primer acto, en la oleada 10, manda **El Capataz**, y al bajar del 
 | II   | 11-20   | El parque   | El Jardinero        |
 | III  | 21-30   | El infierno | El Devorador de luz |
 
-Cada acto tiene contratos en sus oleadas 3, 6 y 9 y la caravana en la 8; la bomba sale una sola vez, en la oleada 4. Las dos primeras oleadas de los actos II y III dan un respiro (un 20 % y un 10 % menos de zombis) para que cambiar de escenario no sea un muro. Los jefes van de menos a más: 19.800, 64.500 y 150.000 de vida, y sus golpes pegan ×1,6, ×1,5 y ×2 (el Devorador es el que más muerde: sus fauces quitan 100). Están pensados para el prestigio y calibrados con dos simuladores que juegan con el código real y un bot que esquiva con reflejos de jugador medio en el móvil (decide cada 0,22-0,25 s; ver «Simuladores»). En el banco de jefes, con el equipo típico de una partida, el bot tumba al Capataz 4 de cada 6 veces con prestigio 1, en uno o dos minutos; al Jardinero, 2 de 6 con prestigio 12, en dos o tres; y al Devorador, ninguna de 6 con prestigio 25 y 5 de 6 con prestigio 40, en unos tres minutos. El gigante y el láser, que contra la horda hacen daño según la vida del zombi, contra un jefe hacen un daño fijo: antes lo tumbaban al instante.
+Cada acto tiene contratos en sus oleadas 3, 6 y 9 y la caravana en la 8; las bombas salen en la oleada 4 de los dos primeros actos (la 4 y la 14). Las dos primeras oleadas de los actos II y III dan un respiro (un 20 % y un 10 % menos de zombis) para que cambiar de escenario no sea un muro. Los jefes van de menos a más: 19.800, 64.500 y 150.000 de vida, y sus golpes pegan ×1,6, ×1,5 y ×2 (el Devorador es el que más muerde: sus fauces quitan 100). Están pensados para el prestigio y calibrados con dos simuladores que juegan con el código real y un bot que esquiva con reflejos de jugador medio en el móvil (decide cada 0,22-0,25 s; ver «Simuladores»). En el banco de jefes, con el equipo típico de una partida, el bot tumba al Capataz 4 de cada 6 veces con prestigio 1, en uno o dos minutos; al Jardinero, 2 de 6 con prestigio 12, en dos o tres; y al Devorador, ninguna de 6 con prestigio 25 y 5 de 6 con prestigio 40, en unos tres minutos. El gigante y el láser, que contra la horda hacen daño según la vida del zombi, contra un jefe hacen un daño fijo: antes lo tumbaban al instante.
 
 **Extraer o seguir.** Tras tumbar al Capataz y al Jardinero eliges: **extraer** y cobrar tus fichas (×1 tras el primer acto, ×1,25 tras el segundo) o **seguir** al acto siguiente recuperando 10 de vida. Seguir es arriesgar: si caes después, cobras la mitad. Solo superar la oleada 30 cuenta como victoria: paga ×1,5, sube tu récord y desbloquea la siguiente noche.
 
@@ -39,9 +39,17 @@ Cada acto tiene contratos en sus oleadas 3, 6 y 9 y la caravana en la 8; la bomb
 
 **Banco de jefes.** Desde el inicio puedes luchar contra cualquiera de los tres jefes sin jugar las oleadas de antes. Eliges jefe, kit, dificultad y equipo: el de una partida normal a esas alturas (lo que ha invertido de media el simulador de expediciones al llegar a cada jefe: unas 340 y 640 de chatarra, y casi todo el taller en el acto 3, gastada sobre todo en mejoras base, más una evolución por acto) o todo a tope. Empiezas en el taller de la oleada anterior, donde puedes gastar lo que sobra, y el jefe sale nada más empezar con sus 8 de escolta. Llevas tu prestigio, así que sirve para ver si ya estás listo; para probar un jefe sin jugar tantas vueltas, también puedes simular un prestigio de nivel 10, 20, 30 o 45, con las mejoras repartidas como las elegiría alguien con experiencia (no cambia el tuyo). Es práctica: no da fichas ni experiencia, no cuenta para el récord, no se guarda y no toca tu expedición guardada. Al terminar puedes repetirlo o elegir otro.
 
-## Evento: la bomba (oleada 4)
+**Banco de bombas.** Igual, pero con las bombas: juegas la oleada 4 con el enigma que elijas (un botón por enigma, o al azar) y con la bomba de la calle (4 cables) o la del parque (5 cables), con horda de verdad y el equipo de quien llega ahí (unos 100 de chatarra invertidos), y eliges kit y dificultad. Al resolverla ves los segundos que te sobraron y puedes repetir la misma. Tampoco se guarda, ni paga, ni toca tu expedición guardada.
 
-En la oleada 4 aparece una bomba junto a la farola con 60 s de cuenta atrás (48 en Pesadilla). El reloj **no se pausa nunca** en partida: al acercarte se abre el panel de cables a pantalla completa y el mundo sigue corriendo detrás, con los zombis acercándose y pudiendo dañarte inmóvil (con las manos en los cables no te mueves ni disparas). Corta los 4 cables en el orden de símbolos indicado; equivocarte resta 5 s. Un aviso crece cuando la horda se acerca y el botón «Volver a luchar» siempre está visible: sales, despejas la zona y reentras acercándote de nuevo, con el progreso intacto. La oleada **no termina hasta desactivar la bomba o que explote**, aunque acabes con todos los zombis (si se acaban los refuerzos, entra un goteo lento que no da chatarra ni orbes, para que esperar no sea farmeo). Desactivarla paga 14 de chatarra, 1 ficha y la luz al máximo; si explota, daño fuerte con suelo de vida y la luz cae al mínimo, pero la partida sigue.
+## Evento: las bombas (oleadas 4 y 14)
+
+En la oleada 4 de los dos primeros actos aparece una bomba pegada a la farola, dentro de su luz (en el lado contrario a donde estés, para que el panel no salte nada más aparecer), con 90 s de cuenta atrás (75 en Pesadilla). La de la calle tiene 4 cables; la del parque, 5 cables y un enigma más duro. El reloj **no se pausa nunca** en partida: al acercarte se abre el panel de cables a pantalla completa y el mundo sigue corriendo detrás, con los zombis acercándose y pudiendo dañarte inmóvil (con las manos en los cables no te mueves ni disparas). Equivocarte de cable resta 8 s. Un aviso crece cuando la horda se acerca y el botón «Volver a luchar» siempre está visible: sales, despejas la zona y reentras dando un paso fuera de la bomba y volviendo, con el progreso intacto. La oleada **no termina hasta desactivar la bomba o que explote**, aunque acabes con todos los zombis (si se acaban los refuerzos, entra un goteo lento que no da chatarra ni orbes, para que esperar no sea farmeo). Desactivar la de la calle paga 14 de chatarra y 1 ficha, y la del parque 28 y 2; las dos, la luz al máximo. Si explota, daño fuerte (34 y 50) con suelo de vida y la luz cae al mínimo, pero la partida sigue.
+
+El panel nunca enseña el orden tal cual: cada bomba trae un **enigma** al azar, sin repetir en la misma expedición:
+
+- **Las reglas.** Frases cortas sobre los símbolos («☠ va justo después de ⚙», «✦ no va ni primero ni último», «entre ☾ y ☠ hay justo un cable»…) con las que solo un orden es posible: 3 reglas con 4 cables y 4 con 5. Se generan desde el orden secreto y se comprueba a fuerza bruta que la solución es única y que ninguna regla sobra.
+- **El cable que miente.** La bomba trae el orden escrito, pero dos cables se han intercambiado el símbolo, así que en ellos el color y el símbolo señalan cables distintos. La carcasa dice de cuál fiarse («Fíate del COLOR» o «del SÍMBOLO») y añade un giro: en el orden escrito, al revés, o sin cortar el cable que parpadea (con movimiento reducido, el de borde a rayas). La del parque siempre trae uno de los dos giros difíciles.
+- **La farola parpadea.** La farola enseña el orden símbolo a símbolo, sobre ella, con una nota por cable; el panel solo muestra huecos. El primer parpadeo espera a que la farola esté en pantalla y se anuncia. Desde el panel puedes pedir que parpadee otra vez (la primera es gratis, las demás cuestan 3 s); mientras parpadea, el panel se aparta para dejarla ver.
 
 ## Evento: caravana de chatarra
 
@@ -60,7 +68,7 @@ Modos: expedición de 30 oleadas en tres actos como modo principal, variantes cl
 
 ## Guardar y continuar
 
-La expedición (y el laboratorio) se guarda sola en cada parada entre oleadas: el taller, la tienda de evoluciones y la decisión tras cada jefe (extraer o seguir). Haber elegido seguir también se guarda: salir y continuar no lo deshace. Si cierras la pestaña o el móvil mata el navegador, al volver el inicio ofrece **Continuar expedición** con el kit, la oleada, la dificultad y la noche, y retomas en el mismo punto, con la misma tirada del taller. Desde la pausa puedes **salir y continuar luego** (repetirás la oleada en curso desde su comienzo) o **abandonar la expedición**, que borra la partida guardada. Empezar una expedición nueva con una guardada pide confirmación. Al cobrar o caer se borra la partida guardada. No se guardan los powerups activos ni los orbes del suelo, y la bomba de la oleada 4 nunca llega a guardarse porque la oleada no termina hasta resolverla.
+La expedición (y el laboratorio) se guarda sola en cada parada entre oleadas: el taller, la tienda de evoluciones y la decisión tras cada jefe (extraer o seguir). Haber elegido seguir también se guarda: salir y continuar no lo deshace. Si cierras la pestaña o el móvil mata el navegador, al volver el inicio ofrece **Continuar expedición** con el kit, la oleada, la dificultad y la noche, y retomas en el mismo punto, con la misma tirada del taller. Desde la pausa puedes **salir y continuar luego** (repetirás la oleada en curso desde su comienzo) o **abandonar la expedición**, que borra la partida guardada. Empezar una expedición nueva con una guardada pide confirmación. Al cobrar o caer se borra la partida guardada. No se guardan los powerups activos ni los orbes del suelo, y las bombas nunca llegan a guardarse porque la oleada no termina hasta resolverlas (sí se guarda qué enigmas han salido, para no repetirlos).
 
 ## Taller aleatorio
 
@@ -89,7 +97,7 @@ Escalones de dificultad para la expedición, al estilo de los niveles de ascensi
 2. **Apagadores tempranos:** el Apagador aparece desde la oleada 3.
 3. **Horda espesa:** un 15 % más de zombis en cada oleada.
 4. **Carne dura:** los zombis tienen un 12 % más de vida.
-5. **Reloj corto:** la bomba de la oleada 4 tiene 12 segundos menos.
+5. **Reloj corto:** las bombas tienen 12 segundos menos.
 
 ## Prestigio
 
@@ -165,7 +173,7 @@ npm run sim     # compila y juega expediciones con el bot (simulador)
 
 ### Simuladores
 
-Para equilibrar sin jugar cien partidas, `tools/` tiene dos simuladores que cargan el bundle real de `dist/` (como los tests) y lo juegan con un bot (`tools/bot.mjs`) que decide cada 0,22 s (`--reflejos`): ve todo el mapa, esquiva cuando algo le toca, recoge chatarra y orbes, corta la bomba cable a cable, aguanta en los relés del apagón y repara el poste del asedio. Compra en el taller lo que haría alguien sin mucha estrategia y elige la primera mejora de prestigio que le ofrecen. No es una persona: sirve para comparar cambios entre sí.
+Para equilibrar sin jugar cien partidas, `tools/` tiene dos simuladores que cargan el bundle real de `dist/` (como los tests) y lo juegan con un bot (`tools/bot.mjs`) que decide cada 0,22 s (`--reflejos`): ve todo el mapa, esquiva cuando algo le toca, recoge chatarra y orbes, desactiva las bombas pensando cada enigma lo que tardaría una persona (las reglas, 12 s con 4 cables y 20 con 5; el cable que miente, 5 y 8; la farola, cuando ha visto el parpadeo entero), aguanta en los relés del apagón y repara el poste del asedio. Compra en el taller lo que haría alguien sin mucha estrategia y elige la primera mejora de prestigio que le ofrecen. No es una persona: sirve para comparar cambios entre sí.
 
 ```bash
 npm run build
@@ -183,7 +191,7 @@ src/main.ts           Entrada: estilos, arranque y bucle de respaldo sin Phaser
 src/engine.ts         Escena de Phaser: bucle, entrada, escalado, cámara, sprites
 src/camera.ts         Mundo mayor que la pantalla y cámara que sigue al jugador
 src/input.ts          Teclado y joystick táctil, comunes a Phaser y al respaldo
-src/bomb.ts           La bomba de la oleada 4: reloj sin pausa y panel de cables
+src/bomb.ts           Las bombas: reloj sin pausa, panel de cables y sus tres enigmas
 src/state.ts          Estado compartido tipado (objeto G), DOM y guardado
 src/types.ts          Tipos de entidades: jugador, zombi, farola, run...
 src/core.ts           Encuentros especiales, derrota y escenario
@@ -200,7 +208,7 @@ src/classic.ts        Variantes clásicas: mejoras, powerups y tienda
 src/boss.ts           Segunda fase del Capataz: furia, carga y rugido
 src/bosses.ts         El Jardinero y el Devorador de luz: patrones, peligros y su dibujo
 src/bossart.ts        Arte procedural de esos dos jefes y brillos precocinados
-src/bench.ts          Banco de jefes: práctica contra un jefe sin jugar las oleadas de antes
+src/bench.ts          Bancos de jefes y de bombas: práctica sin jugar las oleadas de antes
 src/scenery.ts        Suelos procedurales del parque y del infierno
 src/loop.ts           Bucle de juego con delta-time y anti-softlock
 src/diag.ts           Registro local de errores y eventos anómalos
