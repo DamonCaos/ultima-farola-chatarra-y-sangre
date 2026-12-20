@@ -114,7 +114,7 @@ export function runSnapshot(pending: RunPending): RunSave {
 
 export function storeRun(pending: RunPending) {
   // El banco de jefes no se guarda: pisaría la expedición guardada.
-  if (!G.runR || !G.p || G.runR.bench) return;
+  if (!G.runR || !G.p || G.runR.bench || G.runR.drill) return;
   storeSave(RUN_KEY, runSnapshot(pending));
 }
 
@@ -210,14 +210,14 @@ export function dropRun() {
    es la del taller anterior: se marca también ahí, para que salir y
    continuar (que repite la oleada) no la devuelva. */
 export function markRevived() {
-  if (G.runR?.bench) return;
+  if (G.runR?.bench || G.runR?.drill) return;
   const s = loadRun();
   if (s && !s.revived) storeSave(RUN_KEY, { ...s, revived: true });
 }
 
 /* Lo mismo para el Fénix del prestigio: cada vez que te levanta. */
 export function markRisen() {
-  if (G.runR?.bench) return;
+  if (G.runR?.bench || G.runR?.drill) return;
   const s = loadRun();
   if (s) storeSave(RUN_KEY, { ...s, rises: G.runR.rises || 0 });
 }

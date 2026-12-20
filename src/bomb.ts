@@ -672,6 +672,7 @@ export function defuseBomb() {
   if (!q?.bomb) return;
   const scrap = BOMB_SCRAP[q.bomb.tier] ?? BOMB_SCRAP[0],
     fichas = BOMB_FICHAS[q.bomb.tier] ?? BOMB_FICHAS[0];
+  if (q.drill) Object.assign(q.drill, { done: 'ok', left: Math.ceil(q.bomb.t), endT: 1.8 });
   q.bomb = null;
   panel.hidden = true;
   q.scrap += scrap;
@@ -701,6 +702,7 @@ export function explodeBomb() {
   const q = G.runR;
   if (!q?.bomb) return;
   const bomb = q.bomb;
+  if (q.drill) Object.assign(q.drill, { done: 'boom', left: 0, endT: 2.2 });
   q.bomb = null;
   panel.hidden = true;
   const blast = BOMB_BLAST_DAMAGE[bomb.tier] ?? BOMB_BLAST_DAMAGE[0],

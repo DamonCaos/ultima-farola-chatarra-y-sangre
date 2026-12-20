@@ -2480,6 +2480,50 @@ test('jefes de acto: la red de seguridad no se lleva al Devorador mientras come 
 
 /* ===== Banco de jefes ===== */
 
+test('banco de bombas: la bomba y el enigma elegidos, sin guardar ni cobrar', () => {
+  const { sandbox, storage, elements } = loadGame();
+  const F = sandbox.Farola;
+  clearedFirstWave(F);
+  const saved = storage[F.RUN_KEY];
+  const bank = F.META.bank;
+  F.home();
+  button(elements, 'Banco de bombas').onclick();
+  // Un botón por enigma; la bomba del parque se elige aparte.
+  for (const k of F.PUZZLES) assert.ok(button(elements, F.PUZZLE_INFO[k][0]), k);
+  button(elements, 'Bomba:').onclick();
+  assert.match(label(button(elements, 'Bomba:')), /la del parque/);
+  button(elements, 'La farola parpadea').onclick();
+  const q = F.G.runR;
+  assert.equal(F.G.state, 'play');
+  assert.equal(F.G.wave, 4);
+  assert.equal(q.drill.tier, 1);
+  assert.equal(q.practice, true);
+  assert.ok(q.invest > 0, 'con el equipo de quien llega ahí');
+  assert.equal(q.bomb.puzzle, 'flash');
+  assert.equal(q.bomb.faces.length, 5);
+  for (let i = 0; i < 20 && F.G.modal; i++) F.confirmHint();
+  // Desactivarla acaba la práctica tras un respiro, sin cobrar.
+  F.G.p.x = q.bomb.x;
+  F.G.p.y = q.bomb.y;
+  F.update(0.02);
+  assert.equal(q.bomb.open, true);
+  for (const w of q.bomb.order) F.cutWire(w);
+  for (let i = 0; i < 200 && F.G.state === 'play'; i++) F.update(0.02);
+  assert.equal(F.G.state, 'royal');
+  assert.match(elements.menu.innerHTML, /La farola parpadea · te han sobrado \d+ s/);
+  assert.equal(F.META.bank, bank, 'sin fichas');
+  assert.equal(storage[F.RUN_KEY], saved, 'la guardada sigue igual');
+  // Repetir: la misma bomba; si explota, también se cuenta.
+  button(elements, 'Repetir').onclick();
+  assert.equal(F.G.runR.drill.tier, 1);
+  assert.equal(F.G.runR.bomb.puzzle, 'flash');
+  F.G.runR.bomb.t = 0.01;
+  for (let i = 0; i < 300 && F.G.state === 'play'; i++) F.update(0.02);
+  assert.equal(F.G.state, 'over');
+  assert.match(elements.menu.innerHTML, /La farola parpadea · se acabó el tiempo/);
+  assert.equal(storage[F.RUN_KEY], saved);
+});
+
 test('banco de jefes: empieza en el taller antes del jefe, con el equipo del acto y sin tocar la guardada', () => {
   const { sandbox, storage, elements } = loadGame();
   const F = sandbox.Farola;

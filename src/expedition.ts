@@ -1,4 +1,4 @@
-import { BENCH_ESCORT, benchEnd, benchMarks, bossBench } from './bench';
+import { BENCH_ESCORT, benchEnd, benchMarks, bombDrill, bossBench, drillEnd } from './bench';
 import {
   BOMB_ERROR_PENALTY,
   PUZZLE_INFO,
@@ -1095,10 +1095,11 @@ export function rogueBegin() {
       'Un carrito cruza la arena soltando chatarra y los zombis lo atacan. Si cruza o sobrevive la oleada, premio de chatarra y fichas.',
     );
   }
-  const tier = bombTier(G.wave);
+  // El banco de bombas trae la elegida; el de jefes, ninguna.
+  const tier = q.drill ? q.drill.tier : bombTier(G.wave);
   if (tier >= 0 && !q.bench) {
     const at = bombSpot();
-    q.bomb = spawnBomb(at.x, at.y, q.diff, tier, q.puzzles || []);
+    q.bomb = spawnBomb(at.x, at.y, q.diff, tier, q.puzzles || [], q.drill?.puzzle || undefined);
     q.puzzles = [...(q.puzzles || []), q.bomb.puzzle];
     const cut = nightBombCut();
     if (cut) q.bomb.t = q.bomb.total = q.bomb.total - cut;
@@ -1233,6 +1234,10 @@ export function rogueClear() {
     active = q.active;
   if (q.bench) {
     benchEnd(true);
+    return;
+  }
+  if (q.drill) {
+    drillEnd();
     return;
   }
   q.scrap += Math.floor(q.drops.reduce((sum, d) => sum + d.val, 0) * 0.15) + 1 + Math.floor(G.wave / 6);
@@ -1382,6 +1387,10 @@ export function rogueFail() {
   // El banco de jefes no paga ni descarta la expedición guardada.
   if (G.runR.bench) {
     benchEnd(false);
+    return;
+  }
+  if (G.runR.drill) {
+    drillEnd();
     return;
   }
   const q = G.runR,
@@ -1708,6 +1717,11 @@ export function tickRogue(dt: number) {
   tickBomb(dt, inView(lamp.x, lamp.y - 90, -30));
   const q = G.runR,
     isDrone = q.kit === 'drone';
+  // Banco de bombas: resuelta la bomba, un respiro y el resultado.
+  if (q.drill?.endT !== undefined && (q.drill.endT -= dt) <= 0) {
+    drillEnd();
+    return;
+  }
   q.chainTime -= dt;
   if (q.heatT > 0 && (q.heatT -= dt) <= 0) q.heat = 0;
   q.over -= dt;
@@ -2260,6 +2274,7 @@ export function home() {
       ['Nueva expedición · ' + CAMPAIGN_WAVES + ' oleadas', fresh(false), saved ? 'aux' : undefined],
       ['Laboratorio · prueba los cuatro kits sin arriesgar nada', fresh(true), 'aux'],
       ['Banco de jefes · lucha contra cualquier jefe sin jugar las oleadas', bossBench, 'aux'],
+      ['Banco de bombas · prueba cada bomba y sus enigmas directamente', bombDrill, 'aux'],
       [
         '✦ Prestigio ' +
           META.prestige.lvl +

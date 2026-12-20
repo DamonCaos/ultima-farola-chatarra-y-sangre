@@ -345,6 +345,16 @@ export interface BombRule {
   a: number;
   b: number;
 }
+/* Banco de bombas (bench.ts): la bomba elegida (escalón y enigma,
+   null = al azar) y cómo acabó: resultado, segundos que sobraron y
+   la cuenta atrás hasta la pantalla final. */
+export interface BombDrill {
+  tier: number;
+  puzzle: BombPuzzle | null;
+  done?: 'ok' | 'boom';
+  left?: number;
+  endT?: number;
+}
 export interface Bomb extends Vec {
   // Escalón: 0 la de la calle (oleada 4), 1 la del parque (oleada 14).
   tier: number;
@@ -386,6 +396,8 @@ export interface Run {
   // Banco de jefes (bench.ts): el acto del jefe; ausente en el resto.
   // Nunca se guarda ni toca la expedición guardada.
   bench?: number;
+  // Banco de bombas (bench.ts); como el de jefes, nunca se guarda.
+  drill?: BombDrill;
   diff: Difficulty;
   bursts: number[];
   bossDone: boolean;

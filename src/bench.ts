@@ -10,14 +10,17 @@
    - saca al jefe con el primer cuerpo de la oleada, seguido de su
      escolta (rogueBegin), y al terminar ofrece repetirlo.
    Lleva tu prestigio (applyPrestige en configureKit), como una
-   expedición de verdad, pero no da experiencia. */
+   expedición de verdad, pero no da experiencia.
+   Aquí vive también el banco de bombas (Run.drill), con las mismas
+   reglas: nada se guarda ni se paga. */
+import { BOMB_WAVES, PUZZLES, PUZZLE_INFO, wireCount } from './bomb';
 import { ACT_WAVES, BOSS_NAMES, romanAct } from './campaign';
 import { statsLine } from './menus';
 import { COMMON, KITS, META, SPECIAL, evolutionList, home, rank, workbench } from './expedition';
 import { MARKS, markMax } from './prestige';
-import { screen, start } from './sprites';
+import { next, screen, start } from './sprites';
 import { G } from './state';
-import type { Difficulty, KitId, MenuOption, Upgrade } from './types';
+import type { BombPuzzle, Difficulty, KitId, MenuOption, Upgrade } from './types';
 
 export type BenchGear = 'typical' | 'full';
 /* Zombis que acompañan al jefe: los que quedan en una oleada de jefe
@@ -115,12 +118,16 @@ function weight(key: string, kit: Upgrade[]) {
    compradas con el presupuesto del acto. «A tope» lo da todo. Lo que
    sobra queda en el taller. No consume R(). */
 export function benchGear(act: number, gear: BenchGear) {
+  const evos = evolutionList();
+  equip(gear === 'full' ? evos.length : act, gear === 'full' ? Infinity : benchBudget(act, G.runR.diff));
+}
+function equip(evoCount: number, budget: number) {
   const q = G.runR,
     evos = evolutionList();
-  evos.slice(0, gear === 'full' ? evos.length : act).forEach(([key]) => (q.ev[key] = true));
+  evos.slice(0, evoCount).forEach(([key]) => (q.ev[key] = true));
   const kit = SPECIAL[q.kit],
     ups = [...kit, ...COMMON.filter((u) => u[0] !== 'pact')];
-  let left = gear === 'full' ? Infinity : benchBudget(act, q.diff);
+  let left = budget;
   for (;;) {
     let best: Upgrade = null,
       bestScore = Infinity;
@@ -140,7 +147,7 @@ export function benchGear(act: number, gear: BenchGear) {
     q.lvl[best[0]] = rank(best[0]) + 1;
     best[5]();
   }
-  q.scrap = gear === 'full' ? 0 : left;
+  q.scrap = budget === Infinity ? 0 : left;
 }
 /* Tras start(): la run ya está en la oleada anterior al jefe. Se
    equipa y se abre el taller, que deja gastar lo que sobra y lleva
@@ -237,6 +244,107 @@ export function benchEnd(won: boolean) {
     [
       ['Repetir · ' + name, () => benchStart(act)],
       ['Elegir otro jefe', bossBench, 'aux'],
+      ['Volver al inicio', home, 'aux'],
+    ],
+  );
+}
+
+/* ===== Banco de bombas =====
+   Como el de jefes, pero con las bombas: la oleada 4 con la bomba que
+   elijas (la de la calle o la del parque) y el enigma que quieras, con
+   la horda de siempre y el equipo de quien llega ahí. Sirve para
+   probar y aprender los enigmas sin jugar hasta la oleada 14. Ni se
+   guarda, ni paga, ni toca la expedición guardada. */
+const drillSel = { tier: 0 };
+/* Chatarra que lleva invertida de media un jugador al llegar a la
+   oleada 4 (simulador de expediciones). */
+const DRILL_SCRAP = 100;
+export function drillStart(tier: number, puzzle: BombPuzzle | null) {
+  simMarks = null;
+  start('rogue', 0, sel.kit, true, G.diffSel, undefined, 0, 0, { tier, puzzle });
+}
+/* Tras start(): la run está en la oleada 3; se equipa y empieza la 4. */
+export function drillReady() {
+  for (const k of [...TAUGHT, ...benchSeen]) G.taught.add(k);
+  equip(0, Math.round(DRILL_SCRAP * (G.runR.diff === 'pesadilla' ? 1.1 : 1)));
+  G.p.hp = G.p.max;
+  next();
+}
+export function bombDrill() {
+  G.state = 'menu';
+  const tier = drillSel.tier,
+    puzzle = (k: BombPuzzle): MenuOption => [
+      PUZZLE_INFO[k][0] + ' · ' + DRILL_BLURB[k],
+      () => drillStart(tier, k),
+    ];
+  screen(
+    'Banco de bombas',
+    'Juega la oleada ' +
+      BOMB_WAVES[0] +
+      ' con la bomba y el enigma que elijas, con zombis de verdad y el equipo de quien llega ahí. Es práctica: no da fichas ni récord y no toca tu expedición guardada.',
+    [
+      ...PUZZLES.map(puzzle),
+      ['Al azar · como en una expedición', () => drillStart(tier, null)],
+      [
+        'Bomba: ' +
+          (tier
+            ? 'la del parque · ' + wireCount(1) + ' cables, la difícil'
+            : 'la de la calle · ' + wireCount(0) + ' cables') +
+          ' — tocar para cambiar',
+        () => {
+          drillSel.tier = tier ? 0 : 1;
+          bombDrill();
+        },
+        'aux',
+      ],
+      [
+        'Kit: ' + KITS[sel.kit].name + ' — tocar para cambiar',
+        () => {
+          const keys = Object.keys(KITS) as KitId[];
+          sel.kit = keys[(keys.indexOf(sel.kit) + 1) % keys.length];
+          bombDrill();
+        },
+        'aux',
+      ],
+      [
+        'Dificultad: ' + (G.diffSel === 'pesadilla' ? 'Pesadilla' : 'Normal') + ' — tocar para cambiar',
+        () => {
+          G.diffSel = G.diffSel === 'pesadilla' ? 'normal' : 'pesadilla';
+          bombDrill();
+        },
+        'aux',
+      ],
+      ['Volver al inicio', home, 'aux'],
+    ],
+  );
+}
+const DRILL_BLURB: Record<BombPuzzle, string> = {
+  rules: 'deduce el orden con unas reglas',
+  liar: 'dos cables mienten; manda la carcasa',
+  flash: 'la farola enseña el orden una vez',
+};
+/* Final de la práctica: al resolverse la bomba (tras un respiro para
+   ver la explosión), al cerrar la oleada o al caer. */
+export function drillEnd() {
+  const q = G.runR,
+    d = q.drill,
+    used = q.puzzles || [],
+    name = PUZZLE_INFO[q.bomb?.puzzle ?? used[used.length - 1] ?? 'rules'][0];
+  G.taught.forEach((k) => benchSeen.add(k));
+  G.state = d.done === 'ok' ? 'royal' : 'over';
+  screen(
+    d.done === 'ok' ? '¡Bomba desactivada!' : d.done === 'boom' ? 'La bomba ha explotado' : 'Has caído',
+    name +
+      (d.done === 'ok'
+        ? ' · te han sobrado ' + d.left + ' s.'
+        : d.done === 'boom'
+          ? ' · se acabó el tiempo.'
+          : ' · los zombis no te dejaron terminar.') +
+      '\n\nBanco de bombas: sin fichas ni récord.\n\n' +
+      statsLine(),
+    [
+      ['Repetir · la misma bomba', () => drillStart(d.tier, d.puzzle)],
+      ['Elegir otra bomba', bombDrill, 'aux'],
       ['Volver al inicio', home, 'aux'],
     ],
   );

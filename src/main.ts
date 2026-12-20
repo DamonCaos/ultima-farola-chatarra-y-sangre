@@ -8,6 +8,7 @@ import {
   BOMB_SCRAP,
   BOMB_WAVES,
   PUZZLES,
+  PUZZLE_INFO,
   bombActive,
   bombBlocksWaveClear,
   bombOpen,
@@ -166,7 +167,16 @@ import {
 } from './menus';
 import { evolutionList, mark, pips, prestigeDamage, prestigeScreen, prestigeView, rank } from './expedition';
 import { MARKS, cleanPrestige, levelNeed, levelOf, rollMarks, runXp, xpForLevel } from './prestige';
-import { BENCH_ESCORT, BENCH_PRESTIGE, benchBudget, benchStart, bossBench, simulatedMarks } from './bench';
+import {
+  BENCH_ESCORT,
+  BENCH_PRESTIGE,
+  benchBudget,
+  benchStart,
+  bombDrill,
+  bossBench,
+  drillStart,
+  simulatedMarks,
+} from './bench';
 
 // Guardado versionado expuesto en window.Farola para los tests de
 // humo, que verifican el build real.
@@ -248,6 +258,7 @@ import { BENCH_ESCORT, BENCH_PRESTIGE, benchBudget, benchStart, bossBench, simul
   BOMB_SCRAP,
   BOMB_FICHAS,
   PUZZLES,
+  PUZZLE_INFO,
   BOMB_REARM,
   BOMB_REPLAY_COST,
   flashIndex,
@@ -352,6 +363,8 @@ import { BENCH_ESCORT, BENCH_PRESTIGE, benchBudget, benchStart, bossBench, simul
   benchBudget,
   benchStart,
   bossBench,
+  bombDrill,
+  drillStart,
   BENCH_PRESTIGE,
   simulatedMarks,
   update,

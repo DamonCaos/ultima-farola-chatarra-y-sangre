@@ -1,4 +1,4 @@
-import { bombOpen } from './bomb';
+import { BOMB_WAVES, bombOpen } from './bomb';
 import { OPTS, audioOut } from './settings';
 import { snapCamera, worldSize } from './camera';
 import { confirmLeave, runSummary, settingsScreen } from './menus';
@@ -30,14 +30,14 @@ import {
   restoreRun,
 } from './expedition';
 import { ACT_NAMES, ACT_WAVES, actOf, romanAct } from './campaign';
-import { benchReady, benchStart } from './bench';
+import { benchReady, benchStart, drillReady, drillStart } from './bench';
 import { HELL_ROCK, hellGround, parkGround } from './scenery';
 import { artSize, drawDevourer, drawGardener } from './bossart';
 import { DEVOURER, clearBossFx, eclipseLevel } from './bosses';
 import { dropRun, loadRun, type RunSave } from './runsave';
 import { fadeFromBlack, teachWave } from './render';
 import { CU, G, R, S, SAVE_V, SIEGE_COUNT, TAU, c, db, menu, pz, s, storeSave, xo, xu } from './state';
-import type { GameMode, KitId, Difficulty, MenuOption, Vec, Zombie } from './types';
+import type { BombDrill, GameMode, KitId, Difficulty, MenuOption, Vec, Zombie } from './types';
 
 /* ===== Sprites (assets/sprites) =====
    Rediseño arcade lateral: escenario, farola, cajas, chatarra y
@@ -641,9 +641,11 @@ export function pauseScreen() {
   const restart = () =>
     G.runR?.bench
       ? benchStart(G.runR.bench)
-      : G.runR
-        ? start('rogue', 0, G.runR.kit, G.runR.practice, G.runR.diff, undefined, G.runR.night)
-        : start(G.mode, G.trial ? G.wave : 0);
+      : G.runR?.drill
+        ? drillStart(G.runR.drill.tier, G.runR.drill.puzzle)
+        : G.runR
+          ? start('rogue', 0, G.runR.kit, G.runR.practice, G.runR.diff, undefined, G.runR.night)
+          : start(G.mode, G.trial ? G.wave : 0);
   screen('Pausa', runSummary(), [
     ['Seguir', play],
     ['Reiniciar', () => confirmLeave(restart, pauseScreen)],
@@ -652,7 +654,7 @@ export function pauseScreen() {
     // En la expedición, si ya hay taller guardado, se puede salir y
     // continuar luego (repitiendo esta oleada) o abandonarla del todo.
     // El banco de jefes no es la expedición guardada: no la ofrece.
-    ...((G.runR && !G.runR.bench && loadRun()
+    ...((G.runR && !G.runR.bench && !G.runR.drill && loadRun()
       ? [
           ['Salir y continuar luego · repetirás esta oleada', home, 'aux'],
           [
@@ -742,16 +744,18 @@ export function start(
   resume?: RunSave,
   nightN: number = 0,
   bench: number = 0,
+  drill: BombDrill | null = null,
 ) {
   // Empezar otra expedición (o reiniciarla) descarta la guardada;
   // continuar la guardada la vuelca al final, en vez de la oleada 1.
   // El banco de jefes (bench.ts) no la toca.
-  if (kind === 'rogue' && !resume && !bench) dropRun();
+  if (kind === 'rogue' && !resume && !bench && !drill) dropRun();
   clearBossFx();
   G.mode = kind;
   G.trial = !!scene;
   G.runR = kind === 'rogue' ? newRun(kit, practice, diff, nightN) : null;
   if (G.runR && bench) G.runR.bench = bench;
+  if (G.runR && drill) G.runR.drill = drill;
   if (G.runR) {
     G.diffSel = G.runR.diff;
     if (!practice) G.nightSel = G.runR.night;
@@ -816,7 +820,7 @@ export function start(
     });
   // El banco empieza en la oleada anterior al jefe: el suelo ya es el
   // de su acto.
-  G.wave = scene ? scene - 1 : bench ? bench * ACT_WAVES - 1 : 0;
+  G.wave = scene ? scene - 1 : bench ? bench * ACT_WAVES - 1 : drill ? BOMB_WAVES[0] - 1 : 0;
   G.score = 0;
   if (scene) {
     G.lamp.installed = scene === 3 ? 1 : 3;
@@ -832,6 +836,7 @@ export function start(
   snapCamera();
   if (resume) restoreRun(resume);
   else if (bench) benchReady();
+  else if (drill) drillReady();
   else next();
 }
 export function next() {
