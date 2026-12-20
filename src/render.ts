@@ -17,6 +17,7 @@ import {
 } from './expedition';
 import { BOSS_NAMES } from './campaign';
 import { update } from './loop';
+import { tickMusic } from './music';
 import {
   CORPSE_TIME,
   IMG,
@@ -924,6 +925,7 @@ export function loop(t: number) {
    Phaser en cada update (engine.ts) o, sin Phaser, loop(). */
 export function tick(frame: number) {
   const fs = frameSteps(frame);
+  tickMusic();
   try {
     let frozen = false;
     for (let i = 0; i < fs.n && G.state == 'play' && !G.modal; i++) {

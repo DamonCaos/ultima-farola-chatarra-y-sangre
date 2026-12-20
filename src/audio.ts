@@ -1025,6 +1025,15 @@ export function sfxAt(name: SfxName, x: number, y: number, pitch = 1, gain = 1):
   return sfx(name, pitch, gain * fall, Math.max(-1, Math.min(1, sx * 2 - 1)));
 }
 
+/* Para la música y el ambiente (music.ts): el contexto si está sonando
+   (si no, null) y la entrada de un canal, ya con su volumen. */
+export function liveCtx(): AudioContext | null {
+  return ctx && ctx.state === 'running' ? ctx : null;
+}
+export function channelIn(ch: Channel): GainNode | null {
+  return buses[ch];
+}
+
 /* El azar del sonido, para lo que decide cuándo suena algo (gruñidos):
    así no se toca R(). */
 export function soundRand() {
