@@ -1,6 +1,7 @@
 // Entrada de teclado y táctil, sin depender de quién la reciba: la
 // escena de Phaser (engine.ts) le pasa sus eventos y, sin Phaser, los
 // escuchadores del DOM de main.ts hacen lo mismo.
+import { sfx } from './audio';
 import { bombOpen } from './bomb';
 import { confirmHint } from './core';
 import { moveMenuFocus } from './menus';
@@ -29,8 +30,10 @@ export function keyDown(e: Key) {
   }
   if ((k == 'p' || k == 'escape') && !bombOpen()) {
     if (e.repeat) return;
-    if (G.state == 'pause') play();
-    else pause();
+    if (G.state == 'pause') {
+      sfx('uiGo');
+      play();
+    } else pause();
   } else if (k == ' ' && G.state == 'play') {
     e.preventDefault?.();
     if (!e.repeat) dash();

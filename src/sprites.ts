@@ -576,17 +576,86 @@ let lastOpts: MenuOption[] = [];
 export function menuOptions() {
   return lastOpts;
 }
+/* Transiciones entre pantallas. La vieja se copia en una capa
+   fantasma (#menu-out) que sale hacia un lado mientras la nueva entra
+   por el otro; al volver al juego, la capa se funde con su fondo.
+   screen() sigue siendo síncrona y los botones, hijos directos de
+   #menu: la capa es solo un dibujo, sin eventos. */
+const ghost = document.createElement('div');
+ghost.id = 'menu-out';
+ghost.setAttribute('aria-hidden', 'true');
+ghost.style.display = 'none';
+document.body.append(ghost);
+let ghostRun = 0;
+function clearGhost() {
+  ghost.style.display = 'none';
+  ghost.className = '';
+  ghost.textContent = '';
+}
+ghost.onanimationend = (e) => {
+  if (e.target === ghost) clearGhost();
+};
+function ghostOut(kind: 'fwd' | 'back' | 'game') {
+  ghost.className = '';
+  ghost.innerHTML = menu.innerHTML;
+  ghost.style.display = 'flex';
+  ghost.scrollTop = menu.scrollTop;
+  void ghost.offsetWidth; // reinicia la animación
+  ghost.className = kind;
+  // Por si la animación no llega a terminar (pestaña oculta).
+  const run = ++ghostRun;
+  if (typeof setTimeout == 'function') setTimeout(() => run === ghostRun && clearGhost(), 800);
+}
+
+/* El toque que está cambiando de pantalla: si va hacia atrás, y si ya
+   ha sonado o animado (un toque puede encadenar varias pantallas).
+   Solo los toques suenan: lo que cambia solo (fin de oleada, derrota)
+   ya tiene su sonido de juego. */
+const BACK = /^(Volver|No, volver|Salir|Guardar y salir)/;
+let tap: { back: boolean; sounded: boolean; moved: boolean } | null = null;
+function tapped(label: string, f: () => void) {
+  return () => {
+    tap = { back: BACK.test(label), sounded: false, moved: false };
+    try {
+      f();
+    } finally {
+      tap = null;
+    }
+  };
+}
+/* Para un botón que toca su propio sonido (la muestra del volumen
+   del juego): así no suena además el del menú. */
+export function tapMadeSound() {
+  if (tap) tap.sounded = true;
+}
+function tapSound(name: 'uiNext' | 'uiBack' | 'uiTap' | 'uiGo') {
+  if (!tap || tap.sounded) return;
+  tap.sounded = true;
+  sfx(name);
+}
+
 export function screen(title: string, text: string, opts: MenuOption[]) {
   lastOpts = opts;
-  // Pantalla nueva: entra con fundido escalonado. Si es la misma que
-  // se refresca (comprar en el taller o la tienda), sin animación.
-  const fresh = title !== lastScreen || menu.style.display !== 'flex';
+  // Pantalla nueva: desde el juego entra con fundido escalonado; desde
+  // otra pantalla, la vieja sale por un lado y la nueva entra por el
+  // otro. Si es la misma que se refresca (comprar en el taller), sin
+  // animación, salvo que el mismo toque ya la esté animando.
+  const shown = menu.style.display === 'flex';
+  const fresh = title !== lastScreen || !shown;
+  const back = !!tap?.back;
+  tapSound(fresh ? (back ? 'uiBack' : 'uiNext') : 'uiTap');
+  let cls = '';
+  if (fresh) {
+    cls = !shown ? 'enter' : back ? 'slide back' : 'slide';
+    if (shown && !tap?.moved) ghostOut(back ? 'back' : 'fwd');
+    if (tap) tap.moved = true;
+  } else if (tap?.moved) cls = menu.className;
   lastScreen = title;
   pz.style.display = 'none';
   menu.style.display = 'flex';
   db.hidden = true;
   menu.textContent = '';
-  menu.className = fresh ? 'enter' : '';
+  menu.className = cls;
   const k = document.createElement('div');
   k.className = 'kicker';
   k.textContent = 'Última farola // Chatarra y sangre';
@@ -600,19 +669,47 @@ export function screen(title: string, text: string, opts: MenuOption[]) {
   const pe = document.createElement('p');
   pe.textContent = text;
   menu.append(pe);
-  opts.forEach(([l, f, cls]) => {
+  opts.forEach(([l, f, c]) => {
     const b = document.createElement('button');
     buttonLabel(b, l);
-    if (cls) b.className = cls;
-    b.onclick = f;
+    if (c) b.className = c;
+    b.onclick = tapped(l, f);
     menu.append(b);
   });
-  if (fresh)
+  if (cls) {
+    // Desde el juego, escalón amplio; entre pantallas, corto y tras
+    // un instante para que la vieja haya empezado a irse.
+    const [base, step] = cls === 'enter' ? [0, 38] : [60, 24];
     Array.from(menu.children).forEach((el, i) => {
-      (el as HTMLElement).style.animationDelay = Math.min(i, 9) * 38 + 'ms';
+      (el as HTMLElement).style.animationDelay = base + Math.min(i, 9) * step + 'ms';
     });
+  }
 }
+/* Botón deshabilitado: no recibe toques (pointer-events: none en el
+   CSS, que no todos los navegadores le mandan eventos), así que el
+   toque llega a #menu y se busca debajo. Suena «bloqueado» y tiembla. */
+export function denyAt(x: number, y: number) {
+  const list = menu.querySelectorAll('button');
+  for (let i = 0; i < list.length; i++) {
+    const b = list[i];
+    if (!b.disabled) continue;
+    const r = b.getBoundingClientRect();
+    if (x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
+    sfx('uiDeny');
+    b.className = b.className.replace(/\s*nope/g, '');
+    void b.offsetWidth;
+    b.className += ' nope';
+    return true;
+  }
+  return false;
+}
+menu.addEventListener('pointerdown', (e) => {
+  if (e.target === menu) denyAt(e.clientX, e.clientY);
+});
 export function play() {
+  // Botón que lleva al juego: sonido de arranque y el menú se funde.
+  tapSound('uiGo');
+  if (menu.style.display === 'flex') ghostOut('game');
   menu.style.display = 'none';
   pz.style.display = 'block';
   db.hidden = false;
@@ -658,6 +755,7 @@ export function pauseScreen() {
 export function pause() {
   // Con el panel de la bomba abierto no hay pausa: el reloj no para.
   if (G.state != 'play' || G.modal || bombOpen()) return;
+  sfx('uiOpen');
   pauseScreen();
 }
 pz.onclick = pause;

@@ -581,7 +581,7 @@ test('ajustes: valores por defecto, guardado y datos corruptos', () => {
 /* AudioContext simulado: cuenta lo que se crea y guarda las
    ganancias, para probar audio.ts sin navegador. */
 function fakeAudio(sandbox) {
-  const log = { made: 0, osc: 0, src: 0, gains: [], ctx: null };
+  const log = { made: 0, osc: 0, src: 0, gains: [], oscs: [], ctx: null };
   const param = (v = 0) => ({
     value: v,
     setValueAtTime(x) { this.value = x; },
@@ -601,7 +601,7 @@ function fakeAudio(sandbox) {
     resume() { this.state = 'running'; return Promise.resolve(); }
     suspend() { this.state = 'suspended'; return Promise.resolve(); }
     createGain() { const g = node({ gain: param(1) }); log.gains.push(g); return g; }
-    createOscillator() { log.osc++; return node({ frequency: param(), type: '' }); }
+    createOscillator() { log.osc++; const o = node({ frequency: param(), type: '' }); log.oscs.push(o); return o; }
     createBufferSource() { log.src++; return node({ buffer: null }); }
     createBiquadFilter() { return node({ frequency: param(), type: '' }); }
     createDynamicsCompressor() { return node({ threshold: param(), ratio: param() }); }
@@ -747,6 +747,123 @@ test('ajustes: la pantalla de sonido rota los volúmenes y vuelve atrás', () =>
   F.OPTS.vol = 0;
   F.settingsScreen(() => {});
   assert.equal(btn('Sonido').children[1].textContent, 'Silencio');
+});
+
+/* La capa fantasma de las transiciones (#menu-out) va en el body. */
+const ghostOf = (sandbox) => sandbox.document.body.children.find((el) => el.id === 'menu-out');
+
+test('menús: las pantallas entran y salen según la dirección', () => {
+  const { sandbox, elements } = loadGame();
+  const F = sandbox.Farola;
+  const menu = elements.menu;
+  const ghost = ghostOf(sandbox);
+  assert.ok(ghost, 'la capa existe desde el arranque');
+  const btn = (name) => menu.children.findLast((b) => (b.children?.[0]?.textContent ?? b.textContent) === name);
+  // Desde el juego (menú oculto): entrada escalonada y sin capa.
+  menu.style.display = 'none';
+  ghost.className = '';
+  const a = () => F.screen('A', '', [['Ir a B', b], ['Otra vez', a]]);
+  const b = () => F.screen('B', '', [['Volver', a], ['Jugar', F.play]]);
+  a();
+  assert.equal(menu.className, 'enter');
+  assert.equal(ghost.className, '');
+  // Hacia delante: la nueva entra por la derecha y la vieja sale.
+  btn('Ir a B').onclick();
+  assert.equal(menu.className, 'slide');
+  assert.equal(ghost.className, 'fwd');
+  assert.equal(ghost.style.display, 'flex');
+  // «Volver»: al revés.
+  btn('Volver').onclick();
+  assert.equal(menu.className, 'slide back');
+  assert.equal(ghost.className, 'back');
+  // La misma pantalla refrescada no se anima.
+  ghost.className = '';
+  btn('Otra vez').onclick();
+  assert.equal(menu.className, '');
+  assert.equal(ghost.className, '', 'sin capa al refrescar');
+  // Al juego: el menú se va y la capa se funde con el fondo.
+  btn('Ir a B').onclick();
+  btn('Jugar').onclick();
+  assert.equal(menu.style.display, 'none');
+  assert.equal(ghost.className, 'game');
+  assert.equal(F.G.state, 'play');
+  // Fin de la animación: la capa se vacía y se oculta.
+  ghost.onanimationend({ target: ghost });
+  assert.equal(ghost.style.display, 'none');
+  assert.equal(ghost.className, '');
+});
+
+test('menús: un toque que encadena pantallas anima y suena una sola vez', () => {
+  const { sandbox, elements } = loadGame();
+  const F = sandbox.Farola;
+  const log = fakeAudio(sandbox);
+  F.unlockAudio();
+  const menu = elements.menu;
+  const ghost = ghostOf(sandbox);
+  F.screen('A', '', [['Seguir', () => { F.screen('B', '', []); F.screen('C', '', []); F.screen('C', '', []); }]]);
+  const html = menu.innerHTML;
+  const n = log.osc;
+  menu.children.findLast((b) => b.textContent === 'Seguir').onclick();
+  assert.equal(ghost.innerHTML, html, 'la capa copia la pantalla que se ve, no la intermedia');
+  assert.equal(menu.className, 'slide', 'el refresco del final no corta la entrada');
+  assert.deepEqual(log.oscs.slice(n).map((o) => o.frequency.value), [660, 880], 'un solo «siguiente»');
+});
+
+test('menús: sonidos de interfaz según lo que se toca', () => {
+  const { sandbox, elements, listeners } = loadGame();
+  const F = sandbox.Farola;
+  const log = fakeAudio(sandbox);
+  F.unlockAudio();
+  const menu = elements.menu;
+  const btn = (name) => menu.children.findLast((b) => b.textContent === name);
+  // Tono del primer oscilador de cada sonido.
+  const heard = (fn) => {
+    log.ctx.currentTime += 1;
+    const n = log.oscs.length;
+    fn();
+    return log.oscs[n]?.frequency.value ?? null;
+  };
+  const a = () => F.screen('A', '', [['Ir', b], ['Comprar', a], ['Jugar', F.play]]);
+  const b = () => F.screen('B', '', [['Volver', a]]);
+  assert.equal(heard(a), null, 'lo que cambia solo, sin toque, no suena');
+  assert.equal(heard(() => btn('Ir').onclick()), 660, 'adelante: uiNext');
+  assert.equal(heard(() => btn('Volver').onclick()), 880, 'atrás: uiBack');
+  assert.equal(heard(() => btn('Comprar').onclick()), 1180, 'refresco: uiTap');
+  assert.equal(heard(() => btn('Jugar').onclick()), 523, 'al juego: uiGo');
+  assert.equal(heard(() => F.pause()), 440, 'pausa: uiOpen');
+  assert.equal(F.G.state, 'pause');
+  // Con el teclado, mover el foco hace tic (el mock no tiene botones: se le dan).
+  const fakeBtn = (disabled = false) => ({ disabled, focus() { sandbox.document.activeElement = this; } });
+  const list = [fakeBtn(), fakeBtn(), fakeBtn(true)];
+  menu.querySelectorAll = () => list;
+  assert.equal(heard(() => F.moveMenuFocus(1)), 1500, 'tic al mover el foco');
+  // Escape en la pausa vuelve al juego con su sonido; play() a secas, no.
+  const esc = { key: 'Escape', repeat: false, preventDefault() {} };
+  assert.equal(heard(() => listeners.keydown.forEach((fn) => fn(esc))), 523, 'Escape: uiGo');
+  assert.equal(F.G.state, 'play');
+  F.G.state = 'pause';
+  assert.equal(heard(() => F.play()), null, 'play() sin toque no suena por sí mismo');
+});
+
+test('menús: tocar un botón bloqueado suena y tiembla', () => {
+  const { sandbox, elements } = loadGame();
+  const F = sandbox.Farola;
+  const log = fakeAudio(sandbox);
+  F.unlockAudio();
+  const rect = (top) => () => ({ left: 10, right: 210, top, bottom: top + 40 });
+  const open = { disabled: false, className: '', getBoundingClientRect: rect(0) };
+  const locked = { disabled: true, className: 'aux', getBoundingClientRect: rect(50) };
+  elements.menu.querySelectorAll = () => [open, locked];
+  const n = log.oscs.length;
+  assert.equal(F.denyAt(100, 20), false, 'encima de uno activo no hace nada');
+  assert.equal(F.denyAt(300, 70), false, 'fuera de todos, tampoco');
+  assert.equal(log.oscs.length, n);
+  assert.equal(F.denyAt(100, 70), true);
+  assert.equal(log.oscs[n].frequency.value, 196, 'uiDeny');
+  assert.equal(locked.className, 'aux nope');
+  log.ctx.currentTime += 1;
+  F.denyAt(100, 70);
+  assert.equal(locked.className, 'aux nope', 'repetir no acumula clases');
 });
 
 test('menús: estadísticas, rangos en pastillas y resumen de pausa', () => {

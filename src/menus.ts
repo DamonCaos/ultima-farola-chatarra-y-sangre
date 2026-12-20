@@ -2,7 +2,7 @@
 import { legacyInfo } from './eternal';
 import { applyVolumes, sfx } from './audio';
 import { OPTS, saveOpts } from './settings';
-import { screen } from './sprites';
+import { screen, tapMadeSound } from './sprites';
 import {
   COMMON,
   KITS,
@@ -61,7 +61,13 @@ export function soundScreen(back: () => void) {
   };
   screen('Sonido', 'El volumen general manda sobre los otros dos.', [
     ['Volumen general · ' + volumeLabel(OPTS.vol), turn('vol', 0.75)],
-    ['Juego · ' + volumeLabel(OPTS.sfx), turn('sfx', 1, () => sfx('dash'))],
+    [
+      'Juego · ' + volumeLabel(OPTS.sfx),
+      turn('sfx', 1, () => {
+        tapMadeSound();
+        sfx('dash');
+      }),
+    ],
     ['Menús · ' + volumeLabel(OPTS.ui), turn('ui', 1)],
     ['Volver', back, 'aux'],
   ]);
@@ -200,5 +206,6 @@ export function moveMenuFocus(dir: 1 | -1) {
   if (!buttons.length) return;
   const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
   const next = i < 0 ? (dir > 0 ? 0 : buttons.length - 1) : (i + dir + buttons.length) % buttons.length;
+  if (next !== i) sfx('uiTick');
   buttons[next].focus();
 }
