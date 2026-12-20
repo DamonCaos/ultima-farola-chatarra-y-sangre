@@ -824,8 +824,7 @@ test('bomba: sale en las oleadas 4 y 14, pegada a la farola, y la del parque es 
   // La del parque: 5 cables, más premio y más daño si explota.
   const bomb = F.G.runR.bomb;
   assert.equal(bomb.tier, 1);
-  assert.equal(bomb.order.length, 5);
-  assert.deepEqual([...bomb.order].sort(), [0, 1, 2, 3, 4]);
+  assert.equal(bomb.faces.length, 5, 'cinco cables');
   assert.ok(F.BOMB_SCRAP[1] > F.BOMB_SCRAP[0] && F.BOMB_FICHAS[1] > F.BOMB_FICHAS[0]);
   const scrap = F.G.runR.scrap,
     earned = F.G.runR.earned;
@@ -1039,6 +1038,49 @@ test('bomba · cable que miente: la carcasa decide y copiar sin leer falla', () 
   assert.equal(bomb.t, t0 - 8);
   for (const w of bomb.order) F.cutWire(w);
   assert.equal(F.G.runR.bomb, null, 'desactivada sin cortar el que parpadea');
+});
+
+test('bomba · la farola parpadea: espera a verse, enseña el orden y repetir cuesta', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.window.Farola;
+  for (const tier of [0, 1]) {
+    bombScene(F);
+    const bomb = (F.G.runR.bomb = F.spawnBomb(470, 410, 'normal', tier, [], 'flash'));
+    F.G.p.x = 100;
+    F.G.p.y = 100;
+    // Con la farola fuera de pantalla no empieza: no te lo pierdes.
+    F.tickBomb(1, false);
+    assert.equal(bomb.flashWait, true);
+    assert.equal(F.flashIndex(bomb), -1);
+    // En cuanto se ve, enseña los símbolos uno a uno y en orden.
+    const seen = [];
+    let steps = 0;
+    F.tickBomb(0.01, true);
+    while (bomb.flashT >= 0 && steps++ < 2000) {
+      const i = F.flashIndex(bomb);
+      if (i >= 0 && seen.at(-1) !== i) seen.push(i);
+      F.tickBomb(0.02, true);
+    }
+    assert.deepEqual(seen, [...bomb.order.keys()], 'cada símbolo una vez y en orden');
+    assert.equal(bomb.flashT, -1, 'y se apaga');
+    assert.ok(steps * 0.02 < F.flashLength(bomb) + 0.1);
+    // Repetir: solo desde el panel; la primera gratis, luego −3 s.
+    assert.equal(F.replayFlash(), 'none', 'sin el panel abierto no');
+    F.G.p.x = bomb.x;
+    F.G.p.y = bomb.y;
+    F.tickBomb(0.01);
+    assert.equal(bomb.open, true);
+    const t0 = bomb.t;
+    assert.equal(F.replayFlash(), 'free');
+    assert.equal(bomb.t, t0);
+    assert.equal(F.replayFlash(), 'none', 'mientras parpadea no se pide otra');
+    while (bomb.flashT >= 0) F.tickBomb(0.05);
+    const t1 = bomb.t;
+    assert.equal(F.replayFlash(), 'paid');
+    assert.equal(bomb.t, t1 - F.BOMB_REPLAY_COST);
+    for (const w of bomb.order) F.cutWire(w);
+    assert.equal(F.G.runR.bomb, null, 'el orden parpadeado la desactiva');
+  }
 });
 
 test('bomba: el enigma no se repite en la expedición y se guarda con ella', () => {

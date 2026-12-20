@@ -31,6 +31,8 @@ export const BOMB_BLAST_DAMAGE = [34, 50];
    proporción: si no, probar cables al azar salía más barato que
    pensar. */
 export const BOMB_ERROR_PENALTY = 8;
+// «La farola parpadea»: volver a verla cuesta esto (la primera, gratis).
+export const BOMB_REPLAY_COST = 3;
 export const BOMB_BLAST_HP_FLOOR = 12;
 export const BOMB_BLAST_LIGHT = 55;
 export const BOMB_LIGHT_FLOOR = 16;
@@ -68,7 +70,7 @@ export function shuffledOrder(rand: () => number = R, n = 4): number[] {
 /* ===== Enigmas =====
    Cada bomba trae uno al azar, sin repetir en la misma expedición.
    Ninguno enseña el orden tal cual: hay que deducirlo. */
-export const PUZZLES: BombPuzzle[] = ['rules', 'liar'];
+export const PUZZLES: BombPuzzle[] = ['rules', 'liar', 'flash'];
 export const PUZZLE_INFO: Record<BombPuzzle, [string, string]> = {
   rules: [
     'Las reglas',
@@ -77,6 +79,12 @@ export const PUZZLE_INFO: Record<BombPuzzle, [string, string]> = {
   liar: [
     'El cable que miente',
     'La bomba trae el orden escrito, pero dos cables llevan el símbolo cambiado. La carcasa dice si fiarte del color o del símbolo, y si se corta tal cual, al revés o saltándose un cable. Léela antes de cortar.',
+  ],
+  flash: [
+    'La farola parpadea',
+    'La farola enseña el orden, símbolo a símbolo, en cuanto la tienes en pantalla. El panel no lo muestra: míralo y recuérdalo. Desde el panel puedes hacer que parpadee otra vez: la primera es gratis y las demás cuestan ' +
+      BOMB_REPLAY_COST +
+      ' s.',
   ],
 };
 
@@ -243,6 +251,54 @@ export function twistText(twist: Bomb['twist']) {
         : 'El cable que parpadea no se corta';
 }
 
+/* --- La farola parpadea ---
+   La secuencia se ve sobre la farola, en el mundo (la pinta
+   paintRogue con flashIndex/flashAlpha), nunca en el panel. La
+   primera vez espera a que la farola esté en pantalla; repetirla
+   desde el panel es gratis una vez y luego cuesta 3 s, y mientras
+   parpadea el panel se aparta para dejarla ver. */
+const FLASH_LEAD = 0.6,
+  FLASH_ON = 0.8,
+  FLASH_STEP = 1.1;
+// Una nota por cable, para recordar también de oído.
+const FLASH_NOTES = [392, 494, 587, 659, 784];
+export function flashLength(bomb: Bomb) {
+  return FLASH_LEAD + bomb.order.length * FLASH_STEP;
+}
+/* Puesto del símbolo que enseña ahora la farola, o -1. */
+export function flashIndex(bomb: Bomb): number {
+  if (bomb.puzzle !== 'flash' || bomb.flashT < FLASH_LEAD) return -1;
+  const s = bomb.flashT - FLASH_LEAD,
+    i = Math.floor(s / FLASH_STEP);
+  return i < bomb.order.length && s - i * FLASH_STEP < FLASH_ON ? i : -1;
+}
+/* Símbolos ya enseñados en este parpadeo (para los puntos de avance). */
+export function flashShown(bomb: Bomb): number {
+  if (bomb.puzzle !== 'flash' || bomb.flashT < FLASH_LEAD) return 0;
+  return Math.min(bomb.order.length, Math.floor((bomb.flashT - FLASH_LEAD) / FLASH_STEP) + 1);
+}
+/* Entrada y salida suaves de cada símbolo. */
+export function flashAlpha(bomb: Bomb): number {
+  if (flashIndex(bomb) < 0) return 0;
+  const u = (bomb.flashT - FLASH_LEAD) % FLASH_STEP;
+  return Math.max(0, Math.min(1, u / 0.12, (FLASH_ON - u) / 0.12));
+}
+/* Que la farola parpadee otra vez, desde el panel. */
+export function replayFlash(): 'free' | 'paid' | 'none' {
+  const bomb = bombActive();
+  if (!bomb || bomb.puzzle !== 'flash' || !bomb.open || bomb.flashT >= 0) return 'none';
+  const cost = bomb.replays > 0 ? BOMB_REPLAY_COST : 0;
+  bomb.replays++;
+  bomb.t = Math.max(0, bomb.t - cost);
+  bomb.flashWait = false;
+  bomb.flashT = 0;
+  bomb.flashI = -1;
+  feedback.textContent = cost ? '💡 −' + cost + ' s por volver a verla' : '';
+  if (bomb.t <= 0) explodeBomb();
+  else paintPanel(bomb);
+  return cost ? 'paid' : 'free';
+}
+
 function shuffle<T>(a: T[], rand: () => number) {
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
@@ -286,6 +342,10 @@ export function spawnBomb(
     trust: liar ? liar.trust : 'color',
     twist: liar ? liar.twist : 'written',
     flicker: liar ? liar.flicker : -1,
+    flashT: -1,
+    flashWait: puzzle === 'flash',
+    flashI: -1,
+    replays: 0,
     cut: 0,
     open: false,
     armed: true,
@@ -390,18 +450,37 @@ const wireButtons: HTMLButtonElement[] = WIRES.map((w, i) => {
   wireSyms.push(sym);
   return b;
 });
+const replayBtn = document.createElement('button');
+replayBtn.type = 'button';
+replayBtn.className = 'bomb-replay';
+replayBtn.onclick = () => replayFlash();
 const backBtn = document.createElement('button');
 backBtn.type = 'button';
 backBtn.id = 'bomb-back';
 backBtn.textContent = '⚔ Volver a luchar';
 backBtn.onclick = () => closeBomb();
-card.append(title, clock, warn, intro, clues, wireRow, feedback, backBtn);
-panel.append(card);
+card.append(title, clock, warn, intro, clues, wireRow, replayBtn, feedback, backBtn);
+// Mientras la farola parpadea, el panel se aparta y solo queda esta
+// barra arriba (con salida a luchar: el parpadeo sigue en el mundo).
+const peekBar = document.createElement('div');
+peekBar.className = 'bomb-peek';
+const peekText = document.createElement('span');
+peekText.textContent = '👀 Mira la farola…';
+const peekBack = document.createElement('button');
+peekBack.type = 'button';
+peekBack.textContent = '⚔ Luchar';
+peekBack.onclick = () => closeBomb();
+peekBar.append(peekText, peekBack);
+panel.append(card, peekBar);
 document.body.append(panel);
 
 let lastClock = '';
 let lastWarn = -1;
 let lastCut = -1;
+let lastReplays = -1;
+let lastPeek: boolean | null = null;
+// Huecos del avance en «La farola parpadea»: símbolo cortado o «?».
+let slots: HTMLSpanElement[] = [];
 
 /* Un símbolo con el color de su cable, para las pistas. */
 function symbolSpan(k: number) {
@@ -461,7 +540,23 @@ function buildPanel(bomb: Bomb) {
     casing.append(textSpan('▸ ' + trustText(bomb.trust)), textSpan('▸ ' + twistText(bomb.twist)));
     clues.append(row, casing);
   }
+  slots = [];
+  if (bomb.puzzle === 'flash') {
+    intro.textContent = 'Corta en el orden en que parpadeó la farola:';
+    const row = document.createElement('div');
+    row.className = 'bomb-slots';
+    for (let i = 0; i < bomb.order.length; i++) {
+      const slot = textSpan('?');
+      slot.className = 'bomb-slot';
+      row.append(slot);
+      slots.push(slot);
+    }
+    clues.append(row);
+  }
+  replayBtn.hidden = bomb.puzzle !== 'flash';
   lastCut = -1;
+  lastReplays = -1;
+  lastPeek = null;
 }
 
 function paintPanel(bomb: Bomb) {
@@ -485,6 +580,23 @@ function paintPanel(bomb: Bomb) {
       b.disabled = done;
       b.className = 'bomb-wire' + (done ? ' cut' : '') + (i === bomb.flicker ? ' flicker' : '');
     });
+    slots.forEach((slot, i) => {
+      const k = i < bomb.cut ? bomb.faces[bomb.order[i]] : -1;
+      slot.textContent = k >= 0 ? WIRES[k].symbol : '?';
+      slot.style.cssText = k >= 0 ? 'color:' + WIRES[k].color : '';
+    });
+  }
+  if (bomb.puzzle === 'flash') {
+    if (bomb.replays !== lastReplays) {
+      lastReplays = bomb.replays;
+      replayBtn.textContent =
+        '💡 Que parpadee otra vez · ' + (bomb.replays ? '−' + BOMB_REPLAY_COST + ' s' : 'gratis');
+    }
+    const peek = bomb.flashT >= 0;
+    if (peek !== lastPeek) {
+      lastPeek = peek;
+      panel.className = peek ? 'peek' : '';
+    }
   }
 }
 
@@ -497,6 +609,7 @@ export function openBomb() {
   feedback.textContent = '';
   lastClock = '';
   lastWarn = -1;
+  panel.className = '';
   buildPanel(bomb);
   paintPanel(bomb);
   panel.hidden = false;
@@ -611,10 +724,26 @@ export function explodeBomb() {
 /* El reloj de la bomba. Se llama desde tickRogue (dentro de
    update), así que baja igual en el campo y con el panel abierto:
    esa es la premisa. Pitidos que aceleran al acercarse el cero. */
-export function tickBomb(dt: number) {
+export function tickBomb(dt: number, lampSeen = true) {
   const bomb = bombActive();
   if (!bomb) return;
   bomb.t -= dt;
+  if (bomb.puzzle === 'flash') {
+    if (bomb.flashWait && lampSeen) {
+      bomb.flashWait = false;
+      bomb.flashT = 0;
+      bomb.flashI = -1;
+    }
+    if (bomb.flashT >= 0) {
+      bomb.flashT += dt;
+      const i = flashIndex(bomb);
+      if (i >= 0 && i !== bomb.flashI) {
+        bomb.flashI = i;
+        tone(FLASH_NOTES[bomb.order[i]], 0.22, 'sine', 0.07);
+      }
+      if (bomb.flashT >= flashLength(bomb)) bomb.flashT = -1;
+    }
+  }
   bomb.threat = nearestThreat();
   bomb.beepT -= dt;
   if (bomb.beepT <= 0 && bomb.t > 0) {

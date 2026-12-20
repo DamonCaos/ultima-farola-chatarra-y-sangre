@@ -336,7 +336,7 @@ export interface Caravan extends Vec {
    salir a luchar y reentrar. armed evita que el panel se reabra
    solo al cerrarlo: hay que alejarse y volver a acercarse. */
 /* Enigmas de la bomba (bomb.ts). */
-export type BombPuzzle = 'rules' | 'liar';
+export type BombPuzzle = 'rules' | 'liar' | 'flash';
 export type BombRuleKind = 'before' | 'next' | 'apart' | 'gap' | 'middle' | 'edge' | 'notFirst' | 'notLast';
 /* Regla sobre los símbolos del orden secreto: a y b son índices de
    WIRES (b = -1 en las de un solo símbolo). */
@@ -365,6 +365,13 @@ export interface Bomb extends Vec {
   trust: 'color' | 'symbol';
   twist: 'written' | 'reverse' | 'skip';
   flicker: number;
+  // La farola parpadea: segundos dentro del parpadeo (-1 si no está
+  // parpadeando), si el primero espera a que la farola esté en
+  // pantalla, último símbolo que ha sonado y repeticiones pedidas.
+  flashT: number;
+  flashWait: boolean;
+  flashI: number;
+  replays: number;
   cut: number;
   open: boolean;
   armed: boolean;

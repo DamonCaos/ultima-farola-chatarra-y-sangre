@@ -1,6 +1,18 @@
 import { BENCH_ESCORT, benchEnd, benchMarks, bossBench } from './bench';
-import { BOMB_ERROR_PENALTY, PUZZLE_INFO, bombTier, hideBombPanel, spawnBomb, tickBomb } from './bomb';
+import {
+  BOMB_ERROR_PENALTY,
+  PUZZLE_INFO,
+  WIRES,
+  bombTier,
+  flashAlpha,
+  flashIndex,
+  flashShown,
+  hideBombPanel,
+  spawnBomb,
+  tickBomb,
+} from './bomb';
 import { actBossDown, bossTag, clearBossFx, initActBoss } from './bosses';
+import { inView } from './camera';
 import {
   ACT_NAMES,
   ACT_PAYOUT,
@@ -44,7 +56,19 @@ import {
 } from './runsave';
 import { IMG, beep, best, ground, next, screen, start, tinted } from './sprites';
 import { G, R, REDUCED, S, SIEGE_COUNT, TAU, hud, loadSave, menu, s, storeSave, x } from './state';
-import type { Kit, KitId, Difficulty, MenuOption, Meta, Run, ScrapDrop, Vec, Zombie, Upgrade } from './types';
+import type {
+  Bomb,
+  Kit,
+  KitId,
+  Difficulty,
+  MenuOption,
+  Meta,
+  Run,
+  ScrapDrop,
+  Vec,
+  Zombie,
+  Upgrade,
+} from './types';
 
 /* ===== Expedición (modo principal): kits, contratos, taller ===== */
 export const KITS: Record<KitId, Kit> = {
@@ -1078,7 +1102,10 @@ export function rogueBegin() {
     q.puzzles = [...(q.puzzles || []), q.bomb.puzzle];
     const cut = nightBombCut();
     if (cut) q.bomb.t = q.bomb.total = q.bomb.total - cut;
-    G.fx.msg = { t: 2.6, n: '💣 ¡Hay una bomba junto a la farola!', col: '#ff9c76' };
+    G.fx.msg =
+      q.bomb.puzzle === 'flash'
+        ? { t: 3, n: '💡 ¡La farola parpadea el orden! Mírala', col: '#ffe08a' }
+        : { t: 2.6, n: '💣 ¡Hay una bomba junto a la farola!', col: '#ff9c76' };
     // La primera vez, la bomba y su enigma en un solo aviso; después,
     // solo el enigma nuevo.
     const [name, how] = PUZZLE_INFO[q.bomb.puzzle];
@@ -1676,7 +1703,9 @@ export function dimmerDrain(channeling: number) {
   return Math.min(10, channeling * 5);
 }
 export function tickRogue(dt: number) {
-  tickBomb(dt);
+  // La farola parpadea en cuanto se ve: su cabeza dentro de la pantalla.
+  const lamp = loc();
+  tickBomb(dt, inView(lamp.x, lamp.y - 90, -30));
   const q = G.runR,
     isDrone = q.kit === 'drone';
   q.chainTime -= dt;
@@ -1945,6 +1974,7 @@ export function paintRogue() {
       '900 15px system-ui',
     );
     x.restore();
+    if (bomb.puzzle === 'flash' && bomb.flashT >= 0) drawLampFlash(bomb);
   }
   for (const o of q.arcs) {
     x.globalAlpha = Math.min(1, o.t * 6);
@@ -2249,6 +2279,32 @@ export function home() {
 }
 export function loc() {
   return { x: G.W * 0.5, y: G.H * 0.49 };
+}
+/* «La farola parpadea»: el símbolo del momento sobre la farola, en
+   un disco oscuro para que se lea en el móvil, con puntos de avance
+   encima. Solo formas sueltas y texto: nada que crear por fotograma. */
+function drawLampFlash(bomb: Bomb) {
+  const l = loc(),
+    n = bomb.order.length,
+    y = l.y - 134,
+    shown = flashShown(bomb),
+    i = flashIndex(bomb);
+  for (let k = 0; k < n; k++)
+    circle(x, l.x + (k - (n - 1) / 2) * 13, y - 42, 4, k < shown ? '#ffe9b0' : 'rgba(255,233,176,.28)');
+  if (i < 0) return;
+  const w = WIRES[bomb.faces[bomb.order[i]]],
+    a = flashAlpha(bomb);
+  x.save();
+  x.globalAlpha = a;
+  circle(x, l.x, l.y - 78, 20, 'rgba(255,240,200,.35)');
+  circle(x, l.x, y, 31, 'rgba(8,11,20,.78)');
+  x.strokeStyle = w.color;
+  x.lineWidth = 3;
+  x.beginPath();
+  x.arc(l.x, y, 31, 0, TAU);
+  x.stroke();
+  outlinedText(w.symbol, l.x, y + 13, w.color, '900 36px system-ui');
+  x.restore();
 }
 /* Sitio de la bomba: pegada a la farola y dentro de su luz, a un lado
    del poste para no taparlo. La farola está siempre en el centro, así

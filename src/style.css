@@ -58,6 +58,11 @@ button .bd{display:block;margin-top:3px;font-size:.84em;font-weight:550;line-hei
    El reloj no se pausa; el aviso crece con la cercanía. */
 #bomb-panel{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:16px;background:radial-gradient(ellipse at 50% 42%,rgba(255,90,60,.14),transparent 55%),rgba(3,6,14,.62)}
 #bomb-panel[hidden]{display:none}
+#bomb-panel.peek{background:none;align-items:flex-start;pointer-events:none}
+#bomb-panel.peek .bomb-card{display:none}
+.bomb-peek{display:none}
+#bomb-panel.peek .bomb-peek{display:flex;align-items:center;gap:12px;margin-top:calc(env(safe-area-inset-top) + 116px);padding:8px 8px 8px 16px;border:1px solid #ff8a5caa;border-radius:999px;background:#0d0a18e6;color:#ffe0b0;font:850 1rem system-ui;pointer-events:auto;box-shadow:0 8px 30px #000a}
+.bomb-peek button{width:auto;min-height:40px;padding:0 14px;border:0;border-radius:999px;background:linear-gradient(180deg,var(--l2),var(--l));color:#17100b;font:850 .95rem system-ui;cursor:pointer}
 .bomb-card{width:min(460px,100%);padding:22px 20px 18px;border:1px solid #ff8a5caa;border-radius:16px;background:linear-gradient(180deg,#1d1a2ef2,#0d0a18f5);box-shadow:0 18px 60px #000c,0 0 44px #ff5a3c33;text-align:center}
 .bomb-card h2{font:900 clamp(1.4rem,6vw,1.9rem)/1.1 system-ui,sans-serif;color:#ffb35c;text-shadow:0 0 22px #ff5a3c55;margin-bottom:6px}
 .bomb-clock{font:900 clamp(2rem,10vw,3rem)/1.1 ui-monospace,monospace;color:#ffe0b0}
@@ -75,6 +80,10 @@ button .bd{display:block;margin-top:3px;font-size:.84em;font-weight:550;line-hei
 .bomb-chip-name{font:700 .72rem system-ui;color:#c9d4e3;text-transform:capitalize}
 .bomb-arrow{color:#8b97a8;font:800 .8rem system-ui}
 .bomb-casing{display:grid;gap:4px;margin-top:4px;padding:8px 12px;border:2px dashed #ffb35c99;border-radius:10px;background:#2a1f12cc;font:900 .92rem/1.35 ui-monospace,monospace;color:#ffd9a0;letter-spacing:.02em}
+.bomb-slots{display:flex;justify-content:center;gap:8px}
+.bomb-slot{display:grid;place-items:center;width:44px;height:44px;border:2px dashed #ffffff30;border-radius:10px;font:900 1.5rem/1 system-ui;color:#8b97a8;text-shadow:0 0 10px currentColor}
+.bomb-replay{width:100%;min-height:48px;margin-bottom:10px;border:1px solid #ffd76a88;border-radius:12px;background:#ffd76a1a;color:#ffe9b0;font:800 1rem system-ui;cursor:pointer}
+.bomb-replay[hidden]{display:none}
 .bomb-wire.flicker{animation:bomb-flicker .6s step-end infinite}
 @keyframes bomb-flicker{50%{background:#ffffff40;box-shadow:0 0 20px var(--wire),inset 0 0 14px var(--wire)}}
 .bomb-wires{display:grid;grid-template-columns:repeat(var(--n,4),1fr);gap:clamp(6px,2vw,10px);margin-bottom:12px}
