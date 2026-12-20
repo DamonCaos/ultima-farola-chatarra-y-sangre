@@ -790,7 +790,10 @@ test('bomba: 90 s en Normal y 75 en Pesadilla, orden de cables válido', () => {
   assert.deepEqual([...F.shuffledOrder(() => 0, 5)].sort(), [0, 1, 2, 3, 4]);
   const bomb = bombScene(F, 'pesadilla');
   assert.equal(bomb.t, 75);
-  assert.deepEqual([...bomb.order].sort(), [0, 1, 2, 3]);
+  // El orden más el cable que se salta (si el enigma lo pide) cubren
+  // los cuatro cables, cada uno una vez.
+  const skipped = bomb.flicker >= 0 && bomb.twist === 'skip' ? [bomb.flicker] : [];
+  assert.deepEqual([...bomb.order, ...skipped].sort(), [0, 1, 2, 3]);
 });
 
 test('bomba: sale en las oleadas 4 y 14, pegada a la farola, y la del parque es mayor', () => {
@@ -915,8 +918,11 @@ test('bomba: desactivarla paga chatarra, ficha y luz al máximo', () => {
   const F = sandbox.window.Farola;
   const bomb = bombScene(F);
   F.openBomb();
-  for (const w of bomb.order.slice(0, 3)) assert.equal(F.cutWire(w), 'ok');
-  assert.equal(F.cutWire(bomb.order[3]), 'done');
+  // El enigma sale al azar: con «saltarse el que parpadea» hay un
+  // corte menos que cables, así que se corta lo que pida el orden.
+  const last = bomb.order.length - 1;
+  for (const w of bomb.order.slice(0, last)) assert.equal(F.cutWire(w), 'ok');
+  assert.equal(F.cutWire(bomb.order[last]), 'done');
   assert.equal(F.G.runR.bomb, null);
   assert.equal(F.G.runR.scrap, 14);
   assert.equal(F.G.runR.earned, 1);
