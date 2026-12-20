@@ -6,6 +6,7 @@
 import Phaser from 'phaser';
 import { onFx } from './fxbus';
 import { Effects } from './phaserfx';
+import { menuSceneCovers } from './menubg';
 import { keyDown, keyUp, pointerDown, pointerMove, pointerUp, releaseAll } from './input';
 import { tick } from './render';
 import { groundRes, layerTransform, size, texKey } from './sprites';
@@ -128,6 +129,9 @@ export function bootPhaser(): boolean {
     }
     update(_time: number, delta: number) {
       tick(delta / 1000);
+      // Con el fondo vivo de los menús tapándolo todo, la escena del
+      // juego no se ve: no se pinta (en el móvil es la mitad del coste).
+      this.sys.setVisible(!menuSceneCovers());
       // En pausa, aviso abierto o parón de impacto los efectos se
       // congelan con el juego.
       const running = !!G.p && G.state === 'play' && !G.modal && !(G.fx && G.fx.stop > 0);

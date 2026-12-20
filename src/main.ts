@@ -160,6 +160,7 @@ import {
   tickActBoss,
 } from './bosses';
 import { frameSteps, loop } from './render';
+import { menuScene, menuSceneState } from './menubg';
 import { tickSoundscape } from './soundscape';
 import { OPTS, readOpts, saveOpts } from './settings';
 import {
@@ -265,6 +266,8 @@ import {
   REC,
   loadRecordings,
   soundsRecorded,
+  menuScene,
+  menuSceneState,
   settingsScreen,
   soundScreen,
   soundTestScreen,

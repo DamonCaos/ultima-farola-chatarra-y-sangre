@@ -1107,6 +1107,31 @@ test('sonido: tipo de sonido en Ajustes y en probar sonidos', async () => {
   assert.match(text(), /sintetizado \(no tiene grabación\)/);
 });
 
+test('menús: el fondo vivo se enciende sin partida detrás y se apaga al jugar', () => {
+  let calls = 0;
+  const { sandbox } = loadGame({}, { random: () => (calls++, 0.5) });
+  const F = sandbox.Farola;
+  F.home();
+  assert.equal(F.menuSceneState().on, true, 'en el inicio');
+  F.settingsScreen(F.home);
+  assert.equal(F.menuSceneState().on, true, 'y en lo que cuelga de él');
+  // Encenderlo, pintarlo y cambiar de escenario no toca R().
+  const before = calls;
+  F.menuScene(false);
+  F.menuScene(true, 2);
+  F.menuScene(true, 1);
+  assert.equal(F.menuSceneState().theme, 1);
+  assert.equal(calls, before, 'el fondo usa su propio azar');
+  // Con partida detrás, el menú vuelve a ser opaco (pausa, taller).
+  F.start('rogue', 0, 'marks', false, 'normal');
+  F.screen('Pausa', '', [['Seguir', F.play]]);
+  assert.equal(F.menuSceneState().on, false, 'con partida detrás, apagado');
+  F.home();
+  assert.equal(F.menuSceneState().on, true);
+  F.play();
+  assert.equal(F.menuSceneState().on, false, 'al jugar se apaga');
+});
+
 /* La capa fantasma de las transiciones (#menu-out) va en el body. */
 const ghostOf = (sandbox) => sandbox.document.body.children.find((el) => el.id === 'menu-out');
 

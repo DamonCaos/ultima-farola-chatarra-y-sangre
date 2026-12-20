@@ -35,6 +35,7 @@ import { HELL_ROCK, hellGround, parkGround } from './scenery';
 import { artSize, drawDevourer, drawGardener } from './bossart';
 import { DEVOURER, clearBossFx, eclipseLevel } from './bosses';
 import { dropRun, loadRun, type RunSave } from './runsave';
+import { menuScene } from './menubg';
 import { fadeFromBlack, teachWave } from './render';
 import { CU, G, S, SAVE_V, SIEGE_COUNT, TAU, c, db, menu, pz, s, storeSave, xo, xu } from './state';
 import type { BombDrill, GameMode, KitId, Difficulty, MenuOption, Vec, Zombie } from './types';
@@ -598,6 +599,8 @@ ghost.onanimationend = (e) => {
 function ghostOut(kind: 'fwd' | 'back' | 'game') {
   ghost.className = '';
   ghost.innerHTML = menu.innerHTML;
+  if (menu.hasAttribute('data-live')) ghost.setAttribute('data-live', '');
+  else ghost.removeAttribute('data-live');
   ghost.style.display = 'flex';
   ghost.scrollTop = menu.scrollTop;
   void ghost.offsetWidth; // reinicia la animación
@@ -656,6 +659,12 @@ export function screen(title: string, text: string, opts: MenuOption[]) {
   db.hidden = true;
   menu.textContent = '';
   menu.className = cls;
+  // Sin partida detrás (inicio y lo que cuelga de él), fondo vivo; con
+  // partida, el menú vuelve a ser opaco y deja ver el juego congelado.
+  const live = !G.p;
+  menuScene(live);
+  if (live) menu.setAttribute('data-live', '');
+  else menu.removeAttribute('data-live');
   const k = document.createElement('div');
   k.className = 'kicker';
   k.textContent = 'Última farola // Chatarra y sangre';
@@ -711,6 +720,7 @@ export function play() {
   tapSound('uiGo');
   if (menu.style.display === 'flex') ghostOut('game');
   menu.style.display = 'none';
+  menuScene(false);
   pz.style.display = 'block';
   db.hidden = false;
   G.joy = null;
