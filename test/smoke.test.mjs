@@ -4,7 +4,7 @@
 // node --test (npm test compila antes con vite build).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { bundleCode, loadGame } from './harness.mjs';
 
 test('el bundle arranca y el menú se construye', () => {
@@ -1219,6 +1219,246 @@ test('ajustes: probar música fija una escucha y al volver la suelta', () => {
   F.OPTS.music = 0;
   F.musicTestScreen(() => {});
   assert.match(text(), /La música está en silencio/);
+});
+
+/* <audio> simulado para la música grabada: cada elemento recuerda su
+   fichero, su posición y si toca, y lanza sus eventos como el
+   navegador (ready() hace de fichero recién llegado). Con
+   els.refuse, play() se rechaza como en iOS sin un toque; con
+   els.silent, a la ruta no llega sonido. */
+function fakeTracks(sandbox, { refuse = false } = {}) {
+  const els = [];
+  els.refuse = refuse;
+  sandbox.Audio = class {
+    constructor() {
+      this.on = {};
+      this.currentTime = 0;
+      this.paused = true;
+      this.ended = false;
+      this.readyState = 0;
+      this.duration = NaN;
+      this._src = '';
+      els.push(this);
+    }
+    // Como el navegador: otro fichero lo deja parado y sin datos.
+    set src(v) { this._src = v; this.readyState = 0; this.duration = NaN; this.currentTime = 0; this.paused = true; }
+    get src() { return this._src; }
+    addEventListener(type, fn) { (this.on[type] ??= []).push(fn); }
+    fire(type) { for (const fn of this.on[type] || []) fn(); }
+    load() {}
+    play() {
+      if (els.refuse) return Promise.reject(Object.assign(new Error('sin toque'), { name: 'NotAllowedError' }));
+      this.paused = false;
+      if (this.readyState >= 3) this.fire('playing');
+      return Promise.resolve();
+    }
+    pause() { this.paused = true; }
+    ready(duration) {
+      this.duration = duration;
+      this.readyState = 4;
+      this.fire('loadedmetadata');
+      if (!this.paused) this.fire('playing');
+    }
+  };
+  const link = { connect(n) { this.to = n; return n; } };
+  const proto = sandbox.AudioContext.prototype;
+  proto.createMediaElementSource = () => ({ ...link });
+  proto.createAnalyser = () => ({ ...link, fftSize: 2048, getFloatTimeDomainData: (a) => a.fill(els.silent ? 0 : 0.1) });
+  return els;
+}
+
+const sounding = (els) => els.filter((e) => !e.paused).map((e) => e.src.replace('assets/music/', ''));
+
+test('música grabada: cada momento, su pista; el acto sigue donde iba y la generada calla', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  const log = fakeAudio(sandbox);
+  const els = fakeTracks(sandbox);
+  F.unlockAudio();
+  assert.equal(els.length, 2, 'dos platinas, creadas en el toque');
+  let m = musicFor(F, log, 0.3);
+  assert.equal(m.slot, 'menu');
+  assert.ok(m.rec);
+  assert.deepEqual(sounding(els), ['menu.mp3']);
+  const menu = els.find((e) => !e.paused);
+  menu.ready(150);
+  menu.currentTime = 2; // la sonda solo escucha con la pista ya en marcha
+  m = musicFor(F, log, 2);
+  assert.equal(m.notes, 0, 'la generada calla');
+  assert.ok(m.tracks.heard, 'pasa sonido por la ruta');
+  // En partida, la pista del acto; la del menú se apaga y se para.
+  F.start('rogue', 0, 'marks', false, 'normal');
+  F.G.Z = [];
+  m = musicFor(F, log, 0.3);
+  assert.equal(m.slot, 'act1');
+  const act = els.find((e) => e.src.endsWith('act1.mp3'));
+  act.ready(170);
+  m = musicFor(F, log, 3);
+  assert.deepEqual(sounding(els), ['act1.mp3'], 'el menú ya calló');
+  assert.equal(m.tonal, 0, 'de la generada, solo el golpe de la oleada');
+  // Al taller y de vuelta: sigue donde iba, no desde la intro.
+  act.currentTime = 42;
+  F.G.state = 'work';
+  m = musicFor(F, log, 3);
+  assert.equal(m.slot, 'rest');
+  assert.deepEqual(sounding(els), ['rest.mp3']);
+  els.find((e) => !e.paused).ready(135);
+  F.G.state = 'play';
+  m = musicFor(F, log, 0.3);
+  assert.equal(m.slot, 'act1');
+  assert.ok(!act.paused && Math.abs(act.currentTime - 42) < 0.01, 'sigue en ' + act.currentTime);
+  // En pausa no cambia de pista.
+  F.G.state = 'pause';
+  assert.equal(musicFor(F, log, 1).slot, 'act1');
+  F.G.state = 'play';
+  // Un jefe: su pista, desde el principio; cerca del final, la otra
+  // platina entra en el punto de bucle (70 s).
+  F.G.Z = [{ kind: 'boss', boss: 1, x: F.G.p.x + 300, y: F.G.p.y, hp: 500 }];
+  m = musicFor(F, log, 0.3);
+  assert.equal(m.slot, 'boss1');
+  const boss = els.find((e) => e.src.endsWith('boss1.mp3'));
+  boss.ready(147);
+  assert.equal(boss.currentTime, 0);
+  boss.currentTime = 146;
+  musicFor(F, log, 0.3);
+  const again = els.find((e) => e !== boss);
+  assert.ok(again.src.endsWith('boss1.mp3') && !again.paused, 'repite con la otra platina');
+  again.ready(147);
+  assert.equal(again.currentTime, F.TRACKS.boss1.loop);
+  musicFor(F, log, 3);
+  assert.deepEqual(sounding(els), ['boss1.mp3'], 'la del final ya calló');
+  // Al caer, silencio.
+  F.G.state = 'over';
+  m = musicFor(F, log, 4);
+  assert.equal(m.slot, null);
+  assert.deepEqual(sounding(els), []);
+  assert.equal(m.tonal, 0);
+});
+
+test('música grabada: si una pista falla, la ruta llega muda o se eligen sintetizados, suena la generada', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  const log = fakeAudio(sandbox);
+  const els = fakeTracks(sandbox);
+  F.unlockAudio();
+  musicFor(F, log, 0.3);
+  els.find((e) => !e.paused).fire('error');
+  let m = musicFor(F, log, 3);
+  assert.deepEqual([...m.tracks.failed], ['menu']);
+  assert.equal(m.rec, false);
+  assert.ok(m.notes > 5, 'el tema generado: ' + m.notes);
+  // Los demás huecos siguen grabados.
+  F.start('rogue', 0, 'marks', false, 'normal');
+  F.G.Z = [];
+  assert.equal(musicFor(F, log, 0.3).rec, true);
+  // Con los sonidos sintetizados, la grabada se apaga.
+  F.OPTS.rec = false;
+  m = musicFor(F, log, 3);
+  assert.equal(m.rec, false);
+  assert.deepEqual(sounding(els), []);
+  // Una ruta muda (ficheros de otro origen, algún iOS): a los cuatro
+  // segundos sonando sin que llegue nada, vuelve la generada.
+  F.OPTS.rec = true;
+  els.silent = true;
+  musicFor(F, log, 0.3);
+  const act = els.find((e) => !e.paused);
+  act.ready(170);
+  act.currentTime = 5;
+  m = musicFor(F, log, 3);
+  assert.equal(m.rec, true, 'aún espera');
+  m = musicFor(F, log, 2);
+  assert.ok(m.tracks.mute);
+  assert.equal(m.rec, false);
+  assert.deepEqual(sounding(els), []);
+  const n = m.notes;
+  assert.ok(musicFor(F, log, 2).notes > n, 'la generada suena');
+});
+
+test('música grabada: si el navegador no deja sonar sin un toque, el siguiente la arranca', async () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  const log = fakeAudio(sandbox);
+  const els = fakeTracks(sandbox, { refuse: true });
+  F.unlockAudio();
+  musicFor(F, log, 0.3);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(F.musicState().tracks.blocked, true);
+  assert.deepEqual(sounding(els), []);
+  els.refuse = false;
+  F.unlockAudio();
+  assert.deepEqual(sounding(els), ['menu.mp3']);
+  assert.equal(F.musicState().tracks.blocked, false);
+});
+
+test('música grabada: los golpes musicales solo llevan percusión, sin notas que desafinen', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  const log = fakeAudio(sandbox);
+  const els = fakeTracks(sandbox);
+  F.unlockAudio();
+  musicFor(F, log, 0.3);
+  els.find((e) => !e.paused).ready(150);
+  const before = musicFor(F, log, 1);
+  assert.ok(before.rec);
+  for (const s of F.STINGS) {
+    log.ctx.currentTime += 5;
+    assert.equal(F.sting(s), true, s);
+  }
+  const after = F.musicState();
+  assert.ok(after.notes >= before.notes + 2 * F.STINGS.length, 'suenan: ' + (after.notes - before.notes));
+  assert.equal(after.tonal, before.tonal, 'ninguna con tono');
+  // Con la generada, los mismos golpes llevan acordes y melodías.
+  F.OPTS.rec = false;
+  musicFor(F, log, 3);
+  const t0 = F.musicState().tonal;
+  for (const s of F.STINGS) {
+    log.ctx.currentTime += 5;
+    F.sting(s);
+  }
+  assert.ok(F.musicState().tonal > t0 + 20);
+});
+
+test('música grabada: la tabla TRACKS coincide con public/assets/music y con sus créditos', () => {
+  const { sandbox } = loadGame();
+  const T = sandbox.Farola.TRACKS;
+  const dir = new URL('../public/assets/music/', import.meta.url);
+  const files = readdirSync(dir)
+    .filter((f) => f.endsWith('.mp3'))
+    .sort();
+  assert.deepEqual(files, Object.keys(T).map((k) => k + '.mp3').sort());
+  const credits = readFileSync(new URL('CREDITOS.md', dir), 'utf8');
+  for (const [k, t] of Object.entries(T)) {
+    assert.ok(t.loop >= 0 && t.vol > 0 && t.vol <= 2, k);
+    const [title, author] = t.name.split(' · ');
+    const line = credits.split('\n').find((l) => l.startsWith('- `' + k + '.mp3`'));
+    assert.ok(line && line.includes('«' + title) && line.includes('», de ' + author + ':'), 'créditos de ' + k);
+  }
+});
+
+test('ajustes: probar música dice qué pista grabada suena y deja compararla con la generada', () => {
+  const { sandbox, elements } = loadGame();
+  const F = sandbox.Farola;
+  const log = fakeAudio(sandbox);
+  fakeTracks(sandbox);
+  F.unlockAudio();
+  const btn = (name) => elements.menu.children.findLast((b) => (b.children?.[0]?.textContent ?? b.textContent) === name);
+  const text = () => elements.menu.children.findLast((c) => /^(Suena|Cada|La música)/.test(c.textContent || '')).textContent;
+  F.musicTestScreen(() => {});
+  btn('Pieza').onclick();
+  assert.equal(text(), 'Suena: tema del menú (Night of the Streets · nene).');
+  btn('Pieza').onclick();
+  assert.equal(text(), 'Suena: la calle, tranquila (Closing In · section31).');
+  assert.equal(musicFor(F, log, 0.5).slot, 'act1');
+  btn('Tipo de sonido').onclick();
+  assert.equal(F.OPTS.rec, false);
+  assert.equal(text(), 'Suena: la calle, tranquila.');
+  const m = musicFor(F, log, 3);
+  assert.equal(m.rec, false);
+  assert.ok(m.notes > 0, 'la generada');
+  // El taller también se puede escuchar.
+  for (let i = 0; i < 9; i++) btn('Pieza').onclick();
+  assert.equal(text(), 'Suena: el taller, entre oleadas.');
+  assert.equal(musicFor(F, log, 0.5).mood, 'rest');
 });
 
 /* fetch simulado para las grabaciones: apunta lo que se pide y falla
