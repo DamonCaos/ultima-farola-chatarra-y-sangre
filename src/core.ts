@@ -4,6 +4,7 @@ import { SV, save } from './classic';
 import { home, lampRadius, loc, placeFuse, rogueFail, secondWick } from './expedition';
 import { best, play, screen, start } from './sprites';
 import { sfx } from './audio';
+import { sting } from './music';
 import { G, R, RELAY_TIME, TAU, hintModal, hintOk, hintText, hintTitle, hud, x } from './state';
 
 // Núcleo: encuentros especiales (apagón y asedio), derrota y dibujo
@@ -212,6 +213,7 @@ export function lose() {
   G.flash = Math.max(G.flash, 0.35);
   G.shake = Math.max(G.shake, 14);
   sfx('death');
+  sting('death');
   if (G.runR) {
     rogueFail();
     return;

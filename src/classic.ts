@@ -1,4 +1,5 @@
 import { sfx, sfxAt } from './audio';
+import { sting } from './music';
 import { critSound, killSound } from './soundscape';
 import { OPTS } from './settings';
 import { fx, fxOn } from './fxbus';
@@ -317,6 +318,7 @@ export function hurt(z: Zombie, d: number, crit = false) {
       G.shake = Math.max(G.shake, 12);
       G.flash = Math.max(G.flash, 0.25);
       sfx('bossDown');
+      sting('bossDown');
     }
     G.score += Math.round(z.r);
     if (G.p.vamp) G.p.hp = Math.min(G.p.max, G.p.hp + G.p.vamp);

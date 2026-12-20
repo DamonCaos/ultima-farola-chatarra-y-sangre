@@ -56,6 +56,7 @@ import {
 } from './runsave';
 import { IMG, best, ground, next, screen, start, tinted } from './sprites';
 import { sfx, sfxAt } from './audio';
+import { sting } from './music';
 import { tallyPanel } from './tally';
 import { G, R, REDUCED, S, SIEGE_COUNT, TAU, hud, loadSave, menu, s, storeSave, x } from './state';
 import type {
@@ -1205,6 +1206,7 @@ export function spawnBoss(z: Zombie, act: number) {
   G.shake = Math.max(G.shake, 10);
   G.fx.stop = Math.max(G.fx.stop || 0, 0.12);
   sfx('bossArrive');
+  sting('boss');
 }
 export function caravanReward(crossed: boolean) {
   return crossed ? { scrap: 12, fichas: 1 } : { scrap: 8, fichas: 1 };
@@ -1336,6 +1338,7 @@ export function roguePayout(kind: 'extract' | 'win') {
     n = extractValue(),
     nightsBefore = META.nights;
   payRogue(n, won);
+  if (won) sting('win');
   const opened =
     META.nights > nightsBefore
       ? '\n\n🌙 Has desbloqueado la Noche ' + META.nights + ': ' + NIGHTS[META.nights][1]
@@ -2402,6 +2405,7 @@ export function interactLamp() {
 }
 export function win() {
   G.state = 'win';
+  sting('win');
   const got = Math.floor(G.score / 100) + 15;
   if (!G.trial) {
     SV.pts += got;

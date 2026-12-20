@@ -2,6 +2,7 @@ import { bombBlocksWaveClear, bombHandsBusy } from './bomb';
 import { inView } from './camera';
 import { fx, fxOn } from './fxbus';
 import { sfx, sfxAt } from './audio';
+import { sting } from './music';
 import { hitSound, shotSound, tickSoundscape } from './soundscape';
 import { tickAnim } from './anim';
 import { fury, tickBoss } from './boss';
@@ -676,7 +677,7 @@ export function update(dt: number) {
   } else if (!G.left && !G.Z.length && dawnPending()) {
     // Amanece tras el Devorador: la oleada se cierra al terminar.
   } else if (!G.left && !G.Z.length) {
-    sfx('waveClear');
+    if (!sting('clear')) sfx('waveClear');
     if (G.runR) {
       rogueClear();
       return;

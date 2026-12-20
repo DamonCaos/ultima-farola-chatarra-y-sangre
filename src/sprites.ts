@@ -1,5 +1,6 @@
 import { BOMB_WAVES, bombHandsBusy, bombOpen } from './bomb';
 import { sfx, unlockAudio } from './audio';
+import { sting } from './music';
 import { snapCamera, worldSize } from './camera';
 import { confirmLeave, runSummary, settingsScreen } from './menus';
 import { GAIT, frameIndex, lungePose, poseFor, spriteScale } from './anim';
@@ -972,7 +973,9 @@ export function next() {
   G.p.crit = Math.min(G.p.crit, G.runR ? 0.62 : 0.36);
   G.p.pierce = Math.min(G.p.pierce, 4);
   G.wave++;
-  sfx(G.wave % 10 == 1 && G.wave > 1 ? 'actStart' : 'waveStart');
+  // Con música, el aviso es un golpe musical en la tonalidad del acto.
+  const actStart = G.wave % 10 == 1 && G.wave > 1;
+  if (!sting(actStart ? 'act' : 'wave')) sfx(actStart ? 'actStart' : 'waveStart');
   if (G.lamp) {
     beginEncounter();
     if (G.runR) rogueBegin();
