@@ -1,6 +1,6 @@
 // Pantallas de menú que no son de una partida concreta: ajustes.
 import { legacyInfo } from './eternal';
-import { type SfxName, applyVolumes, sfx } from './audio';
+import { REC, type SfxName, applyVolumes, loadRecordings, sfx, soundsRecorded } from './audio';
 import { OPTS, saveOpts } from './settings';
 import { screen, tapMadeSound } from './sprites';
 import {
@@ -48,9 +48,10 @@ function soundSummary() {
   );
 }
 
-/* Sonido: un volumen general y uno por canal. Cada botón rota su
-   valor, se guarda y se aplica al momento; el toque del menú ya
-   suena con el volumen nuevo y el del juego toca una muestra. */
+/* Sonido: un volumen general y uno por canal, y si los efectos son
+   grabados o sintetizados. Cada botón rota su valor, se guarda y se
+   aplica al momento; el toque del menú ya suena con el volumen nuevo y
+   el del juego toca una muestra. */
 export function soundScreen(back: () => void) {
   const turn = (key: 'vol' | 'sfx' | 'ui', fallback: number, after?: () => void) => () => {
     OPTS[key] = nextOf(VOL_STEPS, OPTS[key]) ?? fallback;
@@ -69,6 +70,15 @@ export function soundScreen(back: () => void) {
       }),
     ],
     ['Menús · ' + volumeLabel(OPTS.ui), turn('ui', 1)],
+    [
+      'Tipo de sonido · ' + recLabel(),
+      () => {
+        flipRec();
+        tapMadeSound();
+        sfx('zHit');
+        soundScreen(back);
+      },
+    ],
     ['Probar sonidos · escucha cada efecto del juego', () => soundTestScreen(() => soundScreen(back)), 'aux'],
     ['Volver', back, 'aux'],
   ]);
@@ -164,6 +174,30 @@ const SOUND_TEST: [string, [SfxName, string][]][] = [
   ],
 ];
 const testAt = SOUND_TEST.map(() => 0);
+let lastTest: [SfxName, string] | null = null;
+
+function recLabel() {
+  return OPTS.rec ? 'Grabados (muestras libres)' : 'Sintetizados';
+}
+
+function flipRec() {
+  OPTS.rec = !OPTS.rec;
+  saveOpts();
+  if (OPTS.rec) void loadRecordings();
+}
+
+/* Lo que acaba de sonar, y cómo: así se comparan las dos versiones. */
+function testLine(name: SfxName, label: string) {
+  const how = soundsRecorded(name)
+    ? 'grabado'
+    : !OPTS.rec
+      ? 'sintetizado'
+      : REC[name]
+        ? 'sintetizado (la grabación aún no ha cargado)'
+        : 'sintetizado (no tiene grabación)';
+  return label + ', ' + how;
+}
+
 export function soundTestScreen(back: () => void, playing = '') {
   const muted = OPTS.vol <= 0 || OPTS.sfx <= 0;
   screen(
@@ -181,12 +215,25 @@ export function soundTestScreen(back: () => void, playing = '') {
           () => {
             const [name, label] = list[testAt[g]];
             testAt[g] = (testAt[g] + 1) % list.length;
+            lastTest = [name, label + ' (' + group + ')'];
             tapMadeSound();
             sfx(name);
-            soundTestScreen(back, label + ' (' + group + ')');
+            soundTestScreen(back, testLine(...lastTest));
           },
         ];
       }),
+      // Cambia de versión y repite lo último: la misma cosa, de las dos maneras.
+      [
+        'Tipo de sonido · ' + recLabel() + ': toca para cambiar' + (lastTest ? ' y repetir' : ''),
+        () => {
+          flipRec();
+          if (!lastTest) return soundTestScreen(back);
+          tapMadeSound();
+          sfx(lastTest[0]);
+          soundTestScreen(back, testLine(...lastTest));
+        },
+        'aux',
+      ],
       ['Volver', back, 'aux'],
     ],
   );

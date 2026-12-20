@@ -162,7 +162,18 @@ import {
 import { frameSteps, loop } from './render';
 import { tickSoundscape } from './soundscape';
 import { OPTS, readOpts, saveOpts } from './settings';
-import { SFX, applyVolumes, audioState, listenForUnlock, sfx, sfxAt, unlockAudio } from './audio';
+import {
+  REC,
+  SFX,
+  applyVolumes,
+  audioState,
+  listenForUnlock,
+  loadRecordings,
+  sfx,
+  sfxAt,
+  soundsRecorded,
+  unlockAudio,
+} from './audio';
 import {
   confirmLeave,
   formatTime,
@@ -251,6 +262,9 @@ import {
   unlockAudio,
   applyVolumes,
   audioState,
+  REC,
+  loadRecordings,
+  soundsRecorded,
   settingsScreen,
   soundScreen,
   soundTestScreen,

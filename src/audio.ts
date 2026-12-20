@@ -1,5 +1,7 @@
 // Sonido del juego: un catálogo de efectos con nombre, sintetizados al
-// momento con Web Audio (sin archivos).
+// momento con Web Audio. Muchos tienen además grabaciones CC0
+// (public/assets/sfx, tabla REC) que suenan en su lugar si el jugador
+// las quiere (OPTS.rec) y ya están cargadas; si no, el sintetizado.
 //
 // - sfx('nombre') toca un efecto de SFX. Los números de cada sonido
 //   viven aquí, no repartidos por el código: para afinar uno basta con
@@ -638,6 +640,81 @@ export const SFX = {
 
 export type SfxName = keyof typeof SFX;
 
+/* ===== Grabaciones =====
+   Muestras CC0 preparadas con tools/muestras.py (créditos en
+   public/assets/sfx/CREDITOS.md). Cada efecto de aquí tiene n variantes
+   <nombre>-0.mp3 … -(n-1).mp3, que se turnan al azar.
+   - vol: nivel de la grabación, igualado al del sintetizado midiendo lo
+     que oye el altavoz de un móvil, como el resto del catálogo;
+   - synth: cuánto suena además el sintetizado (sin él, nada). Da la
+     seña de cada kit en los disparos y un medio que se oiga en el
+     móvil a lo que es casi todo grave.
+   Lo que no está aquí suena sintetizado: el latido (la grabación vive
+   en 80 Hz y el móvil no lo reproduce), los avisos de oleada, de
+   caravana y de la bomba, que son señales y no ruidos del mundo, y los
+   ataques de jefe sin una grabación que encaje. */
+interface Rec {
+  n: number;
+  vol: number;
+  synth?: number;
+}
+export const REC: Partial<Record<SfxName, Rec>> = {
+  shot: { n: 3, vol: 0.106 },
+  shotFire: { n: 4, vol: 0.0849, synth: 0.5 },
+  shotCoil: { n: 2, vol: 0.0427, synth: 0.7 },
+  shotScrap: { n: 6, vol: 0.072, synth: 0.5 },
+  shotLamp: { n: 4, vol: 0.112, synth: 0.5 },
+  zHit: { n: 6, vol: 0.0458 },
+  crit: { n: 4, vol: 0.089 },
+  kill: { n: 3, vol: 0.0416 },
+  killBig: { n: 2, vol: 0.0486 },
+  killSpit: { n: 2, vol: 0.0656 },
+  killDimmer: { n: 1, vol: 0.167 },
+  boom: { n: 3, vol: 0.114 },
+  groan: { n: 7, vol: 0.0287 },
+  groanBig: { n: 6, vol: 0.0277 },
+  gurgle: { n: 3, vol: 0.0327 },
+  whisper: { n: 4, vol: 0.0249 },
+  emerge: { n: 3, vol: 0.151 },
+  spit: { n: 3, vol: 0.0997 },
+  acidHit: { n: 1, vol: 0.118, synth: 0.5 },
+  dimmerDrain: { n: 1, vol: 0.0885 },
+  hurt: { n: 5, vol: 0.0848 },
+  death: { n: 1, vol: 0.0941 },
+  powerBomb: { n: 1, vol: 0.27 },
+  flankIn: { n: 1, vol: 0.108 },
+  scrap: { n: 4, vol: 0.033 },
+  discharge: { n: 1, vol: 0.25, synth: 0.6 },
+  acidSplash: { n: 1, vol: 0.0327 },
+  lampOut: { n: 1, vol: 0.118, synth: 0.5 },
+  repair: { n: 3, vol: 0.75, synth: 0.6 },
+  bombBlast: { n: 1, vol: 0.248 },
+  foremanRage: { n: 1, vol: 0.0972 },
+  foremanWindup: { n: 1, vol: 0.0992 },
+  foremanWindup2: { n: 1, vol: 0.133 },
+  foremanCharge: { n: 1, vol: 0.0493 },
+  foremanSlam: { n: 1, vol: 0.287 },
+  foremanCrash: { n: 1, vol: 0.306 },
+  foremanRoar: { n: 1, vol: 0.302 },
+  gardenerRoots: { n: 3, vol: 0.446 },
+  gardenerSnipWind: { n: 2, vol: 0.0783 },
+  gardenerSnip: { n: 2, vol: 0.201 },
+  gardenerLungeWind: { n: 1, vol: 0.0493 },
+  gardenerLunge: { n: 1, vol: 0.0681 },
+  devourerArrive: { n: 1, vol: 0.223, synth: 0.5 },
+  devourerBurn: { n: 1, vol: 0.331 },
+  devourerMaw: { n: 1, vol: 0.204 },
+  devourerBite: { n: 1, vol: 0.276 },
+  devourerDown: { n: 1, vol: 0.818, synth: 0.5 },
+  uiTap: { n: 2, vol: 0.161 },
+  uiNext: { n: 1, vol: 0.133 },
+  uiBack: { n: 1, vol: 0.134 },
+  uiGo: { n: 1, vol: 0.043 },
+  uiOpen: { n: 1, vol: 0.0504 },
+  uiDeny: { n: 1, vol: 0.0408 },
+  uiTick: { n: 1, vol: 0.0691 },
+};
+
 /* Tope global de copias sonando a la vez, entre todos los efectos. */
 const MAX_VOICES = 24;
 const voices = new Float64Array(MAX_VOICES);
@@ -698,7 +775,89 @@ export function unlockAudio() {
       panLow.push(panner(ctx, p, duck));
     }
   }
+  if (OPTS.rec) loadRecordings();
   if (!document.hidden) resume();
+}
+
+/* ===== Cargar las grabaciones =====
+   Todas a la vez al crear el contexto (unos 500 kB en MP3), o al
+   activarlas en Ajustes. Mientras no llegan, o si una falla, suena el
+   sintetizado. Sin fetch ni decodeAudioData (Node) no se carga nada. */
+interface Take {
+  buf: AudioBuffer;
+  from: number; // segundos de silencio inicial que se saltan
+}
+const takes: Partial<Record<SfxName, Take[]>> = {};
+const lastTake: Partial<Record<SfxName, number>> = {};
+const SFX_DIR = 'assets/sfx/';
+let recLoad: Promise<void> | null = null;
+let recLoaded = 0,
+  recFailed = 0;
+
+export function loadRecordings(): Promise<void> {
+  if (recLoad) return recLoad;
+  const ac = ctx;
+  if (!ac || typeof fetch !== 'function' || typeof ac.decodeAudioData !== 'function')
+    return Promise.resolve();
+  // Un efecto pasa a grabado cuando han llegado todas sus variantes,
+  // en su orden (el mismo en cada carga).
+  const jobs = (Object.keys(REC) as SfxName[]).map((name) => {
+    const files: Promise<Take | null>[] = [];
+    for (let i = 0; i < REC[name].n; i++) files.push(loadTake(ac, name + '-' + i + '.mp3'));
+    return Promise.all(files).then((got) => {
+      takes[name] = got.filter((t) => t);
+    });
+  });
+  return (recLoad = Promise.all(jobs).then(() => {}));
+}
+
+async function loadTake(ac: AudioContext, file: string): Promise<Take | null> {
+  try {
+    const res = await fetch(SFX_DIR + file);
+    if (!res.ok) throw new Error(file);
+    const buf = await decode(ac, await res.arrayBuffer());
+    recLoaded++;
+    return { buf, from: leadIn(buf) };
+  } catch {
+    recFailed++;
+    return null;
+  }
+}
+
+/* decodeAudioData con promesa o, en Safari antiguo, con callbacks. */
+function decode(ac: AudioContext, data: ArrayBuffer): Promise<AudioBuffer> {
+  return new Promise((ok, ko) => {
+    const p = ac.decodeAudioData(data, ok, ko);
+    if (p && typeof p.then === 'function') p.then(ok, ko);
+  });
+}
+
+/* El MP3 empieza con un silencio del codificador (unos 25 ms) que
+   algunos navegadores no recortan: en un disparo se notaría. Se busca
+   la primera muestra que suena, una vez, al cargar. */
+function leadIn(buf: AudioBuffer) {
+  const d = buf.getChannelData(0);
+  let i = 0;
+  while (i < d.length && Math.abs(d[i]) < 0.002) i++;
+  return i >= d.length ? 0 : Math.max(0, i / buf.sampleRate - 0.001);
+}
+
+/* Una variante al azar (el del sonido), sin repetir la última. */
+function pickTake(name: SfxName, list: Take[]) {
+  let i = Math.floor(rand() * list.length);
+  if (list.length > 1 && i === lastTake[name]) i = (i + 1) % list.length;
+  lastTake[name] = i;
+  return list[i];
+}
+
+function playTake(ac: AudioContext, t: Take, rate: number, v: number, out: AudioNode, now: number) {
+  const src = ac.createBufferSource(),
+    g = ac.createGain();
+  src.buffer = t.buf;
+  src.playbackRate.value = rate;
+  g.gain.value = v;
+  src.connect(g).connect(out);
+  src.start(now, t.from);
 }
 
 function panner(ac: AudioContext, pan: number, to: AudioNode): AudioNode {
@@ -827,17 +986,31 @@ export function sfx(name: SfxName, pitch = 1, gain = 1, pan = 0): boolean {
   const mine = freeSlot(s.until, now),
     any = freeSlot(voices, now);
   if (mine < 0 || any < 0) return false;
-  s.until[mine] = voices[any] = now + s.dur;
-  s.last = now;
   const p = s.vary ? pitch * (1 + rand() * s.vary) : pitch;
+  // Grabación si la hay, está cargada y el jugador la quiere; el tono
+  // se cambia con la velocidad, así que dura más si va más grave.
+  const r = OPTS.rec ? REC[name] : undefined,
+    list = r && takes[name],
+    take = list && list.length ? pickTake(name, list) : null,
+    dur = take ? Math.max(r.synth ? s.dur : 0, (take.buf.duration - take.from) / p) : s.dur;
+  s.until[mine] = voices[any] = now + dur;
+  s.last = now;
   let out: AudioNode = bus;
   if (s.bus === 'sfx') {
     const i = Math.max(0, Math.min(PANS.length - 1, Math.round((pan * 0.6 + 0.6) / 0.3)));
     out = (s.prio === 0 ? panLow : panMain)[i] ?? bus;
   }
-  if (s.duck) duckLow(s.duck, Math.min(s.dur, 1.2) * 0.6, now);
-  for (const L of s.layers) playLayer(ctx, L, p, gain, out, now);
+  if (s.duck) duckLow(s.duck, Math.min(dur, 1.2) * 0.6, now);
+  if (take) {
+    playTake(ctx, take, p, r.vol * gain, out, now);
+    if (r.synth) for (const L of s.layers) playLayer(ctx, L, p, gain * r.synth, out, now);
+  } else for (const L of s.layers) playLayer(ctx, L, p, gain, out, now);
   return true;
+}
+
+/* Si el efecto sonaría grabado ahora mismo (para Probar sonidos). */
+export function soundsRecorded(name: SfxName) {
+  return !!(OPTS.rec && takes[name]?.length);
 }
 
 /* Un sonido que pasa en (x, y) del mundo: suena del lado de la pantalla
@@ -861,5 +1034,12 @@ export function soundRand() {
 /* Para tests y diagnóstico: estado del contexto y copias sonando. */
 export function audioState() {
   const now = ctx ? ctx.currentTime : 0;
-  return { state: ctx ? ctx.state : 'none', voices: busyVoices(now), max: MAX_VOICES };
+  let files = 0;
+  for (const name in REC) files += REC[name as SfxName].n;
+  return {
+    state: ctx ? ctx.state : 'none',
+    voices: busyVoices(now),
+    max: MAX_VOICES,
+    rec: { on: OPTS.rec, files, loaded: recLoaded, failed: recFailed },
+  };
 }

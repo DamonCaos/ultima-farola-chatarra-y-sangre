@@ -4,6 +4,7 @@
 // node --test (npm test compila antes con vite build).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import { bundleCode, loadGame } from './harness.mjs';
 
 test('el bundle arranca y el menú se construye', () => {
@@ -560,28 +561,32 @@ test('torreta y clones apuntan al zombi vivo más cercano', () => {
 test('ajustes: valores por defecto, guardado y datos corruptos', () => {
   const { sandbox, storage } = loadGame();
   const F = sandbox.window.Farola;
-  assert.deepEqual({ ...F.readOpts() }, { vol: 0.75, shake: 1, lite: false, sfx: 1, ui: 1, music: 1 });
-  F.OPTS.vol = 0.25; F.OPTS.shake = 0; F.OPTS.lite = true; F.OPTS.music = 0.5;
+  assert.deepEqual({ ...F.readOpts() }, { vol: 0.75, shake: 1, lite: false, sfx: 1, ui: 1, music: 1, rec: true });
+  F.OPTS.vol = 0.25; F.OPTS.shake = 0; F.OPTS.lite = true; F.OPTS.music = 0.5; F.OPTS.rec = false;
   F.saveOpts();
   const saved = JSON.parse(storage.farolaOpts);
   assert.equal(saved.v, 1);
-  assert.deepEqual({ ...F.readOpts() }, { vol: 0.25, shake: 0, lite: true, sfx: 1, ui: 1, music: 0.5 });
+  assert.deepEqual({ ...F.readOpts() }, { vol: 0.25, shake: 0, lite: true, sfx: 1, ui: 1, music: 0.5, rec: false });
   const bad = loadGame({ farolaOpts: JSON.stringify({ v: 1, vol: 7, shake: -3, sfx: 4, ui: -1, music: 'x' }) });
   assert.deepEqual(
     { ...bad.sandbox.Farola.readOpts() },
-    { vol: 1, shake: 0, lite: false, sfx: 1, ui: 0, music: 1 },
+    { vol: 1, shake: 0, lite: false, sfx: 1, ui: 0, music: 1, rec: true },
     'valores fuera de rango se recortan; lo que no es un número, a tope',
   );
-  // Un guardado de antes de los canales los toma a tope y conserva lo suyo.
+  // Un guardado de antes de los canales los toma a tope, y las
+  // grabaciones, encendidas; conserva lo suyo.
   const old = loadGame({ farolaOpts: JSON.stringify({ v: 1, vol: 0.5, shake: 0.5, lite: true }) });
-  assert.deepEqual({ ...old.sandbox.Farola.OPTS }, { vol: 0.5, shake: 0.5, lite: true, sfx: 1, ui: 1, music: 1 });
+  assert.deepEqual(
+    { ...old.sandbox.Farola.OPTS },
+    { vol: 0.5, shake: 0.5, lite: true, sfx: 1, ui: 1, music: 1, rec: true },
+  );
   assert.equal(F.volumeLabel(0), 'Silencio');
 });
 
 /* AudioContext simulado: cuenta lo que se crea y guarda las
    ganancias, para probar audio.ts sin navegador. */
 function fakeAudio(sandbox) {
-  const log = { made: 0, osc: 0, src: 0, gains: [], oscs: [], panners: [], ctx: null };
+  const log = { made: 0, osc: 0, src: 0, gains: [], oscs: [], panners: [], takes: [], ctx: null };
   const param = (v = 0) => ({
     value: v,
     targets: [],
@@ -610,7 +615,23 @@ function fakeAudio(sandbox) {
     suspend() { this.state = 'suspended'; return Promise.resolve(); }
     createGain() { const g = node({ gain: param(1) }); log.gains.push(g); return g; }
     createOscillator() { log.osc++; const o = node({ frequency: param(), type: '' }); log.oscs.push(o); return o; }
-    createBufferSource() { log.src++; return node({ buffer: null }); }
+    // Las fuentes con un búfer de grabación (con url) se apuntan al empezar.
+    createBufferSource() {
+      log.src++;
+      return node({
+        buffer: null,
+        playbackRate: param(1),
+        start(...at) { if (this.buffer?.url) log.takes.push({ url: this.buffer.url, at, rate: this.playbackRate.value, out: this.to }); },
+      });
+    }
+    // Como el navegador: cada búfer recuerda su fichero y empieza con
+    // 40 muestras de silencio (el del codificador MP3).
+    decodeAudioData(data, ok) {
+      const d = new Float32Array(800).fill(0.5, 40);
+      const buf = { url: data.url, duration: 0.1, sampleRate: 8000, getChannelData: () => d };
+      ok(buf);
+      return Promise.resolve(buf);
+    }
     createBiquadFilter() { return node({ frequency: param(), Q: param(1), type: '' }); }
     createStereoPanner() { const p = node({ pan: param() }); log.panners.push(p); return p; }
     createDynamicsCompressor() { return node({ threshold: param(), ratio: param() }); }
@@ -900,7 +921,7 @@ test('ajustes: la pantalla de sonido rota los volúmenes y vuelve atrás', () =>
   assert.equal(F.OPTS.ui, 0.25);
   assert.deepEqual(
     { ...JSON.parse(storage.farolaOpts), v: undefined },
-    { v: undefined, vol: 1, shake: 1, lite: false, sfx: 0, ui: 0.25, music: 1 },
+    { v: undefined, vol: 1, shake: 1, lite: false, sfx: 0, ui: 0.25, music: 1, rec: true },
     'cada toque se guarda',
   );
   // Volver lleva a Ajustes con el resumen nuevo, y de ahí atrás.
@@ -932,7 +953,7 @@ test('ajustes: probar sonidos toca el siguiente de cada grupo', () => {
     btn('Disparos').onclick();
     assert.ok(log.osc + log.src > n, 'suena');
     assert.equal(btn('Disparos').children[1].textContent, 'siguiente: ' + next[0]);
-    if (i === 1) assert.equal(text(), 'Suena: Piromante (Disparos).');
+    if (i === 1) assert.equal(text(), 'Suena: Piromante (Disparos), sintetizado (la grabación aún no ha cargado).');
   }
   // Con el juego en silencio, lo dice.
   F.OPTS.sfx = 0;
@@ -940,6 +961,150 @@ test('ajustes: probar sonidos toca el siguiente de cada grupo', () => {
   assert.match(text(), /en silencio/);
   // Todos los nombres del banco existen en el catálogo.
   for (const name of ['shotLamp', 'devourerDown', 'gardenerSeeds', 'dimmerDrain']) assert.ok(F.SFX[name]);
+});
+
+/* fetch simulado para las grabaciones: apunta lo que se pide y falla
+   en los ficheros que se le digan. */
+function fakeFetch(sandbox, broken = []) {
+  const asked = [];
+  sandbox.fetch = async (url) => {
+    asked.push(url);
+    return {
+      ok: !broken.some((b) => url.endsWith(b)),
+      arrayBuffer: async () => Object.assign(new ArrayBuffer(4), { url }),
+    };
+  };
+  return asked;
+}
+
+test('sonido: cada grabación de la tabla tiene sus ficheros, y no sobra ninguno', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  const files = readdirSync(new URL('../public/assets/sfx/', import.meta.url))
+    .filter((f) => f.endsWith('.mp3'))
+    .sort();
+  const want = Object.entries(F.REC)
+    .flatMap(([name, r]) => Array.from({ length: r.n }, (_, i) => name + '-' + i + '.mp3'))
+    .sort();
+  assert.deepEqual(want, files);
+  for (const [name, r] of Object.entries(F.REC)) {
+    assert.ok(F.SFX[name], name + ' está en el catálogo');
+    assert.ok(r.vol > 0 && r.vol < 1, name + ': nivel igualado, por debajo del original');
+  }
+});
+
+test('sonido: las grabaciones suenan en lugar del sintetizado, que queda de respaldo', async () => {
+  let calls = 0;
+  const { sandbox } = loadGame({}, { random: () => (calls++, 0.5) });
+  const F = sandbox.Farola;
+  const log = fakeAudio(sandbox);
+  const asked = fakeFetch(sandbox, ['crit-1.mp3']);
+  const before = calls;
+  F.unlockAudio();
+  const ac = log.ctx;
+  // Mientras cargan, el sintetizado.
+  ac.currentTime = 1;
+  let osc = log.osc;
+  assert.equal(F.sfx('zHit'), true);
+  assert.ok(log.osc > osc);
+  assert.equal(log.takes.length, 0);
+  assert.equal(calls, before);
+  // Mientras se espera, el bucle del menú sí usa R(): se cuenta desde aquí.
+  await F.loadRecordings();
+  const after = calls;
+  const files = Object.values(F.REC).reduce((n, r) => n + r.n, 0);
+  assert.equal(asked.length, files, 'se piden todas, una vez');
+  assert.ok(asked.every((u) => u.startsWith('assets/sfx/')), 'ruta relativa, como los sprites');
+  assert.deepEqual({ ...F.audioState().rec }, { on: true, files, loaded: files - 1, failed: 1 });
+  // Cargadas: zHit suena grabado, sin osciladores, saltando el silencio
+  // inicial y con su variación de tono en la velocidad.
+  ac.currentTime = 2;
+  osc = log.osc;
+  assert.equal(F.sfx('zHit'), true);
+  assert.equal(log.osc, osc);
+  const t = log.takes.at(-1);
+  assert.match(t.url, /zHit-\d\.mp3$/);
+  assert.equal(t.at[0], 2);
+  assert.ok(Math.abs(t.at[1] - (40 / 8000 - 0.001)) < 1e-9);
+  assert.ok(t.rate >= 1 && t.rate <= 1 + F.SFX.zHit.vary);
+  // Las variantes se turnan sin repetir la anterior.
+  for (let i = 0; i < 8; i++) {
+    ac.currentTime += 1;
+    F.sfx('zHit');
+    assert.notEqual(log.takes.at(-1).url, log.takes.at(-2).url);
+  }
+  // Más grave dura más: la voz sigue ocupada hasta que acaba la grabación.
+  ac.currentTime += 5;
+  F.sfx('zHit', 0.5);
+  const end = ac.currentTime + (0.1 - 0.004) / log.takes.at(-1).rate;
+  assert.ok(end > ac.currentTime + F.SFX.zHit.dur);
+  ac.currentTime = end - 0.01;
+  assert.equal(F.audioState().voices, 1);
+  ac.currentTime = end + 0.01;
+  assert.equal(F.audioState().voices, 0);
+  // Con synth, la grabación y además las capas sintetizadas.
+  ac.currentTime += 5;
+  osc = log.osc;
+  F.sfx('shotCoil');
+  assert.match(log.takes.at(-1).url, /shotCoil-/);
+  assert.equal(log.osc - osc, F.SFX.shotCoil.layers.filter((l) => l.k === 'osc').length);
+  // Un fichero que falla no deja al efecto sin sonar: se turnan los otros.
+  for (let i = 0; i < 6; i++) {
+    ac.currentTime += 1;
+    assert.equal(F.sfx('crit'), true);
+    assert.doesNotMatch(log.takes.at(-1).url, /crit-1/);
+  }
+  // Lo que no tiene grabación, y todo con el ajuste apagado: sintetizado.
+  const takes = log.takes.length;
+  ac.currentTime += 5;
+  F.sfx('heart');
+  F.OPTS.rec = false;
+  ac.currentTime += 5;
+  F.sfx('zHit');
+  assert.equal(log.takes.length, takes);
+  assert.equal(calls, after, 'las grabaciones tampoco tocan R()');
+});
+
+test('sonido: tipo de sonido en Ajustes y en probar sonidos', async () => {
+  const { sandbox, elements, storage } = loadGame({
+    farolaOpts: JSON.stringify({ v: 1, vol: 1, shake: 1, lite: false, sfx: 1, ui: 1, music: 1, rec: false }),
+  });
+  const F = sandbox.Farola;
+  const log = fakeAudio(sandbox);
+  const asked = fakeFetch(sandbox);
+  F.unlockAudio();
+  assert.equal(asked.length, 0, 'sintetizados: no se descarga nada');
+  const btn = (name) => elements.menu.children.findLast((b) => b.children?.[0]?.textContent === name);
+  const text = () => elements.menu.children.findLast((c) => c.textContent?.startsWith('Suena') || c.textContent?.startsWith('Cada')).textContent;
+  F.soundScreen(() => {});
+  assert.equal(btn('Tipo de sonido').children[1].textContent, 'Sintetizados');
+  log.ctx.currentTime = 1;
+  btn('Tipo de sonido').onclick();
+  assert.equal(F.OPTS.rec, true);
+  assert.equal(JSON.parse(storage.farolaOpts).rec, true);
+  assert.ok(asked.length > 0, 'al encenderlas, se cargan');
+  await F.loadRecordings();
+  assert.match(btn('Tipo de sonido').children[1].textContent, /^Grabados/);
+  // Probar sonidos: suena grabado, y cambiar repite lo mismo sintetizado.
+  btn('Probar sonidos').onclick();
+  assert.equal(btn('Tipo de sonido').children[1].textContent, 'Grabados (muestras libres): toca para cambiar');
+  log.ctx.currentTime += 1;
+  btn('Zombis').onclick();
+  assert.equal(text(), 'Suena: impacto (Zombis), grabado.');
+  const takes = log.takes.length;
+  log.ctx.currentTime += 1;
+  btn('Tipo de sonido').onclick();
+  assert.equal(F.OPTS.rec, false);
+  assert.equal(text(), 'Suena: impacto (Zombis), sintetizado.');
+  assert.equal(log.takes.length, takes, 'la repetición, sintetizada');
+  assert.equal(btn('Tipo de sonido').children[1].textContent, 'Sintetizados: toca para cambiar y repetir');
+  // Un efecto sin grabación lo dice.
+  F.OPTS.rec = true;
+  for (let i = 0; i < 20 && !/no tiene/.test(text()); i++) {
+    log.ctx.currentTime += 1;
+    btn('Tú').onclick();
+  }
+  assert.match(text(), /sintetizado \(no tiene grabación\)/);
 });
 
 /* La capa fantasma de las transiciones (#menu-out) va en el body. */
