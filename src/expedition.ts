@@ -1105,7 +1105,7 @@ export function rogueBegin() {
     if (cut) q.bomb.t = q.bomb.total = q.bomb.total - cut;
     G.fx.msg =
       q.bomb.puzzle === 'flash'
-        ? { t: 3, n: '💡 ¡La farola parpadea el orden! Mírala', col: '#ffe08a' }
+        ? { t: 2.2, n: '💡 ¡La farola va a parpadear el orden! Mírala', col: '#ffe08a' }
         : { t: 2.6, n: '💣 ¡Hay una bomba junto a la farola!', col: '#ff9c76' };
     // La primera vez, la bomba y su enigma en un solo aviso; después,
     // solo el enigma nuevo.
@@ -1712,9 +1712,11 @@ export function dimmerDrain(channeling: number) {
   return Math.min(10, channeling * 5);
 }
 export function tickRogue(dt: number) {
-  // La farola parpadea en cuanto se ve: su cabeza dentro de la pantalla.
-  const lamp = loc();
-  tickBomb(dt, inView(lamp.x, lamp.y - 90, -30));
+  // La farola parpadea en cuanto se ve (su cabeza dentro de la
+  // pantalla) y sin un aviso encima, que tapaba el primer símbolo.
+  const lamp = loc(),
+    msgUp = !!G.fx.msg && G.fx.msg.t > 0;
+  tickBomb(dt, inView(lamp.x, lamp.y - 90, -30) && !msgUp);
   const q = G.runR,
     isDrone = q.kit === 'drone';
   // Banco de bombas: resuelta la bomba, un respiro y el resultado.
