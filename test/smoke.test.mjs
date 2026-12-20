@@ -1092,6 +1092,54 @@ test('bomba · la farola parpadea: espera a verse, enseña el orden y repetir cu
   }
 });
 
+test('bomba · mientras la farola parpadea puedes moverte y esquivar; el panel vuelve si sigues al lado', () => {
+  const F = loadGame().sandbox.Farola;
+  F.drillStart(0, 'flash');
+  for (let i = 0; i < 20 && F.G.modal; i++) F.confirmHint();
+  const bomb = F.G.runR.bomb;
+  bomb.flashWait = false; // ya visto: aquí se pide desde el panel
+  F.G.Z.length = 0;
+  F.G.p.x = bomb.x;
+  F.G.p.y = bomb.y;
+  F.update(0.02);
+  assert.equal(bomb.open, true);
+  // Con el panel delante, las manos en los cables: ni andar ni esquivar.
+  assert.equal(F.bombHandsBusy(), true);
+  const x0 = F.G.p.x;
+  F.G.keys.d = 1;
+  F.update(0.1);
+  F.dash();
+  assert.equal(F.G.p.x, x0, 'quieto con el panel delante');
+  // Mientras parpadea, libre: anda, esquiva y el panel sigue apartado.
+  assert.equal(F.replayFlash(), 'free');
+  assert.equal(F.bombHandsBusy(), false);
+  for (let i = 0; i < 10; i++) F.update(0.02);
+  assert.ok(F.G.p.x > x0 + 10, `se mueve mirando la farola: ${F.G.p.x - x0}`);
+  const x1 = F.G.p.x;
+  F.G.fx.dcd = 0;
+  F.dash();
+  assert.ok(F.G.p.x > x1 + 60, 'y esquiva');
+  F.G.keys.d = 0;
+  assert.equal(bomb.open, true, 'lejos, el panel sigue hasta que acaba');
+  // Acaba lejos de la bomba: el panel se cierra como al salir a luchar.
+  for (let i = 0; i < 600 && bomb.flashT >= 0; i++) F.update(0.02);
+  assert.equal(bomb.flashT, -1);
+  assert.equal(bomb.open, false);
+  // Acaba a su lado: el panel vuelve con las manos en los cables.
+  F.update(0.02); // un paso fuera la rearma, como al volver andando
+  F.G.Z.length = 0;
+  F.G.p.x = bomb.x;
+  F.G.p.y = bomb.y;
+  F.update(0.02);
+  assert.equal(bomb.open, true);
+  assert.equal(F.replayFlash(), 'paid');
+  for (let i = 0; i < 600 && bomb.flashT >= 0; i++) F.update(0.02);
+  assert.equal(bomb.open, true);
+  assert.equal(F.bombHandsBusy(), true);
+  for (const w of bomb.order) F.cutWire(w);
+  assert.equal(F.G.runR.bomb, null);
+});
+
 test('bomba: el enigma no se repite en la expedición y se guarda con ella', () => {
   const { sandbox } = loadGame();
   const F = sandbox.Farola;

@@ -86,7 +86,7 @@ export const PUZZLE_INFO: Record<BombPuzzle, [string, string]> = {
   ],
   flash: [
     'La farola parpadea',
-    'La farola enseña el orden, símbolo a símbolo, en cuanto la tienes en pantalla. El panel no lo muestra: míralo y recuérdalo. Desde el panel puedes hacer que parpadee otra vez: la primera es gratis y las demás cuestan ' +
+    'La farola enseña el orden, símbolo a símbolo, en cuanto la tienes en pantalla. El panel no lo muestra: míralo y recuérdalo. Mientras parpadea puedes moverte y pelear. Desde el panel puedes hacer que parpadee otra vez: la primera es gratis y las demás cuestan ' +
       BOMB_REPLAY_COST +
       ' s.',
   ],
@@ -373,6 +373,14 @@ export function bombOpen(): boolean {
   return !!G.runR?.bomb?.open;
 }
 
+/* Con el panel abierto tienes las manos en los cables: ni te mueves,
+   ni disparas, ni esquivas. Mientras la farola parpadea el panel se
+   aparta y quedas libre para pelear sin dejar de mirarla. */
+export function bombHandsBusy(): boolean {
+  const bomb = G.runR?.bomb;
+  return !!bomb?.open && !(bomb.puzzle === 'flash' && bomb.flashT >= 0);
+}
+
 /* Distancia al zombi vivo más cercano: alimenta el aviso
    «¡Se acercan!» del panel. Sin zombis, Infinity. */
 export function nearestThreat(): number {
@@ -469,7 +477,7 @@ card.append(title, clock, warn, intro, clues, wireRow, replayBtn, feedback, back
 const peekBar = document.createElement('div');
 peekBar.className = 'bomb-peek';
 const peekText = document.createElement('span');
-peekText.textContent = '👀 Mira la farola…';
+peekText.textContent = '👀 Mira la farola y muévete';
 const peekBack = document.createElement('button');
 peekBack.type = 'button';
 peekBack.textContent = '⚔ Luchar';
@@ -736,6 +744,7 @@ export function tickBomb(dt: number, lampSeen = true) {
   const bomb = bombActive();
   if (!bomb) return;
   bomb.t -= dt;
+  let flashEnded = false;
   if (bomb.puzzle === 'flash') {
     if (bomb.flashWait && lampSeen) {
       bomb.flashWait = false;
@@ -749,7 +758,10 @@ export function tickBomb(dt: number, lampSeen = true) {
         bomb.flashI = i;
         tone(FLASH_NOTES[bomb.order[i]], 0.22, 'sine', 0.07);
       }
-      if (bomb.flashT >= flashLength(bomb)) bomb.flashT = -1;
+      if (bomb.flashT >= flashLength(bomb)) {
+        bomb.flashT = -1;
+        flashEnded = true;
+      }
     }
   }
   bomb.threat = nearestThreat();
@@ -762,6 +774,10 @@ export function tickBomb(dt: number, lampSeen = true) {
   if (!bomb.open) {
     if (dist > BOMB_REARM) bomb.armed = true;
     else if (bomb.armed && dist < BOMB_OPEN) openBomb();
+  } else if (flashEnded && dist > BOMB_REARM) {
+    // Acabado el parpadeo, el panel vuelve si sigues junto a la bomba;
+    // si te has ido a pelear, se cierra como con «Luchar».
+    closeBomb();
   }
   if (bomb.t <= 0) {
     explodeBomb();

@@ -1,4 +1,4 @@
-import { BOMB_WAVES, bombOpen } from './bomb';
+import { BOMB_WAVES, bombHandsBusy, bombOpen } from './bomb';
 import { OPTS, audioOut } from './settings';
 import { snapCamera, worldSize } from './camera';
 import { confirmLeave, runSummary, settingsScreen } from './menus';
@@ -698,7 +698,7 @@ export function dashAngle() {
   return G.p.a + Math.PI;
 }
 export function dash() {
-  if (G.state != 'play' || G.modal || G.fx.dcd > 0 || bombOpen()) return;
+  if (G.state != 'play' || G.modal || G.fx.dcd > 0 || bombHandsBusy()) return;
   const a = dashAngle(),
     ox = G.p.x,
     oy = G.p.y;

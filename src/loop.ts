@@ -1,4 +1,4 @@
-import { bombBlocksWaveClear, bombOpen } from './bomb';
+import { bombBlocksWaveClear, bombHandsBusy } from './bomb';
 import { inView } from './camera';
 import { fx, fxOn } from './fxbus';
 import { sfxBoom, sfxShot } from './settings';
@@ -231,8 +231,9 @@ export function update(dt: number) {
   }
   // Con las manos en los cables de la bomba no te mueves ni
   // disparas: el mundo sigue y los zombis pueden dañarte inmóvil.
-  // Para pelear hay que salir del panel (bomb.ts).
-  const handsBusy = bombOpen();
+  // Para pelear hay que salir del panel (bomb.ts), salvo mientras la
+  // farola parpadea, que el panel se aparta y quedas libre.
+  const handsBusy = bombHandsBusy();
   if (handsBusy) {
     dx = 0;
     dy = 0;

@@ -49,7 +49,7 @@ El panel nunca enseña el orden tal cual: cada bomba trae un **enigma** al azar,
 
 - **Las reglas.** Frases cortas sobre los símbolos («☠ va justo después de ⚙», «✦ no va ni primero ni último», «entre ☾ y ☠ hay justo un cable»…) con las que solo un orden es posible: 3 reglas con 4 cables y 4 con 5. Se generan desde el orden secreto y se comprueba a fuerza bruta que la solución es única y que ninguna regla sobra.
 - **El cable que miente.** La bomba trae el orden escrito, pero dos cables se han intercambiado el símbolo, así que en ellos el color y el símbolo señalan cables distintos. La carcasa dice de cuál fiarse («Fíate del COLOR» o «del SÍMBOLO») y añade un giro: en el orden escrito, al revés, o sin cortar el cable que parpadea (con movimiento reducido, el de borde a rayas). La del parque siempre trae uno de los dos giros difíciles.
-- **La farola parpadea.** La farola enseña el orden símbolo a símbolo, sobre ella, con una nota por cable; el panel solo muestra huecos. El primer parpadeo espera a que la farola esté en pantalla y se anuncia. Desde el panel puedes pedir que parpadee otra vez (la primera es gratis, las demás cuestan 3 s); mientras parpadea, el panel se aparta para dejarla ver.
+- **La farola parpadea.** La farola enseña el orden símbolo a símbolo, sobre ella, con una nota por cable; el panel solo muestra huecos. El primer parpadeo espera a que la farola esté en pantalla y se anuncia. Desde el panel puedes pedir que parpadee otra vez (la primera es gratis, las demás cuestan 3 s); mientras parpadea, el panel se aparta y tienes las manos libres: puedes moverte, disparar y esquivar sin dejar de mirarla. Al acabar, el panel vuelve si sigues junto a la bomba y, si te has ido a pelear, se cierra.
 
 ## Evento: caravana de chatarra
 
