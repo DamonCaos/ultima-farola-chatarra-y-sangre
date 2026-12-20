@@ -186,7 +186,7 @@ function bakeBack(th: (typeof THEMES)[number]) {
   // Luna (calle y parque), a la izquierda, lejos de la farola.
   if (theme < 2) {
     const mx = W * 0.12,
-      my = H * 0.21,
+      my = H * 0.12,
       mr = Math.min(W, H) * 0.026;
     gr = g.createRadialGradient(mx, my, mr * 0.6, mx, my, mr * 4.5);
     gr.addColorStop(0, 'rgba(190,210,235,.16)');

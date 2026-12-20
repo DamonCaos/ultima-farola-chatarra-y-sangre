@@ -1132,6 +1132,41 @@ test('menús: el fondo vivo se enciende sin partida detrás y se apaga al jugar'
   assert.equal(F.menuSceneState().on, false, 'al jugar se apaga');
 });
 
+test('menús: secciones y medias filas en la rejilla', () => {
+  const { sandbox, elements } = loadGame();
+  const F = sandbox.Farola;
+  const noop = () => {};
+  F.screen('Bloques', '', [
+    ['Jugar', noop],
+    ['Práctica', noop, 'sect'],
+    ['A', noop, 'aux half'],
+    ['B', noop, 'aux half'],
+    ['C', noop, 'aux half'],
+    ['Entera', noop, 'aux'],
+    ['D', noop, 'aux mini'],
+  ]);
+  // El DOM simulado no vacía los hijos al cambiar de pantalla: los
+  // de esta son los siete últimos.
+  const kids = elements.menu.children.slice(-7);
+  // La sección se pinta pero no es una opción.
+  assert.deepEqual(
+    F.menuOptions().map((o) => o[0]),
+    ['Jugar', 'A', 'B', 'C', 'Entera', 'D'],
+  );
+  assert.equal(kids[1].className, 'sect');
+  assert.equal(kids[1].textContent, 'Práctica');
+  // Medias filas a izquierda y derecha; una entera vuelve a empezar.
+  assert.deepEqual(
+    kids.map((k) => k.style.gridColumn ?? ''),
+    ['', '', '2', '3', '2', '', '2'],
+  );
+  // El inicio usa las tres cosas y sigue empezando por jugar.
+  F.home();
+  assert.match(F.menuOptions()[0][0], /^Nueva expedición/);
+  assert.ok(F.menuOptions().some((o) => /^Banco de jefes/.test(o[0]) && / half/.test(o[2])));
+  assert.ok(elements.menu.children.slice(-12).some((k) => k.className === 'sect' && k.textContent === 'Progreso'));
+});
+
 /* La capa fantasma de las transiciones (#menu-out) va en el body. */
 const ghostOf = (sandbox) => sandbox.document.body.children.find((el) => el.id === 'menu-out');
 
@@ -1154,7 +1189,7 @@ test('menús: las pantallas entran y salen según la dirección', () => {
   btn('Ir a B').onclick();
   assert.equal(menu.className, 'slide');
   assert.equal(ghost.className, 'fwd');
-  assert.equal(ghost.style.display, 'flex');
+  assert.equal(ghost.style.display, 'grid');
   // «Volver»: al revés.
   btn('Volver').onclick();
   assert.equal(menu.className, 'slide back');

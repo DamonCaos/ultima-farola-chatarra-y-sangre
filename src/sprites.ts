@@ -601,7 +601,7 @@ function ghostOut(kind: 'fwd' | 'back' | 'game') {
   ghost.innerHTML = menu.innerHTML;
   if (menu.hasAttribute('data-live')) ghost.setAttribute('data-live', '');
   else ghost.removeAttribute('data-live');
-  ghost.style.display = 'flex';
+  ghost.style.display = 'grid';
   ghost.scrollTop = menu.scrollTop;
   void ghost.offsetWidth; // reinicia la animación
   ghost.className = kind;
@@ -637,13 +637,19 @@ function tapSound(name: 'uiNext' | 'uiBack' | 'uiTap' | 'uiGo') {
   sfx(name);
 }
 
+/* Clases de una opción (tercer elemento de MenuOption), además de
+   'aux' (secundaria): 'half' ocupa media fila y 'mini' es un botón
+   pequeño (también a media fila); 'sect' no es un botón sino el título
+   de una sección, y no cuenta en menuOptions(). */
+const SECT = /(^| )sect( |$)/,
+  HALF = /(^| )(half|mini)( |$)/;
 export function screen(title: string, text: string, opts: MenuOption[]) {
-  lastOpts = opts;
+  lastOpts = opts.filter((o) => !SECT.test(o[2] || ''));
   // Pantalla nueva: desde el juego entra con fundido escalonado; desde
   // otra pantalla, la vieja sale por un lado y la nueva entra por el
   // otro. Si es la misma que se refresca (comprar en el taller), sin
   // animación, salvo que el mismo toque ya la esté animando.
-  const shown = menu.style.display === 'flex';
+  const shown = menu.style.display === 'grid';
   const fresh = title !== lastScreen || !shown;
   const back = !!tap?.back;
   tapSound(fresh ? (back ? 'uiBack' : 'uiNext') : 'uiTap');
@@ -655,7 +661,7 @@ export function screen(title: string, text: string, opts: MenuOption[]) {
   } else if (tap?.moved) cls = menu.className;
   lastScreen = title;
   pz.style.display = 'none';
-  menu.style.display = 'flex';
+  menu.style.display = 'grid';
   db.hidden = true;
   menu.textContent = '';
   menu.className = cls;
@@ -678,10 +684,25 @@ export function screen(title: string, text: string, opts: MenuOption[]) {
   const pe = document.createElement('p');
   pe.textContent = text;
   menu.append(pe);
+  // Las medias filas se reparten a izquierda y derecha de la rejilla
+  // (style.css); una opción entera o una sección vuelve a la izquierda.
+  let right = false;
   opts.forEach(([l, f, c]) => {
+    if (c && SECT.test(c)) {
+      const d = document.createElement('div');
+      d.className = c;
+      d.textContent = l;
+      menu.append(d);
+      right = false;
+      return;
+    }
     const b = document.createElement('button');
     buttonLabel(b, l);
     if (c) b.className = c;
+    if (c && HALF.test(c)) {
+      b.style.gridColumn = right ? '3' : '2';
+      right = !right;
+    } else right = false;
     b.onclick = tapped(l, f);
     menu.append(b);
   });
@@ -718,7 +739,7 @@ menu.addEventListener('pointerdown', (e) => {
 export function play() {
   // Botón que lleva al juego: sonido de arranque y el menú se funde.
   tapSound('uiGo');
-  if (menu.style.display === 'flex') ghostOut('game');
+  if (menu.style.display === 'grid') ghostOut('game');
   menu.style.display = 'none';
   menuScene(false);
   pz.style.display = 'block';

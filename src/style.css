@@ -14,7 +14,11 @@ canvas{touch-action:none;position:fixed;inset:0;display:block}
 #hud .goal:empty{display:none}
 @media(min-width:650px){#hud{padding-left:22px;font-size:13px}#hud b{font-size:14px}}
 /* Menú: resplandor de farola tras el título, misma identidad ámbar/noche */
-#menu,#menu-out{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;gap:10px;padding:clamp(16px,5vw,36px);padding-bottom:calc(clamp(16px,5vw,36px) + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));text-align:center}
+/* Rejilla: dos columnas centrales de botón y márgenes elásticos. Todo
+   ocupa el ancho entero salvo las medias filas (.half, .mini), que
+   screen() reparte a izquierda y derecha; los botones siguen siendo
+   hijos directos de #menu. */
+#menu,#menu-out{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,175px) minmax(0,175px) minmax(0,1fr);grid-auto-rows:max-content;align-content:safe center;justify-items:center;overflow-y:auto;gap:8px;padding:clamp(16px,5vw,36px);padding-bottom:calc(clamp(16px,5vw,36px) + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));text-align:center}
 /* El fondo opaco va en una capa propia para poder fundirlo: con el
    fondo vivo (menubg.ts, data-live) se desvanece y deja ver la escena;
    con partida detrás vuelve. */
@@ -25,14 +29,26 @@ canvas{touch-action:none;position:fixed;inset:0;display:block}
 #menu-bg{width:100%;height:100%;opacity:0;transition:opacity .5s ease;pointer-events:none}
 #menu-bg.on{opacity:1}
 #menu .kicker,#menu-out .kicker{color:#8fcfdc;font:750 11px/1.5 system-ui;letter-spacing:.28em;text-transform:uppercase}
-h1{font:900 clamp(2.5rem,11vw,5.25rem)/.92 system-ui;letter-spacing:-.035em;text-shadow:0 0 34px #fc963955,0 6px 36px #fc963948;margin:5px 0 9px;color:var(--l)}
-#menu p,#menu-out p{font-size:clamp(.85rem,3.8vw,1rem);line-height:1.55;max-width:43ch;color:#c9d6e4;margin-bottom:6px;white-space:pre-line;overflow-wrap:anywhere}
+h1{font:900 clamp(2.5rem,11vw,5.25rem)/.92 system-ui;letter-spacing:-.035em;text-shadow:0 0 34px #fc963955,0 6px 36px #fc963948;margin:2px 0 6px;color:var(--l)}
+#menu p,#menu-out p{font-size:clamp(.85rem,3.8vw,1rem);line-height:1.55;max-width:43ch;color:#c9d6e4;margin-bottom:2px;white-space:pre-line;overflow-wrap:anywhere}
+#menu>*,#menu-out>*{grid-column:1/-1}
+#menu>button,#menu-out>button{grid-column:2/4;justify-self:stretch;width:auto}
 button{flex-shrink:0;width:min(360px,100%);padding:13px;border:1px solid var(--line);border-radius:10px;background:linear-gradient(180deg,#1e3049cc,#16263acc);color:var(--t);font:700 1rem/1.35 system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px #0006;transition:transform .08s ease,background .12s ease,border-color .12s ease}
 button:active{transform:translateY(1px) scale(.995)}
 #menu button:first-of-type,#menu-out button:first-of-type{background:linear-gradient(180deg,var(--l2),var(--l));color:#17100b;border-color:var(--l);font-weight:850;box-shadow:0 6px 22px #ffca7640}
 #menu button:hover,#menu button:focus-visible{border-color:var(--l);color:#19130a;background:linear-gradient(180deg,#fff0cd,var(--l2));outline:2px solid #8fcfdc66;outline-offset:2px}
 #menu button:disabled,#menu-out button:disabled{opacity:.42;pointer-events:none;background:#1a293aaa;color:#c4cbd0;box-shadow:none}
 #menu button.aux,#menu-out button.aux{border-color:#52708188;background:linear-gradient(180deg,#183044cc,#112434cc);color:#d3e6ef}
+/* Inicio por bloques: títulos de sección entre rayas, medias filas
+   compactas, la mejora de prestigio pendiente en ámbar y lo de
+   mantenimiento en pequeño. */
+#menu .sect,#menu-out .sect{grid-column:2/4;justify-self:stretch;display:flex;align-items:center;gap:10px;margin-top:2px;color:#8fcfdc;font:750 11px/1.4 system-ui;letter-spacing:.24em;text-transform:uppercase;text-shadow:0 1px 3px #000}
+#menu .sect::before,#menu .sect::after,#menu-out .sect::before,#menu-out .sect::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,#8fcfdc66)}
+#menu .sect::after,#menu-out .sect::after{background:linear-gradient(90deg,#8fcfdc66,transparent)}
+#menu button.half,#menu-out button.half{padding:11px 9px;font-size:.95rem}
+#menu button.half .bd,#menu-out button.half .bd{font-size:.8em}
+#menu button.mini,#menu-out button.mini{padding:8px;font-size:.84rem;font-weight:650;background:#0d1a28a6;border-color:#52708155;box-shadow:none}
+#menu button.hot,#menu-out button.hot{border-color:var(--l);color:#ffe9c4;box-shadow:0 0 18px #ffca7633,0 4px 14px #0006}
 #pz{position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);width:40px;height:40px;padding:0;background:#0a1424cc;border:1px solid #9db5ca66;border-radius:10px;font-weight:800;display:none;backdrop-filter:blur(3px)}
 #dash[hidden]{display:none}
 #dash{box-shadow:0 6px 20px #0008,0 0 18px #9fd0ff33;border:1px solid #9fd0ff66!important}
@@ -54,7 +70,7 @@ button .bd{display:block;margin-top:3px;font-size:.84em;font-weight:550;line-hei
 /* Entrada de pantalla: fundido y subida escalonados. Sin «to» y sin
    quedarse al final (backwards): acaban en el valor propio de cada
    botón, así los bloqueados siguen apagados y el hover aún levanta. */
-@keyframes menu-in{from{opacity:0;transform:translateY(10px)}}
+@keyframes menu-in{from{opacity:0;transform:translateY(16px)}}
 @keyframes menu-bg{from{opacity:0}to{opacity:1}}
 #menu.enter{animation:menu-bg .28s ease both}
 #menu.enter>*{animation:menu-in .42s cubic-bezier(.2,.8,.2,1) backwards}
@@ -65,17 +81,17 @@ button .bd{display:block;margin-top:3px;font-size:.84em;font-weight:550;line-hei
 /* Entre pantallas (sprites.ts): la vieja sale por la capa fantasma
    #menu-out hacia un lado y la nueva entra por el contrario; «atrás»
    va al revés. Hacia el juego, la capa se funde con su fondo. */
-@keyframes menu-out-fwd{to{opacity:0;transform:translateX(-26px)}}
-@keyframes menu-out-back{to{opacity:0;transform:translateX(26px)}}
+@keyframes menu-out-fwd{to{opacity:0;transform:translateX(-48px)}}
+@keyframes menu-out-back{to{opacity:0;transform:translateX(48px)}}
 @keyframes menu-out-game{to{opacity:0}}
-@keyframes menu-in-fwd{from{opacity:0;transform:translateX(26px)}}
-@keyframes menu-in-back{from{opacity:0;transform:translateX(-26px)}}
+@keyframes menu-in-fwd{from{opacity:0;transform:translateX(48px)}}
+@keyframes menu-in-back{from{opacity:0;transform:translateX(-48px)}}
 #menu-out{z-index:20;pointer-events:none}
-#menu-out.fwd,#menu-out.back{animation:menu-out-fwd .16s ease-in both}
+#menu-out.fwd,#menu-out.back{animation:menu-out-fwd .2s ease-in both}
 #menu-out.fwd::before,#menu-out.back::before{display:none}
 #menu-out.back{animation-name:menu-out-back}
 #menu-out.game{animation:menu-out-game .22s ease-out both}
-#menu.slide>*{animation:menu-in-fwd .3s cubic-bezier(.2,.8,.2,1) backwards}
+#menu.slide>*{animation:menu-in-fwd .38s cubic-bezier(.2,.8,.2,1) backwards}
 #menu.slide.back>*{animation-name:menu-in-back}
 /* Toque en un botón bloqueado: tiembla */
 @keyframes nope{20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}

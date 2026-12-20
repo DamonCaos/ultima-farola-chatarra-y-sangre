@@ -2271,27 +2271,31 @@ export function home() {
     fresh = (practice: boolean) => () => (saved ? confirmNewRun(saved, practice) : pickKit(practice));
   screen(
     'Chatarra<br>y sangre',
-    'Defiende la última farola durante treinta oleadas: la calle, el parque y el infierno, cada uno con su jefe. La luz se apaga si no la alimentas con chatarra.\n\nDisparas solo · muévete con el dedo o WASD · esquiva con ⚡ o Espacio',
+    'Defiende la última farola durante treinta oleadas: la calle, el parque y el infierno, cada uno con su jefe. La luz se apaga si no la alimentas con chatarra.',
     [
       ...(saved ? [[resumeLabel(saved), resumeRun] as MenuOption] : []),
       ['Nueva expedición · ' + CAMPAIGN_WAVES + ' oleadas', fresh(false), saved ? 'aux' : undefined],
-      ['Laboratorio · prueba los cuatro kits sin arriesgar nada', fresh(true), 'aux'],
-      ['Banco de jefes · lucha contra cualquier jefe sin jugar las oleadas', bossBench, 'aux'],
-      ['Banco de bombas · prueba cada bomba y sus enigmas directamente', bombDrill, 'aux'],
+      // Por bloques: jugar arriba, práctica y progreso en medias filas,
+      // y lo de mantenimiento en pequeño al final.
+      ['Práctica', home, 'sect'],
+      ['Laboratorio · prueba los kits', fresh(true), 'aux half'],
+      ['Banco de jefes · cualquier jefe', bossBench, 'aux half'],
+      ['Banco de bombas · cada enigma', bombDrill, 'aux half'],
+      ['Variantes clásicas · el juego original', classicMenu, 'aux half'],
+      ['Progreso', home, 'sect'],
       [
         '✦ Prestigio ' +
           META.prestige.lvl +
           ' · ' +
           (META.prestige.pending > 0
             ? (META.prestige.pending > 1 ? META.prestige.pending + ' mejoras' : 'Una mejora') + ' por elegir'
-            : 'tus mejoras permanentes'),
+            : 'tus mejoras'),
         () => prestigeView(),
-        META.prestige.pending > 0 ? undefined : 'aux',
+        META.prestige.pending > 0 ? 'aux half hot' : 'aux half',
       ],
-      ['Potenciadores eternos · ' + META.bank + ' fichas para gastar', () => permScreen(), 'aux'],
-      ['Variantes clásicas', classicMenu, 'aux'],
-      ['Ajustes · sonido, sacudida y efectos', () => settingsScreen(home), 'aux'],
-      ['Registro de errores', () => logScreen(home), 'aux'],
+      ['Potenciadores eternos · ' + META.bank + ' fichas', () => permScreen(), 'aux half'],
+      ['Ajustes', () => settingsScreen(home), 'aux mini'],
+      ['Registro de errores', () => logScreen(home), 'aux mini'],
     ],
   );
 }
