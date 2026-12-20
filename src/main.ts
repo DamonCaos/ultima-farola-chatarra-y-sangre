@@ -4,7 +4,9 @@
 import './style.css';
 import { G, c, loadSave, storeSave } from './state';
 import {
-  BOMB_WAVE,
+  BOMB_FICHAS,
+  BOMB_SCRAP,
+  BOMB_WAVES,
   bombActive,
   bombBlocksWaveClear,
   bombOpen,
@@ -53,6 +55,7 @@ import {
   tickRogue,
   lampRadius,
   loc,
+  bombSpot,
   underLamp,
   COMMON,
   extractMenu,
@@ -230,7 +233,9 @@ import { BENCH_ESCORT, BENCH_PRESTIGE, benchBudget, benchStart, bossBench, simul
   playerMuzzle,
   shoot,
   layerTransform,
-  BOMB_WAVE,
+  BOMB_WAVES,
+  BOMB_SCRAP,
+  BOMB_FICHAS,
   bombTime,
   spawnBomb,
   shuffledOrder,
@@ -272,6 +277,7 @@ import { BENCH_ESCORT, BENCH_PRESTIGE, benchBudget, benchStart, bossBench, simul
   rogueDash,
   tickRogue,
   loc,
+  bombSpot,
   underLamp,
   COMMON,
   bounceOff,

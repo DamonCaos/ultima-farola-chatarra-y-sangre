@@ -1,5 +1,5 @@
 import { BENCH_ESCORT, benchEnd, benchMarks, bossBench } from './bench';
-import { BOMB_WAVE, hideBombPanel, spawnBomb, tickBomb } from './bomb';
+import { bombTier, hideBombPanel, spawnBomb, tickBomb } from './bomb';
 import { actBossDown, bossTag, clearBossFx, initActBoss } from './bosses';
 import {
   ACT_NAMES,
@@ -178,7 +178,7 @@ export const NIGHTS: [string, string][] = [
   ['Apagadores tempranos', 'El Apagador aparece desde la oleada 3.'],
   ['Horda espesa', 'Un 15 % más de zombis en cada oleada.'],
   ['Carne dura', 'Los zombis tienen un 12 % más de vida.'],
-  ['Reloj corto', 'La bomba de la oleada 4 tiene 12 segundos menos.'],
+  ['Reloj corto', 'Las bombas tienen 12 segundos menos.'],
 ];
 export function night() {
   return G.runR?.night || 0;
@@ -1070,20 +1070,17 @@ export function rogueBegin() {
       'Un carrito cruza la arena soltando chatarra y los zombis lo atacan. Si cruza o sobrevive la oleada, premio de chatarra y fichas.',
     );
   }
-  if (G.wave === BOMB_WAVE) {
-    const l = loc();
-    q.bomb = spawnBomb(
-      Math.max(60, Math.min(G.W - 60, l.x + 150)),
-      Math.max(90, Math.min(G.H - 60, l.y + 95)),
-      q.diff,
-    );
+  const tier = bombTier(G.wave);
+  if (tier >= 0 && !q.bench) {
+    const at = bombSpot();
+    q.bomb = spawnBomb(at.x, at.y, q.diff, tier);
     const cut = nightBombCut();
     if (cut) q.bomb.t = q.bomb.total = q.bomb.total - cut;
     G.fx.msg = { t: 2.6, n: '💣 ¡Hay una bomba junto a la farola!', col: '#ff9c76' };
     hint(
       'bomb',
       'La bomba',
-      'Alguien ha dejado una bomba junto a la farola y el reloj ya corre: no se pausa nunca, ni siquiera mientras la desactivas. Acércate para abrir el panel y corta los 4 cables en el orden de símbolos. Los zombis seguirán viniendo: si se acercan, sal a luchar con el botón del panel y vuelve cuando despejes la zona; tu progreso se guarda. Desactivarla paga chatarra, una ficha y luz al máximo. La oleada no termina hasta desactivar la bomba o que explote, aunque acabes con todos los zombis. Si explota, dolerá, pero la partida sigue.',
+      'Alguien ha dejado una bomba junto a la farola y el reloj ya corre: no se pausa nunca, ni siquiera mientras la desactivas. Acércate para abrir el panel y corta los cables en el orden de símbolos. Los zombis seguirán viniendo: si se acercan, sal a luchar con el botón del panel y vuelve cuando despejes la zona; tu progreso se guarda. Desactivarla paga chatarra, una ficha y luz al máximo. La oleada no termina hasta desactivar la bomba o que explote, aunque acabes con todos los zombis. Si explota, dolerá, pero la partida sigue.',
     );
   }
   if (bossWave(G.wave)) G.fx.msg = { t: 2, n: BOSS_NAMES[actOf(G.wave) - 1], col: '#ff9c76' };
@@ -2006,7 +2003,7 @@ export function renderRogueHUD() {
             ' s · ' +
             (q.bomb.open
               ? 'corta los cables: el reloj no para'
-              : 'la oleada no termina hasta desactivarla (' + q.bomb.cut + '/4)')
+              : 'la oleada no termina hasta desactivarla (' + q.bomb.cut + '/' + q.bomb.order.length + ')')
           : q.caravan
             ? 'CARAVANA · ' + Math.ceil(q.caravan.hp) + ' vida · premio +12 ⚙ y +1 ficha si cruza'
             : G.Z.some((z) => z.kind === 'dimmer' && z.channel)
@@ -2241,6 +2238,19 @@ export function home() {
 }
 export function loc() {
   return { x: G.W * 0.5, y: G.H * 0.49 };
+}
+/* Sitio de la bomba: pegada a la farola y dentro de su luz, a un lado
+   del poste para no taparlo. La farola está siempre en el centro, así
+   que se elige el lado contrario al jugador: el panel se abre a menos
+   de 48 px y así no salta nada más aparecer la bomba. */
+export function bombSpot() {
+  const l = loc(),
+    side = G.p && G.p.x > l.x + 4 ? -1 : 1,
+    d = Math.max(58, Math.min(84, lampRadius() * 0.6));
+  return {
+    x: Math.max(60, Math.min(G.W - 60, l.x + side * d)),
+    y: Math.max(90, Math.min(G.H - 60, l.y + 14)),
+  };
 }
 export function fuseLoc() {
   return G.lamp && G.lamp.fuse ? { x: G.W * G.lamp.fuse[0], y: G.H * G.lamp.fuse[1] } : null;

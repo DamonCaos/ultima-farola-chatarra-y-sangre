@@ -336,6 +336,8 @@ export interface Caravan extends Vec {
    salir a luchar y reentrar. armed evita que el panel se reabra
    solo al cerrarlo: hay que alejarse y volver a acercarse. */
 export interface Bomb extends Vec {
+  // Escalón: 0 la de la calle (oleada 4), 1 la del parque (oleada 14).
+  tier: number;
   t: number;
   total: number;
   order: number[];

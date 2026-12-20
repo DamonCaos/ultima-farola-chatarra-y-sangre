@@ -1,5 +1,5 @@
-// La bomba de la oleada 4 (expedición): un temporizador que nunca
-// se pausa mientras juegas, ni dentro ni fuera del minijuego.
+// Las bombas de la expedición (oleadas 4 y 14): un temporizador que
+// nunca se pausa mientras juegas, ni dentro ni fuera del minijuego.
 //
 // Diseño de Javi: aparece una bomba junto a la farola; al acercarte
 // se abre a pantalla completa el panel de cables y el mundo sigue
@@ -20,30 +20,44 @@ import { OPTS, audioOut, noise } from './settings';
 import { G, R, REDUCED } from './state';
 import type { Bomb } from './types';
 
-export const BOMB_WAVE = 4;
-export const BOMB_SCRAP = 14;
-export const BOMB_ERROR_PENALTY = 5;
-export const BOMB_BLAST_DAMAGE = 34;
+/* Dos bombas por expedición, en la oleada 4 de los dos primeros
+   actos: la de la calle (4 cables) y la del parque (5 cables, más
+   difícil y mejor pagada). Cada tabla va por escalón (tier). */
+export const BOMB_WAVES = [4, 14];
+export const BOMB_SCRAP = [14, 28];
+export const BOMB_FICHAS = [1, 2];
+export const BOMB_BLAST_DAMAGE = [34, 50];
+/* Con 90 s en vez de 60, el error sube de 5 a 8 s en la misma
+   proporción: si no, probar cables al azar salía más barato que
+   pensar. */
+export const BOMB_ERROR_PENALTY = 8;
 export const BOMB_BLAST_HP_FLOOR = 12;
 export const BOMB_BLAST_LIGHT = 55;
 export const BOMB_LIGHT_FLOOR = 16;
 
+/* Escalón de la bomba de una oleada: 0, 1 o -1 si no hay bomba. */
+export function bombTier(wave: number) {
+  return BOMB_WAVES.indexOf(wave);
+}
 export function bombTime(diff: string) {
-  return diff === 'pesadilla' ? 48 : 60;
+  return diff === 'pesadilla' ? 75 : 90;
+}
+export function wireCount(tier: number) {
+  return tier > 0 ? 5 : 4;
 }
 
-/* Los cuatro cables: color + símbolo, para que el orden se lea
-   también sin distinguir colores. El orden de corte se baraja en
-   cada partida; los cables siempre están en el mismo sitio. */
+/* Los cables: color + símbolo, para que el orden se lea también sin
+   distinguir colores. La bomba de 4 cables usa los cuatro primeros. */
 export const WIRES = [
   { name: 'rojo', symbol: '☾', color: '#ff5a4d' },
   { name: 'ámbar', symbol: '✦', color: '#ffb35c' },
   { name: 'cian', symbol: '⚙', color: '#8ff9f3' },
   { name: 'violeta', symbol: '☠', color: '#d7a4ff' },
+  { name: 'verde', symbol: '✚', color: '#86f59a' },
 ] as const;
 
-export function shuffledOrder(rand: () => number = R): number[] {
-  const order = [0, 1, 2, 3];
+export function shuffledOrder(rand: () => number = R, n = 4): number[] {
+  const order = Array.from({ length: n }, (_, i) => i);
   for (let i = order.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
     [order[i], order[j]] = [order[j], order[i]];
@@ -51,14 +65,15 @@ export function shuffledOrder(rand: () => number = R): number[] {
   return order;
 }
 
-export function spawnBomb(x: number, y: number, diff: string): Bomb {
+export function spawnBomb(x: number, y: number, diff: string, tier = 0): Bomb {
   const total = bombTime(diff);
   return {
     x,
     y,
+    tier,
     t: total,
     total,
-    order: shuffledOrder(),
+    order: shuffledOrder(R, wireCount(tier)),
     cut: 0,
     open: false,
     armed: true,
@@ -71,7 +86,7 @@ export function spawnBomb(x: number, y: number, diff: string): Bomb {
 export function bombActive(): Bomb | null {
   return G.runR?.bomb ?? null;
 }
-/* La oleada 4 no se completa con la bomba activa, aunque no
+/* La oleada de la bomba no se completa con ella activa, aunque no
    queden zombis ni refuerzos: ni taller ni oleada 5 hasta
    desactivarla o que explote. loop.ts lo usa como puerta. */
 export function bombBlocksWaveClear(): boolean {
@@ -188,8 +203,10 @@ function paintPanel(bomb: Bomb) {
   }
   orderLine.textContent =
     'Corta en este orden: ' + bomb.order.map((w, i) => (i < bomb.cut ? '✓' : WIRES[w].symbol)).join('  →  ');
+  const n = wireCount(bomb.tier);
   wireButtons.forEach((b, i) => {
     const done = bomb.order.slice(0, bomb.cut).includes(i);
+    b.hidden = i >= n;
     b.disabled = done;
     b.className = 'bomb-wire' + (done ? ' cut' : '');
   });
@@ -204,6 +221,7 @@ export function openBomb() {
   feedback.textContent = '';
   lastClock = '';
   lastWarn = -1;
+  wireRow.style.cssText = '--n:' + wireCount(bomb.tier);
   paintPanel(bomb);
   panel.hidden = false;
   tone(880, 0.09, 'square', 0.05);
@@ -225,15 +243,15 @@ export function hideBombPanel() {
   panel.hidden = true;
 }
 
-/* Cortar un cable. Acierto: avanza el progreso; al cuarto, bomba
-   desactivada. Error: −5 s y aviso claro, sin perder progreso. */
+/* Cortar un cable. Acierto: avanza el progreso; con el último, bomba
+   desactivada. Error: −8 s y aviso claro, sin perder progreso. */
 export function cutWire(i: number): 'ok' | 'error' | 'done' | 'none' {
   const bomb = bombActive();
   if (!bomb || !bomb.open) return 'none';
   if (bomb.order[bomb.cut] === i) {
     bomb.cut++;
     tone(520 + bomb.cut * 140, 0.12, 'triangle', 0.09);
-    if (bomb.cut >= WIRES.length) {
+    if (bomb.cut >= bomb.order.length) {
       defuseBomb();
       return 'done';
     }
@@ -257,14 +275,22 @@ export function cutWire(i: number): 'ok' | 'error' | 'done' | 'none' {
 export function defuseBomb() {
   const q = G.runR;
   if (!q?.bomb) return;
+  const scrap = BOMB_SCRAP[q.bomb.tier] ?? BOMB_SCRAP[0],
+    fichas = BOMB_FICHAS[q.bomb.tier] ?? BOMB_FICHAS[0];
   q.bomb = null;
   panel.hidden = true;
-  q.scrap += BOMB_SCRAP;
-  q.earned += 1;
+  q.scrap += scrap;
+  q.earned += fichas;
   G.lamp.energy = 100;
   G.fx.msg = {
     t: 2.6,
-    n: '¡Bomba desactivada! +' + BOMB_SCRAP + ' ⚙ · +1 ficha · luz al máximo',
+    n:
+      '¡Bomba desactivada! +' +
+      scrap +
+      ' ⚙ · +' +
+      fichas +
+      (fichas === 1 ? ' ficha' : ' fichas') +
+      ' · luz al máximo',
     col: '#ffe08a',
   };
   tone(660, 0.16, 'triangle', 0.11);
@@ -282,7 +308,8 @@ export function explodeBomb() {
   const bomb = q.bomb;
   q.bomb = null;
   panel.hidden = true;
-  const damage = Math.min(BOMB_BLAST_DAMAGE, Math.max(0, G.p.hp - BOMB_BLAST_HP_FLOOR));
+  const blast = BOMB_BLAST_DAMAGE[bomb.tier] ?? BOMB_BLAST_DAMAGE[0],
+    damage = Math.min(blast, Math.max(0, G.p.hp - BOMB_BLAST_HP_FLOOR));
   G.p.hp -= damage;
   G.lamp.energy = Math.max(BOMB_LIGHT_FLOOR, G.lamp.energy - BOMB_BLAST_LIGHT);
   G.shake = Math.max(G.shake, 16);

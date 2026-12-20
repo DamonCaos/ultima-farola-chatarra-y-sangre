@@ -66,7 +66,8 @@ button .bd{display:block;margin-top:3px;font-size:.84em;font-weight:550;line-hei
 .bomb-warn{min-height:1.6em;font:850 1.05rem/1.4 system-ui;color:#ffd76a}
 .bomb-warn.level-2{color:#ff5a4d;font-size:1.3rem;animation:bomb-pulse .3s ease-in-out infinite alternate}
 .bomb-order{font:800 1.15rem/1.5 system-ui;color:#e9f0f8;margin:4px 0 14px}
-.bomb-wires{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.bomb-wires{display:grid;grid-template-columns:repeat(var(--n,4),1fr);gap:clamp(6px,2vw,10px);margin-bottom:12px}
+.bomb-wire[hidden]{display:none}
 .bomb-wire{width:auto;padding:14px 4px 10px;border:2px solid var(--wire);border-radius:12px;background:linear-gradient(180deg,#ffffff14,transparent),#141a2e;color:var(--t);cursor:pointer}
 .bomb-wire-sym{display:block;font-size:1.9rem;line-height:1.1;color:var(--wire);text-shadow:0 0 14px var(--wire)}
 .bomb-wire-name{display:block;margin-top:6px;padding-top:6px;border-top:6px solid var(--wire);border-radius:3px;font:700 .8rem system-ui;text-transform:capitalize}

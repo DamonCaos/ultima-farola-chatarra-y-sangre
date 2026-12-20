@@ -762,7 +762,7 @@ test('capas: la escala a píxeles físicos se repone con la del último resize',
    bomba, sin zombis, farola a media luz. */
 function bombScene(F, diff = 'normal') {
   F.G.state = 'play';
-  F.G.wave = F.BOMB_WAVE;
+  F.G.wave = F.BOMB_WAVES[0];
   F.G.W = 900; F.G.H = 700; F.G.VW = 900; F.G.VH = 700;
   F.G.p = { x: 450, y: 400, hp: 100, max: 100 };
   F.G.Z = [];
@@ -780,16 +780,69 @@ test('compatibilidad: el bundle no llama a roundRect, que no existe antes de iOS
   assert.ok(!/\.roundRect\(/.test(bundleCode()), 'usa un trazado con arcTo (roundBox en expedition.ts)');
 });
 
-test('bomba: 60 s en Normal y 48 en Pesadilla, orden de cables válido', () => {
+test('bomba: 90 s en Normal y 75 en Pesadilla, orden de cables válido', () => {
   const { sandbox } = loadGame();
   const F = sandbox.window.Farola;
-  assert.equal(F.BOMB_WAVE, 4);
-  assert.equal(F.bombTime('normal'), 60);
-  assert.equal(F.bombTime('pesadilla'), 48);
+  assert.deepEqual([...F.BOMB_WAVES], [4, 14]);
+  assert.equal(F.bombTime('normal'), 90);
+  assert.equal(F.bombTime('pesadilla'), 75);
   assert.deepEqual([...F.shuffledOrder(() => 0)].sort(), [0, 1, 2, 3]);
+  assert.deepEqual([...F.shuffledOrder(() => 0, 5)].sort(), [0, 1, 2, 3, 4]);
   const bomb = bombScene(F, 'pesadilla');
-  assert.equal(bomb.t, 48);
+  assert.equal(bomb.t, 75);
   assert.deepEqual([...bomb.order].sort(), [0, 1, 2, 3]);
+});
+
+test('bomba: sale en las oleadas 4 y 14, pegada a la farola, y la del parque es mayor', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  F.start('rogue', 0, 'marks', false, 'normal');
+  const spawned = [];
+  for (let w = 1; w <= 20; w++) {
+    F.G.wave = w;
+    F.G.runR.bomb = null;
+    F.rogueBegin();
+    if (F.G.runR.bomb) spawned.push(w);
+  }
+  assert.deepEqual(spawned, [4, 14]);
+  // Pegada a la farola, dentro de su luz y sin abrirse sola: aparece
+  // en el lado contrario al jugador, a más de los 48 px del panel.
+  for (const side of [-1, 0, 1]) {
+    const l = F.loc();
+    F.G.p.x = l.x + side * 70;
+    F.G.p.y = l.y + 14;
+    F.G.wave = 14;
+    F.rogueBegin();
+    const bomb = F.G.runR.bomb;
+    const fromLamp = Math.hypot(bomb.x - l.x, bomb.y - l.y);
+    assert.ok(fromLamp + 24 <= F.lampRadius(), 'la caja entera cabe en la luz: ' + fromLamp);
+    assert.ok(Math.abs(bomb.x - l.x) >= 58, 'a un lado del poste');
+    assert.ok(Math.hypot(bomb.x - F.G.p.x, bomb.y - F.G.p.y) > 48, 'lejos del jugador');
+    F.tickBomb(0.016);
+    assert.equal(bomb.open, false, 'el panel no salta al aparecer');
+  }
+  // La del parque: 5 cables, más premio y más daño si explota.
+  const bomb = F.G.runR.bomb;
+  assert.equal(bomb.tier, 1);
+  assert.equal(bomb.order.length, 5);
+  assert.deepEqual([...bomb.order].sort(), [0, 1, 2, 3, 4]);
+  assert.ok(F.BOMB_SCRAP[1] > F.BOMB_SCRAP[0] && F.BOMB_FICHAS[1] > F.BOMB_FICHAS[0]);
+  const scrap = F.G.runR.scrap,
+    earned = F.G.runR.earned;
+  F.G.p.x = bomb.x;
+  F.G.p.y = bomb.y;
+  F.G.runR.bomb.armed = true;
+  F.tickBomb(0.016);
+  assert.equal(bomb.open, true);
+  for (const w of bomb.order) F.cutWire(w);
+  assert.equal(F.G.runR.bomb, null);
+  assert.equal(F.G.runR.scrap - scrap, F.BOMB_SCRAP[1]);
+  assert.equal(F.G.runR.earned - earned, F.BOMB_FICHAS[1]);
+  // El banco de jefes nunca la saca.
+  F.G.runR.bench = 2;
+  F.G.wave = 14;
+  F.rogueBegin();
+  assert.equal(F.G.runR.bomb, null);
 });
 
 test('bomba: el reloj no se pausa ni dentro ni fuera del panel', () => {
@@ -799,7 +852,7 @@ test('bomba: el reloj no se pausa ni dentro ni fuera del panel', () => {
   // Fuera del panel, lejos de la bomba: baja igual.
   F.G.p.x = 100; F.G.p.y = 100;
   F.tickBomb(2);
-  assert.equal(bomb.t, 58);
+  assert.equal(bomb.t, 88);
   assert.equal(bomb.open, false);
   // Acercarse abre el panel y dentro sigue bajando.
   F.G.p.x = 450; F.G.p.y = 400;
@@ -835,7 +888,7 @@ test('bomba: el progreso persiste al salir a luchar y reentrar', () => {
   assert.equal(bomb.cut, 2, 'el progreso del puzle sigue intacto');
 });
 
-test('bomba: cable equivocado resta 5 s y no pierde progreso', () => {
+test('bomba: cable equivocado resta 8 s y no pierde progreso', () => {
   const { sandbox } = loadGame();
   const F = sandbox.window.Farola;
   const bomb = bombScene(F);
@@ -844,7 +897,7 @@ test('bomba: cable equivocado resta 5 s y no pierde progreso', () => {
   const wrong = [0, 1, 2, 3].find((i) => i !== bomb.order[1] && i !== bomb.order[0]);
   const t0 = bomb.t;
   assert.equal(F.cutWire(wrong), 'error');
-  assert.equal(bomb.t, t0 - 5);
+  assert.equal(bomb.t, t0 - 8);
   assert.equal(bomb.cut, 1);
   assert.equal(F.G.runR.bomb, bomb, 'sigue activa tras el error');
 });
@@ -1312,10 +1365,10 @@ test('noches: cada noche suma su regla y paga un 20 % más de fichas', () => {
   const z = { sapper: true, push: 0, x: 0, y: 0, r: 15, kind: 'sapper' };
   F.rogueEnemy(z);
   assert.ok(Math.abs(z.hp - 105 * 1.12) < 1e-9);
-  // Reloj corto: la bomba de la oleada 4 con 12 s menos.
+  // Reloj corto: las bombas con 12 s menos.
   F.G.wave = 4;
   F.rogueBegin();
-  assert.equal(F.G.runR.bomb.t, 48);
+  assert.equal(F.G.runR.bomb.t, 78);
   // Mecha corta: la luz baja hasta el 10 %.
   F.G.runR.bomb = null;
   F.G.p.x = F.loc().x + 900;
