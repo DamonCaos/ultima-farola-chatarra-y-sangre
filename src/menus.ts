@@ -1,6 +1,7 @@
 // Pantallas de menú que no son de una partida concreta: ajustes.
 import { legacyInfo } from './eternal';
 import { REC, type SfxName, applyVolumes, loadRecordings, sfx, soundsRecorded } from './audio';
+import { type MusicPreview, type Sting, musicPreview, sting } from './music';
 import { OPTS, saveOpts } from './settings';
 import { screen, tapMadeSound } from './sprites';
 import {
@@ -43,6 +44,8 @@ function soundSummary() {
     volumeLabel(OPTS.vol) +
     ', juego ' +
     volumeLabel(OPTS.sfx) +
+    ', música ' +
+    volumeLabel(OPTS.music) +
     ', menús ' +
     volumeLabel(OPTS.ui)
   );
@@ -53,14 +56,14 @@ function soundSummary() {
    aplica al momento; el toque del menú ya suena con el volumen nuevo y
    el del juego toca una muestra. */
 export function soundScreen(back: () => void) {
-  const turn = (key: 'vol' | 'sfx' | 'ui', fallback: number, after?: () => void) => () => {
+  const turn = (key: 'vol' | 'sfx' | 'ui' | 'music', fallback: number, after?: () => void) => () => {
     OPTS[key] = nextOf(VOL_STEPS, OPTS[key]) ?? fallback;
     saveOpts();
     applyVolumes();
     after?.();
     soundScreen(back);
   };
-  screen('Sonido', 'El volumen general manda sobre los otros dos.', [
+  screen('Sonido', 'El volumen general manda sobre los demás.', [
     ['Volumen general · ' + volumeLabel(OPTS.vol), turn('vol', 0.75)],
     [
       'Juego · ' + volumeLabel(OPTS.sfx),
@@ -68,18 +71,22 @@ export function soundScreen(back: () => void) {
         tapMadeSound();
         sfx('dash');
       }),
+      'half',
     ],
-    ['Menús · ' + volumeLabel(OPTS.ui), turn('ui', 1)],
+    ['Música · ' + volumeLabel(OPTS.music), turn('music', 1), 'half'],
+    ['Menús · ' + volumeLabel(OPTS.ui), turn('ui', 1), 'half'],
     [
-      'Tipo de sonido · ' + recLabel(),
+      'Tipo de sonido · ' + (OPTS.rec ? 'Grabados' : 'Sintetizados'),
       () => {
         flipRec();
         tapMadeSound();
         sfx('zHit');
         soundScreen(back);
       },
+      'half',
     ],
-    ['Probar sonidos · escucha cada efecto del juego', () => soundTestScreen(() => soundScreen(back)), 'aux'],
+    ['Probar sonidos · cada efecto', () => soundTestScreen(() => soundScreen(back)), 'aux half'],
+    ['Probar música · actos y ambiente', () => musicTestScreen(() => soundScreen(back)), 'aux half'],
     ['Volver', back, 'aux'],
   ]);
 }
@@ -235,6 +242,99 @@ export function soundTestScreen(back: () => void, playing = '') {
         'aux',
       ],
       ['Volver', back, 'aux'],
+    ],
+  );
+}
+
+/* Probar música: cada pieza en sus tres intensidades, los golpes
+   musicales y el ambiente de cada acto, sin tener que llegar a ellos
+   jugando. Mientras se está aquí manda lo elegido; al salir vuelve lo
+   que toque según la partida. */
+const MUSIC_TEST: [string, MusicPreview][] = [
+  ['tema del menú', { act: 0, heat: 0, boss: false }],
+  ['la calle, tranquila', { act: 1, heat: 0.2, boss: false }],
+  ['la calle, con la horda encima', { act: 1, heat: 0.95, boss: false }],
+  ['la calle, contra el Capataz', { act: 1, heat: 0.95, boss: true }],
+  ['el parque, tranquilo', { act: 2, heat: 0.2, boss: false }],
+  ['el parque, con la horda encima', { act: 2, heat: 0.95, boss: false }],
+  ['el parque, contra el Jardinero', { act: 2, heat: 0.95, boss: true }],
+  ['el infierno, tranquilo', { act: 3, heat: 0.2, boss: false }],
+  ['el infierno, con la horda encima', { act: 3, heat: 0.95, boss: false }],
+  ['el infierno, contra el Devorador', { act: 3, heat: 0.95, boss: true }],
+];
+const STING_TEST: [Sting, string][] = [
+  ['wave', 'empieza la oleada'],
+  ['act', 'empieza un acto'],
+  ['clear', 'oleada superada'],
+  ['boss', 'llega un jefe'],
+  ['bossDown', 'cae un jefe'],
+  ['death', 'caes'],
+  ['win', 'amanece: victoria'],
+];
+const AMB_TEST: [string, MusicPreview][] = [
+  ['la calle', { act: 1, heat: 0, boss: false, quiet: true }],
+  ['el parque', { act: 2, heat: 0, boss: false, quiet: true }],
+  ['el infierno', { act: 3, heat: 0, boss: false, quiet: true }],
+];
+const musicAt = [0, 0, 0];
+let musicPiece: MusicPreview = MUSIC_TEST[0][1];
+
+export function musicTestScreen(back: () => void, playing = '') {
+  const leave = () => {
+    musicPreview(null);
+    back();
+  };
+  const noMusic = OPTS.vol <= 0 || OPTS.music <= 0,
+    noWorld = OPTS.vol <= 0 || OPTS.sfx <= 0;
+  const next = (
+    g: number,
+    count: number,
+    label: (i: number) => string,
+    act: (i: number) => void,
+  ): MenuOption => [
+    ['Pieza', 'Golpes musicales', 'Ambiente'][g] + ' · siguiente: ' + label(musicAt[g]),
+    () => {
+      const i = musicAt[g];
+      musicAt[g] = (i + 1) % count;
+      act(i);
+      tapMadeSound();
+      musicTestScreen(back, label(i));
+    },
+  ];
+  screen(
+    'Probar música',
+    noMusic
+      ? 'La música está en silencio: súbela en la pantalla anterior.'
+      : playing
+        ? 'Suena: ' +
+          playing +
+          '.' +
+          (noWorld ? ' El ambiente va con el volumen del juego, que está en silencio.' : '')
+        : 'Cada toque suena lo siguiente. Al salir vuelve la música que toque.',
+    [
+      next(
+        0,
+        MUSIC_TEST.length,
+        (i) => MUSIC_TEST[i][0],
+        (i) => musicPreview((musicPiece = MUSIC_TEST[i][1])),
+      ),
+      next(
+        1,
+        STING_TEST.length,
+        (i) => STING_TEST[i][1],
+        (i) => {
+          // El golpe suena en la tonalidad de la pieza que se está oyendo.
+          musicPreview(musicPiece.act ? musicPiece : MUSIC_TEST[1][1]);
+          sting(STING_TEST[i][0]);
+        },
+      ),
+      next(
+        2,
+        AMB_TEST.length,
+        (i) => AMB_TEST[i][0],
+        (i) => musicPreview(AMB_TEST[i][1]),
+      ),
+      ['Volver · a la música del juego', leave, 'aux'],
     ],
   );
 }

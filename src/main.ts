@@ -162,6 +162,7 @@ import {
 import { frameSteps, loop } from './render';
 import { menuScene, menuSceneState } from './menubg';
 import { tickSoundscape } from './soundscape';
+import { STINGS, musicPreview, musicState, sting, tickMusic } from './music';
 import { OPTS, readOpts, saveOpts } from './settings';
 import {
   REC,
@@ -179,6 +180,7 @@ import {
   confirmLeave,
   formatTime,
   moveMenuFocus,
+  musicTestScreen,
   resetScreen,
   runSummary,
   settingsScreen,
@@ -268,9 +270,15 @@ import {
   soundsRecorded,
   menuScene,
   menuSceneState,
+  tickMusic,
+  musicState,
+  musicPreview,
+  sting,
+  STINGS,
   settingsScreen,
   soundScreen,
   soundTestScreen,
+  musicTestScreen,
   screen,
   play,
   pause,
