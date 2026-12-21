@@ -1416,9 +1416,45 @@ export function rogueFail() {
   const q = G.runR,
     n = stakeNow();
   payRogue(n, false);
+  runEnd(siege() && G.lamp.guard.hp <= 0 ? 'Farola destruida' : 'Expedición terminada', n, [
+    'Otra expedición',
+    () => pickKit(q.practice),
+  ]);
+}
+/* Dejar la expedición desde la pausa (abandonar, reiniciar o volver
+   al inicio) cobra como caer: las fichas de stakeNow() y la
+   experiencia de las oleadas superadas. Antes no daba nada, y
+   rendirse salía peor que dejarse matar. Los bancos y el laboratorio
+   no cobran, como al caer; y si no hay nada que enseñar (ni fichas ni
+   experiencia), se va directo a donde se pidió. */
+export function rogueQuit(again?: () => void) {
+  const q = G.runR,
+    next = again || home;
+  // Los bancos no tocan la expedición guardada; el laboratorio no
+  // cobra, pero abandonarlo o reiniciarlo sí la descarta.
+  if (q.bench || q.drill) {
+    next();
+    return;
+  }
+  if (q.practice) {
+    dropRun();
+    next();
+    return;
+  }
+  const n = stakeNow();
+  payRogue(n, false);
+  if (!n && !lastGain.xp && META.prestige.pending <= 0) {
+    next();
+    return;
+  }
+  runEnd('Expedición abandonada', n, again ? ['Empezar de nuevo · ' + KITS[q.kit].name, again] : null);
+}
+/* Pantalla del final sin victoria: caer o abandonar. */
+function runEnd(title: string, n: number, again: MenuOption | null) {
+  const q = G.runR;
   G.state = 'over';
   screen(
-    siege() && G.lamp.guard.hp <= 0 ? 'Farola destruida' : 'Expedición terminada',
+    title,
     'Oleada ' +
       G.wave +
       ' · ' +
@@ -1433,7 +1469,7 @@ export function rogueFail() {
       statsLine(),
     [
       ...prestigeOption(() => runOver(q.practice)),
-      ['Otra expedición', () => pickKit(q.practice)],
+      ...(again ? [again] : [['Otra expedición', () => pickKit(q.practice)] as MenuOption]),
       ['Volver al inicio', home],
     ],
     endTally(n),

@@ -13,13 +13,15 @@ import {
   META,
   SPECIAL,
   evolutionList,
-  fichaMult,
   pips,
   rank,
   perm,
   legacy,
   resetProgress,
+  stakeNow,
 } from './expedition';
+import { ACT_WAVES } from './campaign';
+import { runXp } from './prestige';
 import { G, menu } from './state';
 import musicCredits from '../public/assets/music/CREDITOS.md?raw';
 import sfxCredits from '../public/assets/sfx/CREDITOS.md?raw';
@@ -516,13 +518,20 @@ export function runSummary() {
   );
 }
 
-/* Confirmación antes de perder la partida en curso. */
+/* Confirmación antes de dejar la partida en curso. La expedición
+   cobra como al caer (rogueQuit en expedition.ts): se dice cuánto. */
 export function confirmLeave(action: () => void, back: () => void) {
   const q = G.runR,
-    stake = q && !q.practice && q.earned > 0 ? Math.round(q.earned * fichaMult()) : 0;
+    pays = !!q && !q.practice && !q.bench && !q.drill,
+    stake = pays ? stakeNow() : 0,
+    xp = pays ? runXp(q.cleared, ACT_WAVES) : 0,
+    gain = [stake ? stake + ' fichas' : '', xp ? xp + ' XP' : ''].filter(Boolean).join(' y ');
   screen(
     '¿Abandonar?',
-    'Se pierde la partida en curso' + (stake ? ' y las ' + stake + ' fichas en juego.' : '.'),
+    pays
+      ? 'Se acaba la expedición' +
+          (gain ? ' y cobras como si cayeras: ' + gain + '.' : '. Aún no has ganado nada que cobrar.')
+      : 'Se pierde la partida en curso.',
     [
       ['Seguir jugando', back],
       ['Abandonar', action, 'aux'],

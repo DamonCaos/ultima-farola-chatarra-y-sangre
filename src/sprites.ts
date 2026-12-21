@@ -28,6 +28,7 @@ import {
   rank,
   rehomeBomb,
   rogueBegin,
+  rogueQuit,
   rogueCount,
   rogueDash,
   restoreRun,
@@ -804,9 +805,12 @@ export function pauseScreen() {
         : G.runR
           ? start('rogue', 0, G.runR.kit, G.runR.practice, G.runR.diff, undefined, G.runR.night)
           : start(G.mode, G.trial ? G.wave : 0);
+  // Dejar la expedición cobra como caer (rogueQuit); las variantes
+  // clásicas siguen yendo directas.
+  const leave = (then?: () => void) => () => (G.runR ? rogueQuit(then) : (then || home)());
   screen('Pausa', runSummary(), [
     ['Seguir', play],
-    ['Reiniciar', () => confirmLeave(restart, pauseScreen)],
+    ['Reiniciar', () => confirmLeave(leave(restart), pauseScreen)],
     ['Ajustes · sonido, sacudida y efectos', () => settingsScreen(pauseScreen), 'aux'],
     ['Registro de errores', () => logScreen(pauseScreen), 'aux'],
     // En la expedición, si ya hay taller guardado, se puede salir y
@@ -815,17 +819,9 @@ export function pauseScreen() {
     ...((G.runR && !G.runR.bench && !G.runR.drill && loadRun()
       ? [
           ['Salir y continuar luego · repetirás esta oleada', home, 'aux'],
-          [
-            'Abandonar la expedición',
-            () =>
-              confirmLeave(() => {
-                dropRun();
-                home();
-              }, pauseScreen),
-            'aux',
-          ],
+          ['Abandonar la expedición', () => confirmLeave(leave(), pauseScreen), 'aux'],
         ]
-      : [['Volver al inicio', () => confirmLeave(home, pauseScreen), 'aux']]) as MenuOption[]),
+      : [['Volver al inicio', () => confirmLeave(leave(), pauseScreen), 'aux']]) as MenuOption[]),
   ]);
 }
 /* Pausa que pide el jugador (II, P o Esc, Start): con el panel de la

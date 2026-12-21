@@ -1939,13 +1939,13 @@ test('menús: estadísticas, rangos en pastillas y resumen de pausa', () => {
   assert.match(sum, /Munición pesada ●●○/);
 });
 
-test('menús: abandonar pide confirmación y avisa de las fichas en juego', () => {
+test('menús: abandonar pide confirmación y dice lo que cobras', () => {
   const { sandbox, elements } = loadGame();
   const F = sandbox.window.Farola;
-  F.G.runR = { kit: 'marks', diff: 'normal', earned: 4, practice: false };
+  F.G.runR = { kit: 'marks', diff: 'normal', earned: 4, cleared: 3, practice: false };
   let left = false, back = false;
   F.confirmLeave(() => { left = true; }, () => { back = true; });
-  assert.ok(elements.menu.children.some((c) => /4 fichas en juego/.test(c.textContent)));
+  assert.ok(elements.menu.children.some((c) => /cobras como si cayeras: 4 fichas y 6 XP/.test(c.textContent)));
   elements.menu.children.findLast((b) => b.textContent === 'Seguir jugando').onclick();
   assert.ok(back && !left, 'seguir no abandona');
   elements.menu.children.findLast((b) => b.textContent === 'Abandonar').onclick();
@@ -2699,7 +2699,90 @@ test('guardado de partida: se borra al terminar, reiniciar o abandonar; salir la
   button(elements, 'Abandonar la expedición').onclick();
   button(elements, 'Abandonar').onclick();
   assert.equal(storage[F.RUN_KEY], undefined, 'abandonar la borra');
+  assert.equal(F.G.state, 'over', 'y cobra como caer');
+  button(elements, 'Volver al inicio').onclick();
   assert.equal(F.G.state, 'menu');
+});
+
+test('pausa: abandonar o reiniciar la expedición cobra como caer', () => {
+  // A media oleada 4, con tres superadas y la pausa a mano.
+  const midRun = () => {
+    const game = loadGame();
+    const F = game.sandbox.Farola;
+    clearedFirstWave(F);
+    clearWave(F, 2);
+    clearWave(F, 3);
+    F.next();
+    F.G.modal = null;
+    F.G.modalQ = [];
+    assert.equal(F.G.wave, 4);
+    return { ...game, F };
+  };
+  const text = (elements) => elements.menu.children.map((c) => c.textContent).join('\n');
+  // Caer: la referencia.
+  const fell = midRun();
+  const stake = fell.F.stakeNow();
+  assert.ok(stake > 0, 'hay fichas en juego');
+  fell.F.lose();
+  const bank = fell.F.META.bank, xp = fell.F.META.prestige.xp;
+  assert.equal(bank, stake);
+  assert.equal(xp, fell.F.runXp(3));
+  // Abandonar: lo mismo, con su recuento.
+  const quit = midRun();
+  quit.elements.pz.onclick();
+  button(quit.elements, 'Abandonar la expedición').onclick();
+  assert.match(text(quit.elements), new RegExp('cobras como si cayeras: ' + stake + ' fichas y ' + xp + ' XP'));
+  button(quit.elements, 'Abandonar').onclick();
+  assert.equal(quit.F.G.state, 'over');
+  assert.equal(quit.F.screenShown(), 'Expedición abandonada');
+  assert.equal(quit.F.META.bank, bank, 'las fichas de caer');
+  assert.equal(quit.F.META.prestige.xp, xp, 'la experiencia de caer');
+  assert.equal(quit.storage[quit.F.RUN_KEY], undefined, 'y la guardada se va');
+  assert.ok(button(quit.elements, 'Otra expedición'));
+  // Reiniciar: cobra igual y ofrece empezar de nuevo con lo mismo.
+  const again = midRun();
+  again.elements.pz.onclick();
+  button(again.elements, 'Reiniciar').onclick();
+  button(again.elements, 'Abandonar').onclick();
+  assert.equal(again.F.META.bank, bank);
+  assert.equal(again.F.META.prestige.xp, xp);
+  button(again.elements, 'Empezar de nuevo · ').onclick();
+  assert.equal(again.F.G.state, 'play');
+  assert.equal(again.F.G.runR.kit, 'coil');
+  assert.equal(again.F.G.runR.diff, 'pesadilla');
+  assert.equal(again.F.G.runR.cleared, 0);
+  assert.equal(again.F.META.bank, bank, 'cobrar una sola vez');
+  // Sin nada ganado (oleada 1), al inicio directo, sin recuento vacío.
+  const fresh = loadGame();
+  const N = fresh.sandbox.Farola;
+  N.start('rogue', 0, 'coil', false, 'normal');
+  N.G.modal = null;
+  N.G.modalQ = [];
+  fresh.elements.pz.onclick();
+  button(fresh.elements, 'Volver al inicio').onclick();
+  assert.match(text(fresh.elements), /Aún no has ganado nada que cobrar/);
+  button(fresh.elements, 'Abandonar').onclick();
+  assert.equal(N.G.state, 'menu');
+  assert.equal(N.META.bank, 0);
+});
+
+test('pausa: reiniciar el banco de jefes ni cobra ni toca la expedición guardada', () => {
+  const { sandbox, storage, elements } = loadGame();
+  const F = sandbox.Farola;
+  clearedFirstWave(F);
+  const saved = storage[F.RUN_KEY];
+  F.benchStart(1);
+  button(elements, 'Luchar contra').onclick();
+  F.G.modal = null;
+  F.G.modalQ = [];
+  elements.pz.onclick();
+  button(elements, 'Reiniciar').onclick();
+  assert.match(elements.menu.children.map((c) => c.textContent).join('\n'), /Se pierde la partida en curso/);
+  button(elements, 'Abandonar').onclick();
+  assert.equal(F.G.runR.bench, 1, 'otra vez el banco');
+  assert.equal(F.META.bank, 0);
+  assert.equal(F.META.prestige.xp, 0);
+  assert.equal(storage[F.RUN_KEY], saved);
 });
 
 test('guardado de partida: seguir tras un jefe no se deshace saliendo', () => {
