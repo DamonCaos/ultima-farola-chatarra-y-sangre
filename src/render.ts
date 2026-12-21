@@ -34,7 +34,7 @@ import {
 import { HELL_ROCK } from './scenery';
 import { BOSS_RING, bossBarInfo, drawBossAir, drawBossCard, drawBossGround, drawBossSky } from './bosses';
 import type { ActorSpec } from './sprites';
-import { G, R, S, TAU, db, useLayer, x, xo, xu } from './state';
+import { G, R, S, TAU, db, hud, useLayer, x, xo, xu } from './state';
 import type { Zombie } from './types';
 
 /* ===== Legibilidad: qué es cada zombi, qué amenaza y qué toca aprender ===== */
@@ -448,6 +448,25 @@ function drawFade() {
   x.fillRect(0, 0, G.VW, G.VH);
 }
 let vigCache: { w: number; h: number; g: CanvasGradient } | null = null;
+/* Dónde acaba el HUD (px CSS): la barra del jefe va debajo. En un móvil
+   estrecho el HUD baja de fila y el objetivo («CAPATAZ EN FURIA…»)
+   tapaba el nombre y la barra. Se mide cuando el HUD cambia de tamaño
+   (ResizeObserver), no en cada fotograma. Sin él (Node), la altura de
+   siempre. */
+let hudBottom = 0;
+if (typeof ResizeObserver !== 'undefined') {
+  new ResizeObserver(() => {
+    let b = 0;
+    for (let i = 0; i < hud.children.length; i++)
+      b = Math.max(b, hud.children[i].getBoundingClientRect().bottom);
+    hudBottom = b;
+  }).observe(hud);
+}
+/* Borde de arriba de la barra del jefe (px de capa): 104 como siempre o,
+   si el HUD baja más, justo debajo, con sitio para el nombre. */
+export function bossBarTop() {
+  return Math.max(104, Math.ceil(hudBottom / G.zoom) + 18);
+}
 function vignette() {
   if (vigCache && vigCache.w === G.VW && vigCache.h === G.VH) return vigCache.g;
   const g = x.createRadialGradient(
@@ -829,33 +848,34 @@ export function draw(dt: number) {
   if (bz) {
     const bw = G.VW * 0.7,
       bx = G.VW * 0.15,
+      by = bossBarTop(),
       frac = Math.max(0, bz.hp) / (bz.max || (bz.max = bz.hp)),
       fury = !!bz.enraged,
       info = bossBarInfo(bz);
     x.fillStyle = 'rgba(2,5,12,.78)';
-    x.fillRect(bx - 2, 104, bw + 4, 13);
+    x.fillRect(bx - 2, by, bw + 4, 13);
     x.fillStyle = fury ? '#6e0d06' : '#57150f';
-    x.fillRect(bx, 106, bw, 9);
+    x.fillRect(bx, by + 2, bw, 9);
     const bg = x.createLinearGradient(bx, 0, bx + bw, 0);
     bg.addColorStop(0, info ? info.from : fury ? '#ff2d1e' : '#ff3b30');
     bg.addColorStop(1, info ? info.to : fury ? '#ffb02e' : '#ff8a5c');
     x.fillStyle = bg;
-    x.fillRect(bx, 106, bw * frac, 9);
+    x.fillRect(bx, by + 2, bw * frac, 9);
     x.fillStyle = 'rgba(255,255,255,.3)';
-    x.fillRect(bx, 106, bw * frac, 3);
+    x.fillRect(bx, by + 2, bw * frac, 3);
     // Marcas de fase: media vida en el Capataz y el Jardinero; dos
     // tercios y un tercio en el Devorador.
     x.fillStyle = '#fff';
-    for (const mk of info ? info.marks : [0.5]) x.fillRect(bx + bw * mk - 1, 104, 2, 13);
+    for (const mk of info ? info.marks : [0.5]) x.fillRect(bx + bw * mk - 1, by, 2, 13);
     x.strokeStyle = fury ? '#ff8a3d' : '#ff5d5d88';
     x.lineWidth = fury ? 2 : 1;
-    x.strokeRect(bx - 2, 104, bw + 4, 13);
+    x.strokeRect(bx - 2, by, bw + 4, 13);
     x.font = '900 11px system-ui';
     x.textAlign = 'center';
     x.fillStyle = fury ? '#ffc46b' : '#ffb0a0';
     const name = (BOSS_NAMES[(bz.boss || 1) - 1] || BOSS_NAMES[0]).toUpperCase(),
       state = info ? info.state : fury ? 'FURIA' : '';
-    x.fillText(state ? name + ' · ' + state : name, G.VW / 2, 100);
+    x.fillText(state ? name + ' · ' + state : name, G.VW / 2, by - 4);
   }
   drawBossCard();
   db.style.opacity = String(G.fx.dcd > 0 ? 0.35 : 1);

@@ -2848,6 +2848,31 @@ test('avisos: lo ya visto no se repite en otra partida, va en la copia y vuelve 
   assert.deepEqual([...O2.META.taught], []);
 });
 
+test('jefe: la barra baja si el HUD ocupa más (móvil estrecho con objetivo), sin medir en cada fotograma', () => {
+  let observed = null, notify = null;
+  class ResizeObserver {
+    constructor(fn) { notify = fn; }
+    observe(el) { observed = el; }
+  }
+  const { sandbox, elements } = loadGame({}, { globals: { ResizeObserver } });
+  const F = sandbox.Farola;
+  assert.equal(observed, elements.hud, 'vigila el HUD');
+  assert.equal(F.bossBarTop(), 104, 'sin medir aún, donde siempre');
+  // A 360 px el objetivo baja a una segunda fila que acaba en 106 px.
+  elements.hud.children = [{ getBoundingClientRect: () => ({ bottom: 48 }) }, { getBoundingClientRect: () => ({ bottom: 106 }) }];
+  notify();
+  assert.equal(F.bossBarTop(), 124, 'debajo del HUD, con sitio para el nombre');
+  // Con el HUD en una fila, la de siempre.
+  elements.hud.children = [{ getBoundingClientRect: () => ({ bottom: 55 }) }];
+  notify();
+  assert.equal(F.bossBarTop(), 104);
+  // La medida es en px CSS: con la vista ampliada se pasa a px de mundo.
+  elements.hud.children = [{ getBoundingClientRect: () => ({ bottom: 162 }) }];
+  notify();
+  F.G.zoom = 1.35;
+  assert.equal(F.bossBarTop(), Math.ceil(162 / 1.35) + 18);
+});
+
 test('menús: al llegar desde el juego, los toques de los primeros 400 ms no cuentan', () => {
   let now = 1000;
   const { sandbox, elements } = loadGame({}, { globals: { performance: { now: () => now } } });

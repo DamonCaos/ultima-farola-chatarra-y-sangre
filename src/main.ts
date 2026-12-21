@@ -104,7 +104,7 @@ import {
   nightBombCut,
 } from './expedition';
 import { POWER_VS_BOSS, bounceOff, nearestZombie, targetScore, tickRescue, update } from './loop';
-import { spitMarkerRadius, teachWave } from './render';
+import { bossBarTop, spitMarkerRadius, teachWave } from './render';
 import {
   RUN_KEY,
   applyRunSave,
@@ -249,6 +249,7 @@ import {
   hint,
   confirmHint,
   teachWave,
+  bossBarTop,
   GAIT,
   advanceGait,
   depthScale,
