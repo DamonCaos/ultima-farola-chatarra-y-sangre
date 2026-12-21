@@ -3,7 +3,9 @@
    jugador, luz y estadísticas) para poder continuarla si el móvil
    cierra el navegador o si sales al inicio. Se continúa siempre desde
    el taller de la última oleada superada: si sales a media oleada, la
-   repites desde el principio, como en otros juegos de oleadas.
+   repites desde el principio, como en otros juegos de oleadas, pero
+   con la vida y la luz que tenías al salir (markLeft): si no, salir
+   justo antes de caer esquivaba la muerte.
 
    Lo que solo vive dentro de una oleada (zombis, balas, chatarra en el
    suelo, powerups activos, la bomba, la caravana) no se guarda: en el
@@ -12,7 +14,7 @@ import { BOMB_WAVES, PUZZLES } from './bomb';
 import { ACT_WAVES, CAMPAIGN_WAVES } from './campaign';
 import { isLegacy } from './eternal';
 import { G, dropSave, loadSave, storeSave } from './state';
-import type { BombPuzzle, Difficulty, KitId, ShopState } from './types';
+import type { BombPuzzle, Difficulty, KitId, RunLeft, ShopState } from './types';
 
 export const RUN_KEY = 'farolaRun1';
 
@@ -82,6 +84,9 @@ export interface RunSave {
   onward?: number;
   // Enigmas de bomba ya salidos (sin el campo, ninguno).
   puzzles?: BombPuzzle[];
+  // Vida y luz con las que se salió a media oleada (sin el campo, las
+  // del taller).
+  left?: RunLeft;
 }
 
 export function runSnapshot(pending: RunPending): RunSave {
@@ -109,6 +114,9 @@ export function runSnapshot(pending: RunPending): RunSave {
     legacy: q.legacy || null,
     onward: q.onward || 0,
     puzzles: [...(q.puzzles || [])],
+    // Si se continuó tras salir a media oleada y aún no ha empezado la
+    // oleada, su luz sigue pendiente.
+    left: q.left ? { ...q.left } : undefined,
   };
 }
 
@@ -175,6 +183,11 @@ export function validRunSave(d: Record<string, unknown>): boolean {
     )
   )
     return false;
+  if (d.left !== undefined) {
+    const l = d.left as Record<string, unknown>;
+    if (!l || typeof l !== 'object' || !finite(l.hp) || !finite(l.lamp)) return false;
+    if ((l.hp as number) <= 0 || (l.lamp as number) < 0 || (l.lamp as number) > 100) return false;
+  }
   return true;
 }
 /* Guardados de antes de la campaña de 30 oleadas no traen el campo.
@@ -222,6 +235,24 @@ export function markRisen() {
   if (s) storeSave(RUN_KEY, { ...s, rises: G.runR.rises || 0 });
 }
 
+/* Salir a media oleada (Salir y continuar luego, o la app en segundo
+   plano, que el móvil puede cerrar después) apunta en la partida
+   guardada, que es la del taller anterior, la vida y la luz de ese
+   momento. Al continuar se repite la oleada con ellas. */
+export function markLeft() {
+  const q = G.runR;
+  if (!q || q.bench || q.drill || !G.p || !G.lamp) return;
+  const s = loadRun();
+  // Solo a media oleada: la que sigue al taller guardado. En el taller,
+  // la guardada es la de esa misma oleada; al caer ya no la hay. Da
+  // igual si la pausa tiene abierto el registro u otro submenú.
+  if (!s || G.wave !== s.wave + 1) return;
+  storeSave(RUN_KEY, {
+    ...s,
+    left: { hp: Math.max(1, Math.min(G.p.hp, G.p.max)), lamp: Math.max(0, Math.min(100, G.lamp.energy)) },
+  });
+}
+
 /* Vuelca la instantánea sobre una partida recién creada con start():
    la run, el jugador y la farola ya existen con los valores del kit. */
 export function applyRunSave(s: RunSave) {
@@ -239,6 +270,11 @@ export function applyRunSave(s: RunSave) {
   if (s.shop) q.shop = { ...s.shop, offers: [...s.shop.offers] };
   for (const k of PLAYER_KEYS) G.p[k] = s.p[k];
   G.p.hp = Math.min(G.p.hp, G.p.max);
+  // Se salió a media oleada: el taller parte de la vida de entonces (si
+  // era menor) y la luz se aplica al empezar la oleada (rogueBegin), que
+  // antes la recarga.
+  q.left = s.left ? { ...s.left } : null;
+  if (s.left) G.p.hp = Math.min(G.p.hp, s.left.hp);
   G.wave = s.wave;
   if (G.lamp) G.lamp.energy = Math.max(0, Math.min(100, s.lamp));
   G.stats = { kills: s.stats.kills, time: s.stats.time };

@@ -390,6 +390,11 @@ export interface Bomb extends Vec {
   dripT: number;
 }
 
+/* Vida y luz del momento en que se salió a media oleada. */
+export interface RunLeft {
+  hp: number;
+  lamp: number;
+}
 export interface Run {
   kit: KitId;
   practice: boolean;
@@ -445,6 +450,9 @@ export interface Run {
   revived: boolean;
   // Veces que el Fénix (prestigio) te ha levantado en esta expedición.
   rises?: number;
+  // Vida y luz con las que saliste a media oleada (runsave.ts): al
+  // continuar, la oleada repetida empieza con esa luz como mucho.
+  left?: RunLeft | null;
   // Legado que se gastó al empezar esta expedición (o null).
   legacy: string | null;
 }

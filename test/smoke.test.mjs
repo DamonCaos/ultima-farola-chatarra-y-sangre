@@ -2766,6 +2766,101 @@ test('pausa: abandonar o reiniciar la expedición cobra como caer', () => {
   assert.equal(N.META.bank, 0);
 });
 
+test('guardado de partida: salir a media oleada la repite con la vida y la luz de entonces', () => {
+  const { sandbox, storage, elements } = loadGame();
+  const F = sandbox.Farola;
+  clearedFirstWave(F);
+  F.next();
+  F.G.modal = null;
+  F.G.modalQ = [];
+  assert.equal(F.G.wave, 2);
+  assert.ok(F.G.lamp.energy >= 80, 'cada oleada empieza con la luz recargada');
+  F.G.p.hp = 17;
+  F.G.lamp.energy = 23;
+  elements.pz.onclick();
+  button(elements, 'Salir y continuar luego').onclick();
+  assert.equal(F.G.state, 'menu');
+  const saved = F.loadRun();
+  assert.equal(saved.wave, 1, 'sigue siendo el taller anterior');
+  assert.deepEqual({ ...saved.left }, { hp: 17, lamp: 23 });
+  // Cerrar y volver: el taller con la vida de entonces y la oleada con
+  // la luz de entonces, no recargada.
+  const again = loadGame(storage);
+  const A = again.sandbox.Farola;
+  A.resumeRun();
+  assert.equal(A.G.state, 'work');
+  assert.equal(A.G.p.hp, 17);
+  A.next();
+  assert.equal(A.G.wave, 2);
+  assert.equal(A.G.lamp.energy, 23);
+  assert.equal(A.G.runR.left, null, 'se aplica una vez');
+  // Superada, el taller nuevo ya no lo lleva.
+  clearWave(A, 2);
+  assert.equal(A.loadRun().wave, 2);
+  assert.equal(A.loadRun().left, undefined);
+  // Salir con más vida o más luz que las del taller no da nada: la vida
+  // del taller y la luz recargada de siempre.
+  const tallerHp = A.G.p.hp;
+  A.next();
+  A.G.modal = null;
+  A.G.modalQ = [];
+  A.G.p.hp = A.G.p.max;
+  A.G.lamp.energy = 100;
+  again.elements.pz.onclick();
+  button(again.elements, 'Salir y continuar luego').onclick();
+  A.resumeRun();
+  assert.equal(A.G.p.hp, tallerHp);
+  A.next();
+  assert.equal(A.G.lamp.energy, 80);
+});
+
+test('guardado de partida: dejar de ver el juego a media oleada apunta la vida y la luz', () => {
+  const { sandbox, storage, elements, docListeners, listeners } = loadGame();
+  const F = sandbox.Farola;
+  clearedFirstWave(F);
+  // En el taller no hay oleada a medias: no se apunta nada.
+  sandbox.document.hidden = true;
+  for (const fn of docListeners.visibilitychange) fn();
+  sandbox.document.hidden = false;
+  assert.equal(F.loadRun().left, undefined);
+  F.next();
+  F.G.modal = null;
+  F.G.modalQ = [];
+  F.G.p.hp = 9;
+  F.G.lamp.energy = 40;
+  // Ya en pausa y mirando el registro de errores: cuenta igual.
+  elements.pz.onclick();
+  button(elements, 'Registro de errores').onclick();
+  sandbox.document.hidden = true;
+  for (const fn of docListeners.visibilitychange) fn();
+  assert.deepEqual({ ...F.loadRun().left }, { hp: 9, lamp: 40 });
+  // Cerrar la pestaña o la ventana también.
+  F.G.p.hp = 5;
+  for (const fn of listeners.pagehide) fn();
+  assert.equal(F.loadRun().left.hp, 5);
+  const A = loadGame(storage).sandbox.Farola;
+  A.resumeRun();
+  assert.equal(A.G.p.hp, 5);
+  // El banco de jefes no toca la guardada.
+  const saved = storage[F.RUN_KEY];
+  F.benchStart(1);
+  button(elements, 'Luchar contra').onclick();
+  F.G.p.hp = 3;
+  for (const fn of listeners.blur) fn();
+  assert.equal(storage[F.RUN_KEY], saved);
+});
+
+test('guardado de partida: la vida y la luz de salir se validan', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  F.start('rogue', 0, 'marks', false, 'normal');
+  const good = JSON.parse(JSON.stringify(F.runSnapshot('work')));
+  assert.equal(good.left, undefined, 'sin salir, sin el campo');
+  assert.ok(F.validRunSave({ ...good, left: { hp: 12, lamp: 30 } }));
+  for (const left of [null, 5, { hp: 0, lamp: 30 }, { hp: 12, lamp: 101 }, { hp: 12, lamp: -1 }, { hp: 12 }, { hp: 'x', lamp: 3 }])
+    assert.equal(F.validRunSave({ ...good, left }), false, JSON.stringify(left));
+});
+
 test('pausa: reiniciar el banco de jefes ni cobra ni toca la expedición guardada', () => {
   const { sandbox, storage, elements } = loadGame();
   const F = sandbox.Farola;

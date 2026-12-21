@@ -38,7 +38,7 @@ import { benchReady, benchStart, drillReady, drillStart } from './bench';
 import { HELL_ROCK, hellGround, parkGround } from './scenery';
 import { artSize, drawDevourer, drawGardener } from './bossart';
 import { DEVOURER, clearBossFx, eclipseLevel, scaleBossFx } from './bosses';
-import { dropRun, loadRun, type RunSave } from './runsave';
+import { dropRun, loadRun, markLeft, type RunSave } from './runsave';
 import { menuScene } from './menubg';
 import { fadeFromBlack, teachWave } from './render';
 import { CU, G, S, SAVE_V, SIEGE_COUNT, TAU, c, db, menu, pz, s, storeSave, xo, xu } from './state';
@@ -814,11 +814,19 @@ export function pauseScreen() {
     ['Ajustes · sonido, sacudida y efectos', () => settingsScreen(pauseScreen), 'aux'],
     ['Registro de errores', () => logScreen(pauseScreen), 'aux'],
     // En la expedición, si ya hay taller guardado, se puede salir y
-    // continuar luego (repitiendo esta oleada) o abandonarla del todo.
+    // continuar luego (repitiendo esta oleada con la vida y la luz de
+    // ahora, markLeft) o abandonarla del todo.
     // El banco de jefes no es la expedición guardada: no la ofrece.
     ...((G.runR && !G.runR.bench && !G.runR.drill && loadRun()
       ? [
-          ['Salir y continuar luego · repetirás esta oleada', home, 'aux'],
+          [
+            'Salir y continuar luego · repetirás la oleada con tu vida y tu luz',
+            () => {
+              markLeft();
+              home();
+            },
+            'aux',
+          ],
           ['Abandonar la expedición', () => confirmLeave(leave(), pauseScreen), 'aux'],
         ]
       : [['Volver al inicio', () => confirmLeave(leave(), pauseScreen), 'aux']]) as MenuOption[]),
@@ -899,12 +907,21 @@ db.onpointerdown = (e) => {
   e.preventDefault();
   dash();
 };
+/* Dejar de ver el juego pausa y apunta la vida y la luz en la partida
+   guardada (markLeft): el móvil puede cerrar la app en segundo plano,
+   y cerrarla no debe librarte de una muerte a punto de llegar. */
+function away() {
+  markLeft();
+  pauseAway();
+}
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) pauseAway();
+  if (document.hidden) away();
 });
 // Cambiar de ventana (Alt+Tab en el PC, o tocar fuera del juego) no
 // oculta la página, pero tampoco se está mirando: también pausa.
-addEventListener('blur', () => pauseAway());
+addEventListener('blur', away);
+// Cerrar la pestaña o la ventana de la app.
+addEventListener('pagehide', away);
 export function start(
   kind: GameMode = 'mission',
   scene: number = 0,

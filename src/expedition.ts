@@ -1088,6 +1088,12 @@ export function rogueBegin() {
   q.bossDone = false;
   clearBossFx();
   G.lamp.energy = Math.max(G.lamp.energy, 80 + 5 * perm('thick'));
+  // Se salió a media oleada (markLeft en runsave.ts): la oleada repetida
+  // empieza con la luz que había entonces, si era menos.
+  if (q.left) {
+    G.lamp.energy = Math.max(lightFloor(), Math.min(G.lamp.energy, q.left.lamp));
+    q.left = null;
+  }
   q.debt = [];
   q.acid = 1.1;
   q.drops = [];
