@@ -56,7 +56,7 @@ import {
   storeRun,
   type RunSave,
 } from './runsave';
-import { IMG, best, ground, next, screen, start, tinted } from './sprites';
+import { IMG, bakedTex, best, ground, next, screen, start, tinted, type ActorSpec } from './sprites';
 import { sfx, sfxAt } from './audio';
 import { sting } from './music';
 import { tallyPanel } from './tally';
@@ -2651,11 +2651,102 @@ export function drawLampGlow() {
   g.addColorStop(0.82, 'rgba(' + c + ',' + a * 0.1 + ')');
   g.addColorStop(1, 'rgba(' + c + ',0)');
   circle(x, l.x, l.y, r, g);
-  // Núcleo de la bombilla: punto caliente pequeño sobre el poste.
+  // Núcleo de la bombilla: con la imagen del poste va horneado en ella
+  // (lampSpec), detrás del farol; aquí encima lo quemaría.
+  if (IMG.lamp.width) return;
   const core = x.createRadialGradient(l.x, l.y - 78, 0, l.x, l.y - 78, 30);
   core.addColorStop(0, 'rgba(255,252,238,' + Math.min(1, a * 2.2) + ')');
   core.addColorStop(1, 'rgba(' + c + ',0)');
   circle(x, l.x, l.y - 78, 30, core);
+}
+/* ===== El poste de la farola, como un actor más =====
+   Va ordenado por la y de su base con el soldado, los zombis y los
+   obstáculos: quien está delante lo tapa y él tapa a quien está detrás.
+   Antes se pintaba en la capa de encima y tapaba siempre al soldado.
+   El brillo de color alrededor del poste (un shadowBlur en cada
+   fotograma) y el núcleo de la bombilla (antes en la capa de la luz,
+   que ahora queda encima del poste y lo quemaría) van horneados una
+   vez, en cinco tonos (de rojo con poca energía a ámbar con mucha) y
+   con margen para que quepan. */
+const LAMP_H = 96, // alto del poste, en px de mundo
+  LAMP_PAD = 21, // margen para el núcleo de la bombilla, en px de mundo
+  LAMP_BULB = 10, // la bombilla, desde lo alto del poste
+  LAMP_CORE = 30, // radio del núcleo
+  LAMP_STEPS = 4;
+let lampArt: { on: HTMLCanvasElement[]; off: HTMLCanvasElement; w: number; h: number; pad: number } | null =
+  null;
+function bakeLamp(m: HTMLImageElement) {
+  const k = m.height / LAMP_H,
+    pad = Math.ceil(LAMP_PAD * k),
+    W = m.width + pad * 2,
+    H = m.height + pad * 2;
+  const canvas = (key: string) => {
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    return bakedTex(c, key);
+  };
+  const plain = canvas('lamp|pad');
+  plain.getContext('2d').drawImage(m, pad, pad);
+  const on: HTMLCanvasElement[] = [];
+  for (let i = 0; i <= LAMP_STEPS; i++) {
+    const e = i / LAMP_STEPS,
+      col = lampRGB(e),
+      c = canvas('lamp|on' + i),
+      g = c.getContext('2d'),
+      bx = pad + m.width / 2,
+      by = pad + LAMP_BULB * k,
+      core = g.createRadialGradient(bx, by, 0, bx, by, LAMP_CORE * k);
+    // Como lampGlow: más fuerte cuanta más energía.
+    core.addColorStop(0, 'rgba(255,252,238,' + Math.min(1, (0.16 + 0.34 * e) * 2.2) + ')');
+    core.addColorStop(1, 'rgba(' + col + ',0)');
+    g.fillStyle = core;
+    g.fillRect(0, 0, W, H);
+    g.shadowColor = 'rgb(' + col + ')';
+    g.shadowBlur = 7 * k;
+    g.drawImage(m, pad, pad);
+    on.push(c);
+  }
+  lampArt = { on, off: tinted(plain, 'rgba(16,24,42,.62)'), w: W / k, h: H / k, pad: pad / k };
+}
+// Un solo objeto que se rellena cada fotograma: nada nuevo en el bucle.
+const lampShadow = { t: 'ellipse' as const, x: 0, y: 0, rx: 20, ry: 6, c: 0, a: 0.5 };
+const lampActor: ActorSpec = {
+  img: null,
+  pixel: false,
+  x: 0,
+  y: 0,
+  w: 0,
+  h: 0,
+  rot: 0,
+  sx: 1,
+  sy: 1,
+  alpha: 1,
+  depth: 0,
+  pre: [lampShadow],
+  post: [],
+};
+export function lampSpec(): ActorSpec | null {
+  const m = IMG.lamp;
+  if (!G.lamp || !m.width) return null;
+  if (!lampArt) bakeLamp(m);
+  const l = loc(),
+    e = lampHealth(),
+    on = e > 0 && !blackout() && !(G.lamp.out && !siege()),
+    base = l.y + 8,
+    s = lampActor;
+  s.img = on ? lampArt.on[Math.round(Math.max(0, Math.min(1, e)) * LAMP_STEPS)] : lampArt.off;
+  s.x = l.x;
+  s.y = base + lampArt.pad;
+  s.w = lampArt.w;
+  s.h = lampArt.h;
+  s.alpha = on ? Math.min(1, 0.82 + 0.18 * lampFlicker(e)) : 1;
+  s.depth = base;
+  // La sombra del pie, igual de oscura aunque el poste parpadee.
+  lampShadow.x = l.x + 2;
+  lampShadow.y = base + 2;
+  lampShadow.a = 0.5 / s.alpha;
+  return s;
 }
 export function drawLampSigns() {
   if (!G.lamp) return;
@@ -2664,24 +2755,9 @@ export function drawLampSigns() {
     e = lampHealth(),
     on = e > 0 && !blackout() && !(G.lamp.out && !siege());
   const c = lampRGB(e);
-  const m = IMG.lamp;
-  if (m.width) {
-    const h = 96,
-      w = (h * m.width) / m.height;
-    x.save();
-    x.translate(l.x, l.y + 8);
-    x.fillStyle = 'rgba(0,0,0,.5)';
-    x.beginPath();
-    x.ellipse(2, 2, 20, 6, 0, 0, TAU);
-    x.fill();
-    if (on) {
-      x.shadowColor = 'rgb(' + c + ')';
-      x.shadowBlur = 16 * lampFlicker(e);
-      x.globalAlpha = 0.82 + 0.18 * lampFlicker(e);
-    }
-    x.drawImage(tinted(m, on ? '' : 'rgba(16,24,42,.62)'), -w / 2, -h, w, h);
-    x.restore();
-  } else {
+  // Con la imagen cargada, el poste es un actor (lampSpec); sin ella,
+  // uno sencillo aquí.
+  if (!IMG.lamp.width) {
     x.save();
     x.translate(l.x, l.y);
     x.strokeStyle = '#576879';

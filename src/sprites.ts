@@ -74,8 +74,11 @@ for (const [k, n] of Object.entries(MS))
     IMG[k + '-ms' + i].src = 'assets/sprites/' + k + '-ms' + i + '.png';
     KEY.set(IMG[k + '-ms' + i], k + '-ms' + i);
   }
-const TINT = new Map<HTMLImageElement, Record<string, HTMLCanvasElement>>();
-export function tinted(i: HTMLImageElement, col: string) {
+const TINT = new Map<HTMLImageElement | HTMLCanvasElement, Record<string, HTMLCanvasElement>>();
+export function tinted<T extends HTMLImageElement | HTMLCanvasElement>(
+  i: T,
+  col: string,
+): T | HTMLCanvasElement {
   if (!col) return i;
   let m = TINT.get(i);
   if (!m) TINT.set(i, (m = {}));
@@ -172,6 +175,11 @@ export interface ActorSpec {
 /* Clave estable de textura para Phaser (imagen original o teñida). */
 export function texKey(img: object) {
   return KEY.get(img) || '';
+}
+/* Un lienzo horneado una vez (que no cambia) como textura con nombre. */
+export function bakedTex(c: HTMLCanvasElement, key: string) {
+  KEY.set(c, key);
+  return c;
 }
 const rgba = (c: number, a: number) =>
   'rgba(' + (c >> 16) + ',' + ((c >> 8) & 255) + ',' + (c & 255) + ',' + a + ')';

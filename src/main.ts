@@ -68,6 +68,7 @@ import {
   rogueDash,
   tickRogue,
   lampRadius,
+  lampSpec,
   loc,
   bombSpot,
   underLamp,
@@ -124,6 +125,7 @@ import {
   dash,
   dashAngle,
   denyAt,
+  IMG,
   layerTransform,
   menuOptions,
   next,
@@ -161,7 +163,7 @@ import {
   playerSpeedMult,
   tickActBoss,
 } from './bosses';
-import { frameSteps, loop } from './render';
+import { draw, frameSteps, loop } from './render';
 import { menuScene, menuSceneState } from './menubg';
 import { tickSoundscape } from './soundscape';
 import { STINGS, musicPreview, musicState, previewTrack, sting, tickMusic } from './music';
@@ -277,6 +279,8 @@ import {
   CORPSE_TIME,
   hurt,
   frameSteps,
+  draw,
+  IMG,
   dashAngle,
   targetScore,
   nearestZombie,
@@ -403,6 +407,7 @@ import {
   rogueDash,
   tickRogue,
   loc,
+  lampSpec,
   bombSpot,
   underLamp,
   COMMON,

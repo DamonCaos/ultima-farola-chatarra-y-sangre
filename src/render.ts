@@ -10,6 +10,7 @@ import {
   drawLampFloor,
   drawLampGlow,
   drawLampSigns,
+  lampSpec,
   home,
   loc,
   logScreen,
@@ -618,6 +619,7 @@ export function draw(dt: number) {
   // Con Phaser escuchando, los abatidos los anima phaserfx.ts con tweens.
   if (!fxOn()) for (const c of G.dead) add(zombieSpec(c.z, '', c.t));
   for (const o of obs()) add(obsSpec(o));
+  add(lampSpec());
   for (const z of G.Z)
     add(
       zombieSpec(

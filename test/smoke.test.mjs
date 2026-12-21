@@ -2873,6 +2873,33 @@ test('jefe: la barra baja si el HUD ocupa más (móvil estrecho con objetivo), s
   assert.equal(F.bossBarTop(), Math.ceil(162 / 1.35) + 18);
 });
 
+test('farola: es un actor más, ordenada por la base con el soldado', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  // La imagen del poste «cargada» (en Node no hay imágenes de verdad).
+  F.IMG.lamp.width = 69;
+  F.IMG.lamp.height = 256;
+  F.start('rogue', 0, 'marks', false, 'normal');
+  F.G.modalQ = [];
+  while (F.G.modal) F.confirmHint();
+  F.G.engine = 'phaser'; // así draw() deja la lista de actores en G.actors
+  const l = F.loc();
+  const order = (dy) => {
+    F.G.p.x = l.x;
+    F.G.p.y = l.y + dy;
+    F.draw(0.016);
+    const lamp = F.G.actors.findIndex((a) => a === F.lampSpec());
+    const soldier = F.G.actors.findIndex((a) => a.dynamic);
+    assert.ok(lamp >= 0 && soldier >= 0, 'los dos en la lista');
+    return lamp < soldier ? 'soldado delante' : 'farola delante';
+  };
+  assert.equal(order(30), 'soldado delante', 'por debajo de la base, el soldado tapa el poste');
+  assert.equal(order(-26), 'farola delante', 'por encima, el poste tapa al soldado');
+  // Mismo objeto cada fotograma: nada nuevo en el bucle.
+  assert.equal(F.lampSpec(), F.lampSpec());
+  assert.equal(F.lampSpec().depth, l.y + 8, 'la base del poste');
+});
+
 test('menús: al llegar desde el juego, los toques de los primeros 400 ms no cuentan', () => {
   let now = 1000;
   const { sandbox, elements } = loadGame({}, { globals: { performance: { now: () => now } } });
