@@ -192,7 +192,40 @@ export function bossFxState() {
 /* Los peligros vivos tal cual (sin copiar), para los tests y el
    simulador de equilibrio. Solo lectura y fuera del bucle de juego. */
 export function bossHazards() {
-  return { orbs, patches, flames, roots };
+  return { orbs, patches, flames, roots, seeds };
+}
+/* Al girar el móvil el mundo cambia de tamaño y size() (sprites.ts)
+   escala las posiciones de todo lo que hay en él: los peligros de los
+   jefes viven aquí y escalan igual, para que sigan donde los dejó el
+   jefe respecto a él y al jugador. Las velocidades no cambian. */
+export function scaleBossFx(kx: number, ky: number) {
+  for (const o of orbs) {
+    if (!o.live) continue;
+    o.x *= kx;
+    o.y *= ky;
+  }
+  for (const p of patches) {
+    p.x *= kx;
+    p.y *= ky;
+  }
+  for (const s of seeds) {
+    s.x0 *= kx;
+    s.y0 *= ky;
+    s.x1 *= kx;
+    s.y1 *= ky;
+  }
+  for (const f of flames) {
+    f.x *= kx;
+    f.y *= ky;
+  }
+  if (roots) {
+    roots.x *= kx;
+    roots.y *= ky;
+  }
+  if (death) {
+    death.x *= kx;
+    death.y *= ky;
+  }
 }
 function fire(x0: number, y0: number, a: number, sp: number) {
   let o = orbs.find((q) => !q.live);

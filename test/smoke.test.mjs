@@ -447,6 +447,64 @@ test('resize: la chatarra y la lluvia ácida se reescalan con el mundo', () => {
   assert.ok(Math.abs(acid.x - 1000 * after.w / before.w) < 1e-9);
 });
 
+test('resize: al girar, la bomba vuelve junto a la farola por su lado', () => {
+  const { sandbox } = loadGame();
+  const F = sandbox.Farola;
+  F.drillStart(0, 'rules');
+  for (let i = 0; i < 20 && F.G.modal; i++) F.confirmHint();
+  const bomb = F.G.runR.bomb;
+  const side = Math.sign(bomb.x - F.loc().x);
+  const gap = Math.hypot(bomb.x - F.loc().x, bomb.y - F.loc().y);
+  for (const [w, h] of [[400, 800], [800, 400], [1280, 800]]) {
+    sandbox.innerWidth = w; sandbox.innerHeight = h;
+    F.size();
+    const l = F.loc(), at = F.bombSpot(side);
+    assert.equal(bomb.x, at.x, `${w}×${h}: x junto a la farola`);
+    assert.equal(bomb.y, at.y, `${w}×${h}: y junto a la farola`);
+    assert.equal(Math.sign(bomb.x - l.x), side, `${w}×${h}: mismo costado`);
+    assert.ok(Math.hypot(bomb.x - l.x, bomb.y - l.y) < 100, `${w}×${h}: pegada a la farola`);
+  }
+  assert.ok(Math.abs(Math.hypot(bomb.x - F.loc().x, bomb.y - F.loc().y) - gap) < 1e-9, 'al volver, donde estaba');
+});
+
+test('resize: los peligros de los jefes se reescalan con el mundo', () => {
+  for (const [act, kinds] of [[2, ['seeds', 'patches']], [3, ['orbs']]]) {
+    const { sandbox, elements } = loadGame();
+    const F = sandbox.Farola;
+    F.benchStart(act);
+    button(elements, 'Luchar contra').onclick();
+    for (let i = 0; i < 20 && F.G.modal; i++) F.confirmHint();
+    F.G.p.hp = F.G.p.max = 99999;
+    for (let i = 0; i < 400 && kinds.some((k) => !F.bossFxState()[k]); i++) {
+      F.update(0.05);
+      for (let j = 0; j < 20 && F.G.modal; j++) F.confirmHint();
+    }
+    for (const k of kinds) assert.ok(F.bossFxState()[k], `acto ${act}: hay ${k}`);
+    const hz = F.bossHazards();
+    const live = (list) => list.filter((o) => o.live !== false);
+    const snap = (o) => [o.x, o.y, o.x0, o.y0, o.x1, o.y1];
+    const before = kinds.map((k) => live(hz[k]).map(snap));
+    const boss = F.G.Z.find((z) => z.boss), bx = boss.x, by = boss.y;
+    const W = F.G.W, H = F.G.H;
+    sandbox.innerWidth = 800; sandbox.innerHeight = 400;
+    F.size();
+    const kx = F.G.W / W, ky = F.G.H / H;
+    assert.ok(kx < 1 && ky < 1 && kx !== ky, 'el mundo cambia de forma');
+    assert.ok(Math.abs(boss.x - bx * kx) < 1e-9 && Math.abs(boss.y - by * ky) < 1e-9);
+    kinds.forEach((k, i) => {
+      const after = live(hz[k]).map(snap);
+      assert.equal(after.length, before[i].length);
+      after.forEach((v, j) =>
+        v.forEach((n, m) => {
+          if (n === undefined) return;
+          const want = before[i][j][m] * (m % 2 ? ky : kx);
+          assert.ok(Math.abs(n - want) < 1e-9, `acto ${act}, ${k}[${j}]: ${n} ≠ ${want}`);
+        }),
+      );
+    });
+  }
+});
+
 test('vista: en una pantalla grande se amplía para ver lo mismo que en 1280×800; el móvil no cambia', () => {
   const { sandbox, elements } = loadGame({}, { width: 1920, height: 1080, dpr: 1 });
   const F = sandbox.window.Farola;

@@ -2359,14 +2359,22 @@ function drawLampFlash(bomb: Bomb) {
    del poste para no taparlo. La farola está siempre en el centro, así
    que se elige el lado contrario al jugador: el panel se abre a menos
    de 48 px (BOMB_OPEN) y así no salta nada más aparecer la bomba. */
-export function bombSpot() {
+export function bombSpot(side = G.p && G.p.x > loc().x + 4 ? -1 : 1) {
   const l = loc(),
-    side = G.p && G.p.x > l.x + 4 ? -1 : 1,
     d = Math.max(58, Math.min(84, lampRadius() * 0.6));
   return {
     x: Math.max(60, Math.min(G.W - 60, l.x + side * d)),
     y: Math.max(90, Math.min(G.H - 60, l.y + 14)),
   };
+}
+/* Al girar el móvil (size() en sprites.ts) la farola se va al centro
+   del mundo nuevo: la bomba vuelve a su lado, en el mismo costado. */
+export function rehomeBomb(oldW: number) {
+  const b = G.runR?.bomb;
+  if (!b) return;
+  const at = bombSpot(b.x < oldW * 0.5 ? -1 : 1);
+  b.x = at.x;
+  b.y = at.y;
 }
 export function fuseLoc() {
   return G.lamp && G.lamp.fuse ? { x: G.W * G.lamp.fuse[0], y: G.H * G.lamp.fuse[1] } : null;

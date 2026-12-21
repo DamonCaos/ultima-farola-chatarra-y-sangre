@@ -26,6 +26,7 @@ import {
   nightRoad,
   placeFuse,
   rank,
+  rehomeBomb,
   rogueBegin,
   rogueCount,
   rogueDash,
@@ -35,7 +36,7 @@ import { ACT_NAMES, ACT_WAVES, actOf, romanAct } from './campaign';
 import { benchReady, benchStart, drillReady, drillStart } from './bench';
 import { HELL_ROCK, hellGround, parkGround } from './scenery';
 import { artSize, drawDevourer, drawGardener } from './bossart';
-import { DEVOURER, clearBossFx, eclipseLevel } from './bosses';
+import { DEVOURER, clearBossFx, eclipseLevel, scaleBossFx } from './bosses';
 import { dropRun, loadRun, type RunSave } from './runsave';
 import { menuScene } from './menubg';
 import { fadeFromBlack, teachWave } from './render';
@@ -541,6 +542,10 @@ export function size() {
       o.x *= G.W / oldW;
       o.y *= G.H / oldH;
     }
+    // Los peligros de los jefes escalan igual; la bomba va pegada a la
+    // farola, que está siempre en el centro, y vuelve a su lado.
+    scaleBossFx(G.W / oldW, G.H / oldH);
+    rehomeBomb(oldW);
   }
   c.width = CU.width = innerWidth * d;
   c.height = CU.height = innerHeight * d;
