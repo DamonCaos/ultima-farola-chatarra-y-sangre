@@ -47,6 +47,7 @@ npm run format        # prettier sobre src/ (format:check para comprobar)
 - El guardado (`loadSave`/`storeSave`, `SAVE_V`) está versionado, con validación y migración, y los tests lo cubren. No romper la compatibilidad.
 - La expedición en curso se guarda aparte (`runsave.ts`, clave `farolaRun1`) en cada parada entre oleadas: taller (`'work'`), evoluciones (`'evo'`) y doble o nada (`'bonus'`). `validRunSave` lo valida entero; un campo nuevo de `Run` que deba sobrevivir a una recarga va en `runSnapshot`, `validRunSave` y `applyRunSave`. `payRogue` y empezar otra expedición la borran (`dropRun`).
 - Progresión entre expediciones en `META` (clave `farolaRogue3`): `META.perm` (potenciadores eternos, id → rango), `META.prestige` (experiencia, nivel, mejoras por elegir, oferta y mejoras elegidas) y `META.legacy` (legado pendiente de guardados viejos). Sus datos están en `eternal.ts` y `prestige.ts`, que no importan nada porque `rootMeta()` los usa al cargar el módulo (mismo motivo por el que `MAX_NIGHT` va antes de `rootMeta`).
+- Copia de seguridad (`progress.ts`, Ajustes › Copia de seguridad, solo desde el inicio): exporta las claves de `PROGRESS_KEYS` (META, expedición a medias, variantes clásicas y su récord; no ajustes ni registro) y al cargar pasa cada una por su validador (`validMeta`, `validRunSave`, `validClassic`); si una falla no toca nada. Cargar sustituye el progreso entero y lo relee en su sitio con `reloadProgress()`. Un guardado de progreso nuevo va también en `PROGRESS_KEYS` y en `validEntry`.
 - «Borrar progreso» (Ajustes, solo desde el inicio, con `resetScreen`) llama a `resetProgress()`: vacía `META` y `SV` en su sitio (otros módulos los tienen importados), borra la expedición guardada y el récord clásico (`farola2`) y pone `G.nightSel` a 0. No toca los ajustes (`farolaOpts`) ni el registro (`farolaLog`). Un guardado nuevo debe entrar ahí también.
 
 ### Dibujo: ActorSpec y capas
@@ -61,7 +62,8 @@ npm run format        # prettier sobre src/ (format:check para comprobar)
   - Un canvas que se redibuja cada fotograma lleva `dynamic: true`, y el engine lo refresca una vez por fotograma.
 - El mundo es mayor que la ventana (`camera.ts`):
   - El mundo se pinta trasladado por `-G.view`; lo de pantalla va dentro de `inScreen()`.
-  - La cámara de Phaser tiene zoom = dpr, y las capas de canvas (scrollFactor 0) van escaladas 1/dpr.
+  - `G.VW`/`G.VH` son px de mundo, no de la ventana: `G.zoom = viewZoom()` (de 1 a 3) amplía la vista cuando el lado corto pasa de `VIEW_SHORT` (800), para ver lo mismo que en 1280×800. En el móvil y en los tests (1280×800) vale 1.
+  - La cámara de Phaser tiene zoom = dpr × `G.zoom` (`worldPx()` en `engine.ts`), y las capas de canvas (scrollFactor 0, a resolución física de la pantalla) van escaladas 1/(dpr × zoom). El joystick pasa de px CSS a px de capa dividiendo por `G.zoom`.
   - El tirón de zoom de `phaserfx` desplaza esas capas para que encajen.
 - Convención de entidades: `(x, y)` es el centro lógico (colisiones); los pies están en `y + r*0.95`. Se ordena por los pies y `spriteScale(y)` da la escala de profundidad.
 
@@ -152,8 +154,17 @@ npm run format        # prettier sobre src/ (format:check para comprobar)
 - Banco de jefes (`bench.ts`): run de práctica con `Run.bench` = acto. Empieza en el taller de la oleada anterior (`start(..., bench)` pone la oleada y el suelo; `benchReady` equipa y abre el taller) y `rogueBegin` saca al jefe con su escolta (`BENCH_ESCORT`), sin tandas por los flancos. No se guarda ni toca la expedición guardada: `storeRun`, `markRevived`, `markRisen` y el `dropRun` de `start()` lo respetan, y `rogueClear`/`rogueFail` acaban en `benchEnd` en vez de cobrar. Lleva el prestigio del jugador o uno simulado (`simulatedMarks`): `mark()` consulta `benchMarks()`, que solo da algo dentro del banco, así que no toca `META`. El equipo «típico» (`benchBudget`) es lo que ha invertido de media el simulador de expediciones al llegar a cada jefe.
 - Banco de bombas (`bench.ts`, `Run.drill`): la oleada 4 con la bomba (`tier`) y el enigma elegidos. Sigue las reglas del banco de jefes (ni se guarda ni paga; los mismos puntos que miran `bench` miran `drill`) y acaba en `drillEnd` al resolverse la bomba (`drill.endT`), al cerrar la oleada o al caer.
 
+### Escritorio y app instalable
+
+- `app.ts` (sin importaciones): `VERSION` (la pone Vite con `define: __VERSION__`, de `package.json` y el commit; declarada en `env.d.ts`), pantalla completa (`toggleFullscreen`, tecla F y Ajustes, solo si `canFullscreen()`) y «Salir del juego» (`installedApp()`: ventana standalone, nunca en el iPhone). Ajustes rehace su línea en `fullscreenchange` si es la pantalla visible (`screenShown()` de `sprites.ts`).
+- Perder el foco (`blur`) pausa, además de ocultar la pestaña. `keyDown` ignora las teclas escritas en un campo de texto.
+- Mando (`gamepad.ts`): `tickGamepad(dt)` al principio de `tick()`, solo con mando conectado. El movimiento entra por `G.pad` en `update()`; los menús y el panel de la bomba se recorren moviendo el foco (`moveMenuFocus`) y A hace `click()` del botón con el foco. Estado previo de botones en un `Uint8Array`.
+- Créditos (`creditsScreen` en `menus.ts`): sale de los `CREDITOS.md` de música y sonidos, metidos en el bundle con `?raw`. `phaserVendor` copia también la licencia de Phaser a `dist/vendor/`.
+- PWA: `public/manifest.webmanifest`, iconos en `public/icons/` (los dibuja `tools/iconos.py`) y `src/sw.template.js`, que el plugin `pwa` de `vite.config.ts` escribe en `dist/sw.js` con la lista de ficheros del build (todo menos la música) y dos cachés con nombre por contenido (la de música aparte). La música se guarda entera al sonar por primera vez y se sirve por trozos (206) a las platinas. Las búsquedas en caché ignoran `Vary` (el script del juego, como módulo, se pide con `Origin`). `pwa.ts` registra el service worker solo en el build y con https o localhost; una versión nueva toma el control y el inicio ofrece recargar (`updateWaiting`). «Instalar como app» usa `beforeinstallprompt` donde existe y si no explica cómo (`installScreen`).
+
 ### Tests
 
 - `test/smoke.test.mjs` ejecuta el bundle en `vm` con un DOM simulado. El contexto 2D es un Proxy de funciones vacías (`getImageData` devuelve `undefined`), así que el código de canvas tiene que tolerarlo.
 - Lo que prueban los tests se expone en el objeto `window.Farola` de `main.ts`: para probar una función, añádela ahí.
+- `loadGame(storage, { globals })` añade globales antes de cargar el bundle (lo que el juego mira al arrancar, como `navigator.serviceWorker` o `location`). El service worker se prueba ejecutando `dist/sw.js` en `vm` con cachés y red simuladas (`loadSW`).
 - En el navegador, `Farola.G` y `Farola.fx` sirven también para manejar el juego desde Playwright (`vite preview`).
