@@ -243,5 +243,7 @@ export function applyRunSave(s: RunSave) {
   if (G.lamp) G.lamp.energy = Math.max(0, Math.min(100, s.lamp));
   G.stats = { kills: s.stats.kills, time: s.stats.time };
   G.score = s.score;
-  G.taught = new Set(s.taught);
+  // start() ya trae los avisos vistos en otras partidas; se suman los
+  // de esta (los guardados viejos solo los tienen aquí).
+  for (const k of s.taught) G.taught.add(k);
 }

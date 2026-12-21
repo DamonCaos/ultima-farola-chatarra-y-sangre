@@ -2762,6 +2762,55 @@ test('taller: volver a tirar cuesta 3 y luego 5, cobra y respeta la reservada', 
   assert.deepEqual([...q.shop.offers], offersNow);
 });
 
+test('avisos: lo ya visto no se repite en otra partida, va en la copia y vuelve al borrar el progreso', () => {
+  const storage = {};
+  const { sandbox } = loadGame(storage);
+  const F = sandbox.Farola;
+  // Arranca una expedición sin avisos pendientes y lanza uno nuevo.
+  const fresh = () => {
+    F.start('rogue', 0, 'marks', false, 'normal');
+    F.G.modalQ = [];
+    while (F.G.modal) F.confirmHint();
+  };
+  const shows = (Fx) => {
+    Fx.hint('t-prueba', 'Aviso de prueba', 'Texto');
+    const seen = Fx.G.modal?.title === 'Aviso de prueba';
+    while (Fx.G.modal) Fx.confirmHint();
+    return seen;
+  };
+  fresh();
+  assert.ok(shows(F), 'la primera vez sale');
+  assert.ok(JSON.parse(storage.farolaRogue3).taught.includes('t-prueba'), 'y se guarda');
+  fresh();
+  assert.ok(!shows(F), 'en la expedición siguiente, no');
+  // Recargando el juego con el mismo guardado, tampoco.
+  const again = loadGame(storage).sandbox.Farola;
+  again.start('rogue', 0, 'marks', false, 'normal');
+  again.G.modalQ = [];
+  while (again.G.modal) again.confirmHint();
+  assert.ok(!shows(again));
+  // La copia de seguridad lo lleva a otro dispositivo.
+  const other = {};
+  const O = loadGame(other).sandbox.Farola;
+  O.applyBackup(O.readBackup(F.exportProgress()));
+  O.start('rogue', 0, 'marks', false, 'normal');
+  O.G.modalQ = [];
+  while (O.G.modal) O.confirmHint();
+  assert.ok(!shows(O), 'importado con la copia');
+  // Borrar el progreso lo vuelve a enseñar todo.
+  F.resetScreen(F.home);
+  F.menuOptions().find((o) => o[0].startsWith('Sí, borrarlo todo'))[1]();
+  assert.deepEqual([...F.META.taught], []);
+  assert.deepEqual(JSON.parse(storage.farolaRogue3).taught, []);
+  fresh();
+  assert.ok(shows(F), 'tras borrar el progreso, sale otra vez');
+  // Un guardado anterior, sin el campo, no ha visto ninguno.
+  const old = JSON.parse(storage.farolaRogue3);
+  delete old.taught;
+  const O2 = loadGame({ farolaRogue3: JSON.stringify(old) }).sandbox.Farola;
+  assert.deepEqual([...O2.META.taught], []);
+});
+
 test('menús: al llegar desde el juego, los toques de los primeros 400 ms no cuentan', () => {
   let now = 1000;
   const { sandbox, elements } = loadGame({}, { globals: { performance: { now: () => now } } });

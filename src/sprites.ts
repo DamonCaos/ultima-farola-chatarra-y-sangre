@@ -16,6 +16,7 @@ import {
 import { SHOP, SV, blood, th } from './classic';
 import { beginEncounter, clearHints, showEncounter, showNextHint, siege } from './core';
 import {
+  META,
   configureKit,
   takeLegacy,
   home,
@@ -912,7 +913,8 @@ export function start(
       : null;
   G.shake = G.flash = G.now = 0;
   G.lastHUD = '';
-  G.taught = new Set();
+  // Lo ya visto en otras partidas no se vuelve a avisar.
+  G.taught = new Set(META.taught);
   clearHints();
   unlockAudio();
   G.p = {

@@ -1,7 +1,7 @@
 import { hideBombPanel } from './bomb';
 import { statsLine } from './menus';
 import { SV, save } from './classic';
-import { home, lampRadius, loc, placeFuse, rogueFail, secondWick } from './expedition';
+import { META, home, lampRadius, loc, placeFuse, rogueFail, saveR, secondWick } from './expedition';
 import { best, play, screen, start } from './sprites';
 import { sfx } from './audio';
 import { sting } from './music';
@@ -22,14 +22,25 @@ export function circle(
   g.fill();
 }
 /* Avisos de primera vez: ventana emergente con OK que pausa el
-   juego hasta que el jugador lo lee. Una vez por partida y en cola:
-   si varios se disparan a la vez salen uno tras otro, y si el juego
-   no está en marcha (menú, pausa, taller) esperan a que se reanude. */
+   juego hasta que el jugador lo lee. Una sola vez, también entre
+   partidas (META.taught, que va en la copia de seguridad y se vacía
+   al borrar el progreso), y en cola: si varios se disparan a la vez
+   salen uno tras otro, y si el juego no está en marcha (menú, pausa,
+   taller) esperan a que se reanude. */
 export function hint(key: string, title: string, text: string) {
   if (G.taught.has(key)) return;
-  G.taught.add(key);
+  learn(key);
   G.modalQ.push({ title, text });
   showNextHint();
+}
+/* Da un aviso por visto en esta partida y en las siguientes. Lo que el
+   banco de jefes salta sin enseñar (TAUGHT en bench.ts) va directo a
+   G.taught y no se guarda. */
+export function learn(key: string) {
+  G.taught.add(key);
+  if (META.taught.includes(key)) return;
+  META.taught.push(key);
+  saveR();
 }
 export function showNextHint() {
   if (G.modal || G.state !== 'play' || !G.modalQ.length) return;

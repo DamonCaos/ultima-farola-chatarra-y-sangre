@@ -44,7 +44,7 @@ import { installedApp, quitGame } from './app';
 import { updateWaiting } from './pwa';
 import { SV, blood, hurt, loadClassic, pool, save, shop, take } from './classic';
 import { clearLog, formatLogEntry, logText, readLog } from './diag';
-import { blackout, circle, hint, siege, streetDetails, trialMenu, vision } from './core';
+import { blackout, circle, hint, learn, siege, streetDetails, trialMenu, vision } from './core';
 import { outlinedText, popScale } from './render';
 import {
   applyRunSave,
@@ -146,7 +146,15 @@ function freshMeta(): Meta {
     perm: {},
     legacy: null,
     prestige: emptyPrestige(),
+    taught: [],
   };
+}
+/* Avisos vistos de un guardado: claves de texto cortas, sin repetir.
+   Los guardados anteriores no traen el campo: ninguno visto. */
+function cleanTaught(v: unknown): string[] {
+  if (!Array.isArray(v)) return [];
+  const ok = v.filter((k): k is string => typeof k === 'string' && k.length > 0 && k.length <= 40);
+  return [...new Set(ok)].slice(0, 200);
 }
 export const META_KEY = 'farolaRogue3';
 /* Lo mínimo para dar por bueno un guardado de META (también al
@@ -172,6 +180,7 @@ export function rootMeta(): Meta {
     legacy: isLegacy(d.legacy) ? d.legacy : null,
     // Guardados anteriores al prestigio: nivel 0, sin mejoras.
     prestige: cleanPrestige(d.prestige),
+    taught: cleanTaught(d.taught),
   };
 }
 export const META: Meta = rootMeta();
@@ -1120,7 +1129,7 @@ export function rogueBegin() {
     // La primera vez, la bomba y su enigma en un solo aviso; después,
     // solo el enigma nuevo.
     const [name, how] = PUZZLE_INFO[q.bomb.puzzle];
-    if (!G.taught.has('bomb')) G.taught.add('bomb-' + q.bomb.puzzle);
+    if (!G.taught.has('bomb')) learn('bomb-' + q.bomb.puzzle);
     hint(
       'bomb',
       'La bomba · ' + name,

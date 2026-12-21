@@ -472,6 +472,9 @@ export interface Meta {
   legacy: string | null;
   // Prestigio: experiencia, nivel y mejoras permanentes (prestige.ts).
   prestige: Prestige;
+  // Avisos de primera vez ya vistos (hint en core.ts): no se repiten de
+  // una partida a otra.
+  taught: string[];
 }
 
 export interface ClassicSave {
