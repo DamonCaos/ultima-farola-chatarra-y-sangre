@@ -14,6 +14,8 @@ import type { ActorSpec, Prim } from './sprites';
 import { CU, G, S, c, hud } from './state';
 
 const dpr = () => Math.min(2, devicePixelRatio || 1);
+// Px físicos por px de mundo: el dpr por el zoom de la vista (camera.ts).
+const worldPx = () => dpr() * G.zoom;
 const DEPTH_GROUND = -3e6,
   DEPTH_UNDER = -2e6,
   DEPTH_OVER = 1e7;
@@ -115,14 +117,16 @@ export function bootPhaser(): boolean {
         size();
         this.scale.resize(c.width, c.height);
         this.scale.setZoom(1 / dpr());
-        this.cameras.main.setSize(c.width, c.height).setZoom(dpr());
+        this.cameras.main.setSize(c.width, c.height).setZoom(worldPx());
         // setSize reasigna width/height y eso borra la escala de los
         // contextos: se repone aquí y, por si acaso, en cada draw().
         this.fx.setSize(c.width, c.height);
         this.under.setSize(CU.width, CU.height);
         layerTransform();
-        this.view.setScale(1 / dpr());
-        this.underView.setScale(1 / dpr());
+        // Las capas miden la pantalla en px físicos y la cámara las
+        // amplía por worldPx: se compensa para que la cubran justo.
+        this.view.setScale(1 / worldPx());
+        this.underView.setScale(1 / worldPx());
       };
       addEventListener('resize', resize);
       resize();
@@ -140,7 +144,7 @@ export function bootPhaser(): boolean {
       this.syncActors(G.p && G.state !== 'menu' ? G.actors : []);
       // Misma posición con la que se ha dibujado la capa de efectos,
       // redondeada al píxel físico para que el suelo no tiemble.
-      const d = dpr();
+      const d = worldPx();
       // Tirón de zoom (golpes fuertes): acerca la cámara sobre el centro
       // de la vista y desplaza las capas de canvas para que encajen.
       const k = 1 + this.effects.zoom,

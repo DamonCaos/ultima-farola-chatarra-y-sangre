@@ -6,6 +6,18 @@ import { G } from './state';
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
+/* Acercamiento de la vista en pantallas grandes. Sin él, un monitor de
+   1920×1080 veía casi el mapa entero y todo salía diminuto. Se toma
+   como referencia una vista de 1280×800 (la del portátil donde se
+   calibró el juego): si el lado corto de la ventana pasa de VIEW_SHORT
+   px, se amplía para que se vea esa misma porción de mundo. El móvil
+   (lado corto de 360 a 430 px) y los portátiles pequeños no cambian.
+   Devuelve px CSS por px de mundo. */
+export const VIEW_SHORT = 800;
+export function viewZoom(w: number, h: number) {
+  return clamp(Math.min(w, h) / VIEW_SHORT, 1, 3);
+}
+
 /* Tamaño del mundo para una pantalla: ~1,4-1,45 veces la ventana,
    con mínimos para que en móvil también haya mapa que recorrer. */
 export function worldSize(vw: number, vh: number) {

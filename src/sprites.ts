@@ -1,7 +1,7 @@
 import { BOMB_WAVES, bombHandsBusy, bombOpen } from './bomb';
 import { sfx, unlockAudio } from './audio';
 import { sting } from './music';
-import { snapCamera, worldSize } from './camera';
+import { snapCamera, viewZoom, worldSize } from './camera';
 import { confirmLeave, runSummary, settingsScreen } from './menus';
 import { GAIT, frameIndex, lungePose, poseFor, spriteScale } from './anim';
 import {
@@ -462,11 +462,11 @@ export function bodySpec(o: Vec, a: number, r: number, alpha = 1): ActorSpec | n
     post: [],
   };
 }
-/* Resolución del suelo: la del dpr, sin pasar de 4096 px de lado
+/* Resolución del suelo: la del dpr (por el zoom de la vista), sin pasar de 4096 px de lado
    (límite de textura de muchas GPU móviles) ahora que es el mundo
    entero y no solo la pantalla. */
 export function groundRes() {
-  return Math.min(Math.min(2, devicePixelRatio || 1), 4096 / Math.max(G.W, G.H, 1));
+  return Math.min(Math.min(2, devicePixelRatio || 1) * G.zoom, 4096 / Math.max(G.W, G.H, 1));
 }
 export function ground() {
   const res = groundRes();
@@ -501,10 +501,14 @@ export function layerTransform() {
 }
 export function size() {
   const d = Math.min(2, devicePixelRatio || 1),
+    z = viewZoom(innerWidth, innerHeight),
     oldW = G.W,
     oldH = G.H;
-  G.VW = innerWidth;
-  G.VH = innerHeight;
+  // La vista se mide en px de mundo: con zoom, una pantalla grande ve
+  // lo mismo que una de 1280×800 y lo pinta más grande (camera.ts).
+  G.zoom = z;
+  G.VW = innerWidth / z;
+  G.VH = innerHeight / z;
   const world = worldSize(G.VW, G.VH);
   G.W = world.w;
   G.H = world.h;
@@ -529,11 +533,11 @@ export function size() {
       o.y *= G.H / oldH;
     }
   }
-  c.width = CU.width = G.VW * d;
-  c.height = CU.height = G.VH * d;
-  c.style.width = G.VW + 'px';
-  c.style.height = G.VH + 'px';
-  layerDpr = d;
+  c.width = CU.width = innerWidth * d;
+  c.height = CU.height = innerHeight * d;
+  c.style.width = innerWidth + 'px';
+  c.style.height = innerHeight + 'px';
+  layerDpr = d * z;
   layerTransform();
   ground();
   snapCamera();

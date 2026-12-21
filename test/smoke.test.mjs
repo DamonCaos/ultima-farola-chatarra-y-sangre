@@ -446,6 +446,34 @@ test('resize: la chatarra y la lluvia ácida se reescalan con el mundo', () => {
   assert.ok(Math.abs(acid.x - 1000 * after.w / before.w) < 1e-9);
 });
 
+test('vista: en una pantalla grande se amplía para ver lo mismo que en 1280×800; el móvil no cambia', () => {
+  const { sandbox, elements } = loadGame({}, { width: 1920, height: 1080, dpr: 1 });
+  const F = sandbox.window.Farola;
+  const z = 1080 / 800;
+  assert.ok(Math.abs(F.G.zoom - z) < 1e-9, `zoom ${F.G.zoom}`);
+  assert.ok(Math.abs(F.G.VH - 800) < 1e-9 && Math.abs(F.G.VW - 1920 / z) < 1e-9, 'vista en px de mundo');
+  const w = F.worldSize(F.G.VW, F.G.VH);
+  assert.equal(F.G.W, w.w, 'el mundo sale de la vista, no de la ventana');
+  assert.equal(elements.c.width, 1920, 'la capa sigue a la resolución de la pantalla');
+  // El joystick se guarda en px de la capa: bajo el dedo y con su radio.
+  elements.c.onpointerdown({ pointerId: 1, clientX: 270, clientY: 540 });
+  assert.ok(Math.abs(F.G.joy.ox - 200) < 1e-9 && Math.abs(F.G.joy.oy - 400) < 1e-9);
+  elements.c.onpointermove({ pointerId: 1, clientX: 270 + 200, clientY: 540 });
+  assert.ok(Math.abs(F.G.joy.x - F.G.joy.ox - 40) < 1e-9, 'tope del joystick en 40 px de capa');
+  elements.c.onpointerup({ pointerId: 1 });
+  // Móvil y portátil: sin zoom, como antes.
+  for (const [vw, vh] of [[390, 844], [844, 390], [1280, 800], [1366, 768]]) {
+    sandbox.innerWidth = vw; sandbox.innerHeight = vh;
+    F.size();
+    assert.equal(F.G.zoom, 1, `${vw}×${vh}`);
+    assert.equal(F.G.VW, vw);
+  }
+  // Un 4K no amplía sin fin.
+  sandbox.innerWidth = 7680; sandbox.innerHeight = 4320;
+  F.size();
+  assert.equal(F.G.zoom, 3);
+});
+
 test('joystick: solo el dedo que lo creó lo suelta; un segundo dedo no lo roba', () => {
   const { sandbox, elements } = loadGame();
   const F = sandbox.window.Farola;

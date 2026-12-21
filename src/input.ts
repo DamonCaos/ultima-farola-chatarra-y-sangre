@@ -42,15 +42,21 @@ export function keyDown(e: Key) {
 export function keyUp(e: { key: string }) {
   G.keys[e.key.toLowerCase()] = 0;
 }
-/* Joystick virtual en coordenadas de pantalla (px CSS). */
+/* Joystick virtual. Llega en px CSS de pantalla y se guarda en px de
+   la capa de pantalla, que con el zoom de la vista (camera.ts) son px
+   de mundo: así se pinta bajo el dedo y su radio crece con el zoom. */
 export function pointerDown(id: number, px: number, py: number) {
   // Un segundo dedo no roba el joystick al primero.
   if (G.joy) return false;
+  px /= G.zoom;
+  py /= G.zoom;
   G.joy = { id, ox: px, oy: py, x: px, y: py };
   return true;
 }
 export function pointerMove(id: number, px: number, py: number) {
   if (G.joy && id == G.joy.id) {
+    px /= G.zoom;
+    py /= G.zoom;
     const dx = px - G.joy.ox,
       dy = py - G.joy.oy;
     const k = Math.min(1, 40 / (Math.hypot(dx, dy) || 1));
