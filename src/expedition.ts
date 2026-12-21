@@ -39,7 +39,8 @@ import {
   runXp,
   xpForLevel,
 } from './prestige';
-import { settingsScreen, statsLine } from './menus';
+import { creditsScreen, settingsScreen, statsLine } from './menus';
+import { installedApp, quitGame } from './app';
 import { SV, blood, hurt, pool, save, shop, take } from './classic';
 import { clearLog, formatLogEntry, logText, readLog } from './diag';
 import { blackout, circle, hint, siege, streetDetails, trialMenu, vision } from './core';
@@ -2291,6 +2292,10 @@ export function home() {
       ['Potenciadores eternos · ' + META.bank + ' fichas', () => permScreen(), 'aux half'],
       ['Ajustes', () => settingsScreen(home), 'aux mini'],
       ['Registro de errores', () => logScreen(home), 'aux mini'],
+      ['Créditos', () => creditsScreen(home), 'aux mini'],
+      // Como app instalada, en su propia ventana, se sale desde aquí;
+      // en una pestaña del navegador no se puede (y se cierra la pestaña).
+      ...(installedApp() ? [['Salir del juego', () => quitGame() || home(), 'aux mini'] as MenuOption] : []),
     ],
   );
 }

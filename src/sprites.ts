@@ -657,6 +657,10 @@ function tapSound(name: 'uiNext' | 'uiBack' | 'uiTap' | 'uiGo') {
    de una sección, y no cuenta en menuOptions(). */
 const SECT = /(^| )sect( |$)/,
   HALF = /(^| )(half|mini)( |$)/;
+/* Título de la pantalla de menú que se ve ('' si no hay ninguna). */
+export function screenShown() {
+  return menu.style.display === 'grid' ? lastScreen : '';
+}
 export function screen(title: string, text: string, opts: MenuOption[], extra?: HTMLElement) {
   lastOpts = opts.filter((o) => !SECT.test(o[2] || ''));
   // Pantalla nueva: desde el juego entra con fundido escalonado; desde
@@ -865,6 +869,9 @@ db.onpointerdown = (e) => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause();
 });
+// Cambiar de ventana (Alt+Tab en el PC, o tocar fuera del juego) no
+// oculta la página, pero tampoco se está mirando: también pausa.
+addEventListener('blur', () => pause());
 export function start(
   kind: GameMode = 'mission',
   scene: number = 0,

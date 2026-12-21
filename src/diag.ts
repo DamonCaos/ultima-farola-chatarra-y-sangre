@@ -7,6 +7,7 @@
 // localStorage con tope de entradas, para poder verlo y copiarlo
 // desde el menú. No se envía nada a ningún servidor.
 
+import { VERSION } from './app';
 export interface LogEntry {
   t: string; // fecha ISO
   kind: string; // 'error' | 'softlock' | 'rescate' | 'nan' | ...
@@ -62,10 +63,13 @@ export function formatLogEntry(e: LogEntry): string {
   return when + ' · [' + e.kind + '] ' + e.msg;
 }
 
+/* Texto para copiar: con la versión delante, para saber de qué build
+   es el registro que te mandan. */
 export function logText(): string {
   const entries = readLog();
-  if (!entries.length) return 'Sin errores registrados.';
-  return entries.map(formatLogEntry).join('\n');
+  const head = 'Versión ' + VERSION + '\n';
+  if (!entries.length) return head + 'Sin errores registrados.';
+  return head + entries.map(formatLogEntry).join('\n');
 }
 
 let installed = false;

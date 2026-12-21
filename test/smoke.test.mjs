@@ -390,7 +390,7 @@ test('registro de errores: tope de 60, lectura y borrado, solo en local', () => 
   assert.ok(storage.farolaLog, 'persistido en localStorage');
   F.clearLog();
   assert.equal(F.readLog().length, 0);
-  assert.equal(F.logText(), 'Sin errores registrados.');
+  assert.equal(F.logText(), 'Versión ' + F.VERSION + '\nSin errores registrados.', 'con la versión delante');
 });
 
 test('contrato: el botón de renunciar promete lo mismo que paga', () => {
@@ -3955,4 +3955,97 @@ test('banco de jefes: la segunda mecha no marca la expedición guardada', () => 
   assert.equal(F.G.runR.revived, true, 'te levanta en el banco');
   assert.equal(storage[F.RUN_KEY], saved, 'la guardada no se entera');
   assert.equal(F.loadRun().revived, false);
+});
+
+test('escritorio: cambiar de ventana pausa la partida; en los menús no hace nada', () => {
+  const { sandbox, listeners } = loadGame();
+  const F = sandbox.Farola;
+  for (const fn of listeners.blur) fn();
+  assert.equal(F.G.state, 'menu');
+  F.start('rogue', 0, 'marks', false, 'normal');
+  F.G.modalQ = [];
+  while (F.G.modal) F.confirmHint();
+  F.play();
+  assert.equal(F.G.state, 'play');
+  for (const fn of listeners.blur) fn();
+  assert.equal(F.G.state, 'pause', 'Alt+Tab pausa');
+  assert.equal(F.menuOptions()[0][0], 'Seguir');
+});
+
+test('escritorio: pantalla completa con la tecla F y en Ajustes, solo si el navegador la permite', () => {
+  const { sandbox, elements, listeners, docListeners } = loadGame();
+  const F = sandbox.Farola;
+  const find = (p) => F.menuOptions().find((o) => o[0].startsWith(p));
+  // Sin Fullscreen API (iPhone, Node): ni opción ni error con la tecla.
+  F.settingsScreen(F.home);
+  assert.equal(find('Pantalla completa'), undefined);
+  for (const fn of listeners.keydown) fn({ key: 'f', repeat: false, preventDefault() {} });
+  // Con ella: la tecla y el botón entran y salen, y la línea se rehace.
+  const doc = sandbox.document;
+  let asked = 0;
+  doc.fullscreenEnabled = true;
+  doc.fullscreenElement = null;
+  doc.documentElement = { requestFullscreen: () => { asked++; doc.fullscreenElement = doc.documentElement; return Promise.resolve(); } };
+  doc.exitFullscreen = () => { doc.fullscreenElement = null; return Promise.resolve(); };
+  F.settingsScreen(F.home);
+  assert.match(find('Pantalla completa')[0], /Desactivada \(tecla F\)/);
+  find('Pantalla completa')[1]();
+  assert.equal(asked, 1);
+  for (const fn of docListeners.fullscreenchange) fn();
+  assert.match(find('Pantalla completa')[0], /Activada/, 'la línea sigue al estado real');
+  for (const fn of listeners.keydown) fn({ key: 'F', repeat: false, preventDefault() {} });
+  assert.equal(doc.fullscreenElement, null, 'F la quita');
+  for (const fn of listeners.keydown) fn({ key: 'f', repeat: true, preventDefault() {} });
+  assert.equal(asked, 1, 'mantener la tecla no la alterna');
+  assert.ok(!F.G.keys.f, 'F no es una tecla de juego');
+  // Fuera de Ajustes, un cambio no abre Ajustes.
+  F.home();
+  for (const fn of docListeners.fullscreenchange) fn();
+  assert.ok(find('Nueva expedición'), 'sigue en el inicio');
+  assert.ok(elements.menu);
+});
+
+test('escritorio: «Salir del juego» solo en la app instalada, y cierra la ventana', () => {
+  const plain = loadGame().sandbox.Farola;
+  plain.home();
+  assert.equal(plain.menuOptions().find((o) => o[0] === 'Salir del juego'), undefined, 'en una pestaña, no');
+  const { sandbox } = loadGame();
+  sandbox.matchMedia = (q) => ({ matches: q === '(display-mode: standalone)' });
+  sandbox.close = () => { sandbox.closed = true; };
+  const F = sandbox.Farola;
+  F.home();
+  const quit = F.menuOptions().find((o) => o[0] === 'Salir del juego');
+  assert.ok(quit, 'como app, sí');
+  quit[1]();
+  assert.equal(sandbox.closed, true);
+});
+
+test('créditos: versión, motor y licencias, y cada pista y pack de sus CREDITOS.md', () => {
+  const { sandbox, elements } = loadGame();
+  const F = sandbox.Farola;
+  assert.match(F.VERSION, /^\d+\.\d+\.\d+/, 'versión de package.json');
+  F.home();
+  F.menuOptions().find((o) => o[0] === 'Créditos')[1]();
+  const text = (el) => el.textContent + (el.children || []).map(text).join('\n');
+  const all = elements.menu.children.map(text).join('\n');
+  assert.ok(all.includes(F.VERSION), 'dice la versión');
+  assert.match(all, /Phaser .*Licencia MIT/);
+  assert.match(all, /SIL Open Font License/);
+  const md = (dir) => readFileSync(new URL(`../public/assets/${dir}/CREDITOS.md`, import.meta.url), 'utf8');
+  const music = F.creditList(md('music'));
+  assert.equal(music.length, Object.keys(F.TRACKS).length, 'una línea por pista');
+  for (const t of Object.values(F.TRACKS)) {
+    const author = t.name.split(' · ')[1];
+    assert.ok(music.some((l) => l.endsWith(', de ' + author)), 'pista de ' + author);
+  }
+  const packs = md('sfx').split('## Packs')[1].split('##')[0].split('\n').filter((l) => l.startsWith('- ')).length;
+  assert.equal(F.creditList(md('sfx')).length, packs, 'un pack por línea, sin los ficheros sueltos');
+  for (const l of [...music, ...F.creditList(md('sfx'))]) assert.ok(all.includes(l), 'en pantalla: ' + l);
+  F.menuOptions().find((o) => o[0] === 'Volver')[1]();
+  assert.ok(F.menuOptions().find((o) => o[0].startsWith('Nueva expedición')));
+});
+
+test('build: la licencia de Phaser va al lado de phaser.min.js', () => {
+  const lic = readFileSync(new URL('../dist/vendor/phaser-LICENSE.md', import.meta.url), 'utf8');
+  assert.match(lic, /MIT License/);
 });

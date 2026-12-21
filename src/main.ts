@@ -165,6 +165,7 @@ import { tickSoundscape } from './soundscape';
 import { STINGS, musicPreview, musicState, previewTrack, sting, tickMusic } from './music';
 import { TRACKS } from './tracks';
 import { OPTS, readOpts, saveOpts } from './settings';
+import { VERSION } from './app';
 import {
   REC,
   SFX,
@@ -182,6 +183,8 @@ import {
   formatTime,
   moveMenuFocus,
   musicTestScreen,
+  creditsScreen,
+  creditList,
   resetScreen,
   runSummary,
   settingsScreen,
@@ -282,6 +285,9 @@ import {
   soundScreen,
   soundTestScreen,
   musicTestScreen,
+  creditsScreen,
+  creditList,
+  VERSION,
   screen,
   play,
   pause,

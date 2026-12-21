@@ -1,6 +1,7 @@
 // Entrada de teclado y táctil, sin depender de quién la reciba: la
 // escena de Phaser (engine.ts) le pasa sus eventos y, sin Phaser, los
 // escuchadores del DOM de main.ts hacen lo mismo.
+import { toggleFullscreen } from './app';
 import { sfx } from './audio';
 import { bombOpen } from './bomb';
 import { confirmHint } from './core';
@@ -26,6 +27,12 @@ export function keyDown(e: Key) {
   if (G.state != 'play' && (k == 'arrowdown' || k == 'arrowup')) {
     e.preventDefault?.();
     moveMenuFocus(k == 'arrowdown' ? 1 : -1);
+    return;
+  }
+  // F: pantalla completa, en el juego y en los menús (el navegador
+  // solo la concede desde una tecla o un toque, como esta).
+  if (k == 'f') {
+    if (!e.repeat) toggleFullscreen();
     return;
   }
   if ((k == 'p' || k == 'escape') && !bombOpen()) {

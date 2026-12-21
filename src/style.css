@@ -182,3 +182,10 @@ button .bd{display:block;margin-top:3px;font-size:.84em;font-weight:550;line-hei
 .bomb-card.shake{animation:bomb-shake .3s ease}
 @keyframes bomb-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
 @media(prefers-reduced-motion:reduce){.bomb-clock.urgent,.bomb-warn.level-2,.bomb-card.shake,.bomb-wire.flicker{animation:none}.bomb-wire.flicker{border-style:dashed}}
+
+/* Créditos (menus.ts): lista que se desplaza dentro del menú. */
+#menu .credits,#menu-out .credits{grid-column:2/4;justify-self:stretch;max-height:46vh;overflow:auto;text-align:left;padding:10px 14px;border:1px solid #52708155;border-radius:12px;background:#0d1a28c0;font-size:.82rem;line-height:1.45;color:#c9d6e4}
+.credits h2{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:#ffca76;margin:10px 0 4px}
+.credits h2:first-child{margin-top:0}
+.credits ul{margin:0;padding-left:1.1em}
+.credits li{margin:2px 0}

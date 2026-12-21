@@ -1,9 +1,10 @@
 // Pantallas de menú que no son de una partida concreta: ajustes.
+import { VERSION, canFullscreen, isFullscreen, toggleFullscreen } from './app';
 import { legacyInfo } from './eternal';
 import { REC, type SfxName, applyVolumes, loadRecordings, sfx, soundsRecorded } from './audio';
 import { type MusicPreview, type Sting, musicPreview, previewTrack, sting } from './music';
 import { OPTS, saveOpts } from './settings';
-import { screen, tapMadeSound } from './sprites';
+import { screen, screenShown, tapMadeSound } from './sprites';
 import {
   COMMON,
   KITS,
@@ -18,6 +19,8 @@ import {
   resetProgress,
 } from './expedition';
 import { G, menu } from './state';
+import musicCredits from '../public/assets/music/CREDITOS.md?raw';
+import sfxCredits from '../public/assets/sfx/CREDITOS.md?raw';
 import type { MenuOption } from './types';
 
 const VOL_STEPS = [0, 0.25, 0.5, 0.75, 1];
@@ -361,10 +364,19 @@ export function musicTestScreen(back: () => void, playing = '') {
 
 /* Ajustes: cada botón rota su valor, se guarda al momento y la
    pantalla se refresca sin animación (mismo título). */
+/* Ajustes abiertos y a dónde vuelven, para rehacer la línea de
+   pantalla completa si cambia por fuera (Esc, F11 o la tecla F). */
+let settingsBack: (() => void) | null = null;
+if (typeof document !== 'undefined' && document.addEventListener)
+  document.addEventListener('fullscreenchange', () => {
+    if (settingsBack && screenShown() === 'Ajustes') settingsScreen(settingsBack);
+  });
+
 export function settingsScreen(back: () => void) {
   G.state = G.state === 'pause' ? 'pause' : 'menu';
+  settingsBack = back;
   const shakeName = (SHAKE_STEPS.find(([v]) => v === OPTS.shake) || SHAKE_STEPS[0])[1];
-  screen('Ajustes', 'Se guardan en este dispositivo.', [
+  screen('Ajustes', 'Se guardan en este dispositivo. Versión ' + VERSION + '.', [
     ['Sonido · ' + soundSummary(), () => soundScreen(() => settingsScreen(back))],
     [
       'Sacudida de cámara · ' + shakeName,
@@ -386,6 +398,20 @@ export function settingsScreen(back: () => void) {
         settingsScreen(back);
       },
     ],
+    // Solo donde el navegador la permite (en el iPhone, no). La línea
+    // se rehace al cambiar (escuchador de arriba).
+    ...(canFullscreen()
+      ? [
+          [
+            'Pantalla completa · ' + (isFullscreen() ? 'Activada' : 'Desactivada') + ' (tecla F)',
+            () => {
+              sfx('uiTap');
+              tapMadeSound();
+              void toggleFullscreen();
+            },
+          ] as MenuOption,
+        ]
+      : []),
     // Solo desde el inicio: a media partida, en la pausa, no se ofrece.
     ...(G.state === 'menu'
       ? [
@@ -494,4 +520,52 @@ export function moveMenuFocus(dir: 1 | -1) {
   const next = i < 0 ? (dir > 0 ? 0 : buttons.length - 1) : (i + dir + buttons.length) % buttons.length;
   if (next !== i) sfx('uiTick');
   buttons[next].focus();
+}
+
+/* Créditos: cada pieza de música y cada pack de sonidos sale de los
+   CREDITOS.md que acompañan a los ficheros (los mismos que escriben
+   tools/musica.py y tools/muestras.py), así no hay dos listas que
+   mantener. Se meten en el bundle como texto: sin red ni fetch, así
+   que se ven también sin conexión. */
+export function creditList(md: string) {
+  const out: string[] = [];
+  for (const line of md.split('\n')) {
+    const m = /^- .*?«([^»]+)», de ([^:]+):/.exec(line);
+    if (m) out.push('«' + m[1] + '», de ' + m[2].trim());
+  }
+  return out;
+}
+export function creditsScreen(back: () => void) {
+  G.state = G.state === 'pause' ? 'pause' : 'menu';
+  const box = document.createElement('div');
+  box.className = 'credits';
+  const phaser = (window as unknown as { Phaser?: { VERSION?: string } }).Phaser?.VERSION;
+  const section = (title: string, lines: string[]) => {
+    const h = document.createElement('h2');
+    h.textContent = title;
+    const ul = document.createElement('ul');
+    for (const l of lines) {
+      const li = document.createElement('li');
+      li.textContent = l;
+      ul.append(li);
+    }
+    box.append(h, ul);
+  };
+  section('Motor y letra', [
+    'Phaser ' +
+      (phaser || '3') +
+      ', © 2024 Richard Davey y Phaser Studio Inc. Licencia MIT (vendor/phaser-LICENSE.md).',
+    'Big Shoulders Display, para los títulos. SIL Open Font License 1.1 (assets/fonts/OFL.txt).',
+    'Hecho con TypeScript y Vite.',
+  ]);
+  section('Música · dominio público (CC0)', creditList(musicCredits));
+  section('Sonidos · dominio público (CC0)', creditList(sfxCredits));
+  screen(
+    'Créditos',
+    'Última farola · Chatarra y sangre, versión ' +
+      VERSION +
+      '.\nDe dónde sale cada fichero, en assets/music/CREDITOS.md y assets/sfx/CREDITOS.md.',
+    [['Volver', back, 'aux']],
+    box,
+  );
 }
