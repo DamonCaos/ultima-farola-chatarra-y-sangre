@@ -13,8 +13,9 @@
 // igual (tickBomb se llama desde tickRogue dentro de update, que
 // sigue corriendo con el panel abierto porque el estado sigue
 // siendo 'play' y no hay modal). Solo se congela con el resto del
-// juego: pausa explícita (bloqueada con el panel abierto), avisos
-// emergentes de primera vez y pestaña oculta.
+// juego: la pausa que pide el jugador (bloqueada con el panel
+// abierto), la de dejar de ver el juego (app en segundo plano, otra
+// ventana: esa sí, con el panel apartado) y los avisos de primera vez.
 import { fx, fxOn } from './fxbus';
 import { sfx } from './audio';
 import { G, R, REDUCED } from './state';
@@ -627,6 +628,17 @@ export function closeBomb() {
 
 export function hideBombPanel() {
   panel.hidden = true;
+}
+/* Volver al panel tras pausar con él abierto (sprites.ts lo aparta al
+   pausar y play() lo devuelve al seguir). */
+export function showBombPanel() {
+  const bomb = bombActive();
+  if (!bomb?.open) return;
+  paintPanel(bomb);
+  panel.hidden = false;
+}
+export function bombPanelShown() {
+  return !panel.hidden;
 }
 
 /* Cortar un cable. Acierto: avanza el progreso; con el último, bomba

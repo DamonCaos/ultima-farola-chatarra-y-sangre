@@ -2378,6 +2378,43 @@ test('bomba · la farola parpadea: espera a verse, enseña el orden y repetir cu
   }
 });
 
+test('bomba: dejar de ver el juego pausa también con el panel abierto, y al seguir vuelve el panel', () => {
+  const { sandbox, listeners, docListeners } = loadGame();
+  const F = sandbox.Farola;
+  F.drillStart(0, 'rules');
+  for (let i = 0; i < 20 && F.G.modal; i++) F.confirmHint();
+  const bomb = F.G.runR.bomb;
+  F.G.Z.length = 0;
+  F.G.p.x = bomb.x;
+  F.G.p.y = bomb.y;
+  F.update(0.02);
+  assert.equal(bomb.open, true);
+  assert.ok(F.bombPanelShown());
+  // La pausa que pides tú sigue sin existir con el panel abierto.
+  F.pause();
+  assert.equal(F.G.state, 'play', 'el reloj no para mientras piensas');
+  // La app pasa a segundo plano: pausa, y el panel se aparta.
+  sandbox.document.hidden = true;
+  for (const fn of docListeners.visibilitychange) fn();
+  sandbox.document.hidden = false;
+  assert.equal(F.G.state, 'pause');
+  assert.ok(!F.bombPanelShown(), 'sin cables bajo el menú de pausa');
+  assert.equal(bomb.open, true, 'el panel sigue abierto para cuando vuelvas');
+  // Seguir devuelve el panel tal cual.
+  F.menuOptions().find((o) => o[0] === 'Seguir')[1]();
+  assert.equal(F.G.state, 'play');
+  assert.ok(F.bombPanelShown(), 'el panel vuelve');
+  // Otra ventana (blur) también pausa, y Esc sigue la partida.
+  for (const fn of listeners.blur) fn();
+  assert.equal(F.G.state, 'pause');
+  for (const fn of listeners.keydown) fn({ key: 'Escape', repeat: false, preventDefault() {} });
+  assert.equal(F.G.state, 'play', 'Esc sigue aunque la bomba esté abierta');
+  assert.ok(F.bombPanelShown());
+  // Jugando con el panel, Esc no pausa.
+  for (const fn of listeners.keydown) fn({ key: 'Escape', repeat: false, preventDefault() {} });
+  assert.equal(F.G.state, 'play');
+});
+
 test('bomba · mientras la farola parpadea puedes moverte y esquivar; el panel vuelve si sigues al lado', () => {
   const F = loadGame().sandbox.Farola;
   F.drillStart(0, 'flash');

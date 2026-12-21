@@ -1,4 +1,4 @@
-import { BOMB_WAVES, bombHandsBusy, bombOpen } from './bomb';
+import { BOMB_WAVES, bombHandsBusy, bombOpen, hideBombPanel, showBombPanel } from './bomb';
 import { sfx, unlockAudio } from './audio';
 import { sting } from './music';
 import { snapCamera, viewZoom, worldSize } from './camera';
@@ -777,6 +777,8 @@ export function play() {
   G.joy = null;
   G.keys = {};
   G.state = 'play';
+  // Se pausó con la bomba abierta (pauseAway): el panel vuelve.
+  if (bombOpen()) showBombPanel();
   showNextHint();
 }
 export function pauseScreen() {
@@ -813,9 +815,21 @@ export function pauseScreen() {
       : [['Volver al inicio', () => confirmLeave(home, pauseScreen), 'aux']]) as MenuOption[]),
   ]);
 }
+/* Pausa que pide el jugador (II, P o Esc, Start): con el panel de la
+   bomba abierto no la hay, el reloj no para mientras piensas. */
 export function pause() {
-  // Con el panel de la bomba abierto no hay pausa: el reloj no para.
   if (G.state != 'play' || G.modal || bombOpen()) return;
+  sfx('uiOpen');
+  pauseScreen();
+}
+/* Pausa porque el juego deja de verse (la app pasa a segundo plano, se
+   bloquea el móvil, otra ventana): esta sí, también con la bomba
+   abierta, o el reloj seguiría corriendo sin que lo veas. El panel se
+   aparta (sus botones no deben responder en pausa) y play() lo
+   devuelve al seguir. */
+function pauseAway() {
+  if (G.state != 'play' || G.modal) return;
+  if (bombOpen()) hideBombPanel();
   sfx('uiOpen');
   pauseScreen();
 }
@@ -877,11 +891,11 @@ db.onpointerdown = (e) => {
   dash();
 };
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) pause();
+  if (document.hidden) pauseAway();
 });
 // Cambiar de ventana (Alt+Tab en el PC, o tocar fuera del juego) no
 // oculta la página, pero tampoco se está mirando: también pausa.
-addEventListener('blur', () => pause());
+addEventListener('blur', () => pauseAway());
 export function start(
   kind: GameMode = 'mission',
   scene: number = 0,

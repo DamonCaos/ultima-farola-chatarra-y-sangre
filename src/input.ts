@@ -43,7 +43,9 @@ export function keyDown(e: Key) {
     if (!e.repeat) toggleFullscreen();
     return;
   }
-  if ((k == 'p' || k == 'escape') && !bombOpen()) {
+  // En pausa, P o Esc siguen, también si se pausó con la bomba abierta
+  // (al dejar de verse el juego); jugando, con el panel no hay pausa.
+  if ((k == 'p' || k == 'escape') && (G.state == 'pause' || !bombOpen())) {
     if (e.repeat) return;
     if (G.state == 'pause') {
       sfx('uiGo');
