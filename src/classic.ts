@@ -159,20 +159,23 @@ export const SHOP: ShopItem[] = [
   ['vamp', 'Vampiro: cada baja cura 1', 180, 1, () => G.p.vamp++],
   ['shot', 'Cañón extra', 250, 1, () => G.p.shots++],
 ];
-export const SV: ClassicSave = (() => {
+export const CLASSIC_KEY = 'farolaS';
+/* Lo mínimo para dar por bueno el guardado de las variantes clásicas
+   (también al importar una copia, progress.ts). */
+export function validClassic(d: Record<string, unknown>) {
+  return !!d && Number.isFinite(d.pts) && Number.isFinite(d.n) && !!d.lv && typeof d.lv === 'object';
+}
+export function loadClassic(): ClassicSave {
   const base = { pts: 0, n: 0, lv: {} };
-  const d = loadSave<ClassicSave & Record<string, unknown>>(
-    'farolaS',
-    null,
-    (d) => d && Number.isFinite(d.pts) && Number.isFinite(d.n) && d.lv && typeof d.lv === 'object',
-  );
+  const d = loadSave<ClassicSave & Record<string, unknown>>(CLASSIC_KEY, null, validClassic);
   if (!d) return base;
   const lv: Record<string, number> = {};
   for (const [id, , , max] of SHOP) lv[id] = Math.max(0, Math.min(max, Math.floor(d.lv[id]) || 0));
   return { pts: Math.max(0, Math.floor(d.pts)), n: Math.max(0, Math.floor(d.n)), lv };
-})();
+}
+export const SV: ClassicSave = loadClassic();
 export function save() {
-  storeSave('farolaS', SV);
+  storeSave(CLASSIC_KEY, SV);
 }
 export function shop() {
   const items: [string, () => void, boolean][] = SHOP.map(([id, l, base, max]) => {

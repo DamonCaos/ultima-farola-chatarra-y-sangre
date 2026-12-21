@@ -9,9 +9,17 @@ import { moveMenuFocus } from './menus';
 import { dash, pause, play } from './sprites';
 import { G } from './state';
 
-type Key = { key: string; repeat?: boolean; preventDefault?: () => void };
+type Key = { key: string; repeat?: boolean; preventDefault?: () => void; target?: EventTarget | null };
+
+/* Escribiendo en un campo de texto (pegar una copia del progreso), las
+   teclas son del campo: ni flechas de menú, ni F, ni movimiento. */
+function typing(e: Key) {
+  const t = e.target as { tagName?: string } | null | undefined;
+  return !!t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT');
+}
 
 export function keyDown(e: Key) {
+  if (typing(e)) return;
   const k = e.key.toLowerCase();
   // Con un aviso emergente abierto, Enter/Espacio confirman el OK y
   // nada más: el Espacio que confirma no debe disparar la esquiva.

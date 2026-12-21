@@ -1,6 +1,7 @@
 // Pantallas de menú que no son de una partida concreta: ajustes.
 import { VERSION, canFullscreen, isFullscreen, toggleFullscreen } from './app';
 import { legacyInfo } from './eternal';
+import { backupScreen } from './progress';
 import { REC, type SfxName, applyVolumes, loadRecordings, sfx, soundsRecorded } from './audio';
 import { type MusicPreview, type Sting, musicPreview, previewTrack, sting } from './music';
 import { OPTS, saveOpts } from './settings';
@@ -415,6 +416,11 @@ export function settingsScreen(back: () => void) {
     // Solo desde el inicio: a media partida, en la pausa, no se ofrece.
     ...(G.state === 'menu'
       ? [
+          [
+            'Copia de seguridad · guardar o cargar el progreso',
+            () => backupScreen(() => settingsScreen(back)),
+            'aux',
+          ] as MenuOption,
           [
             'Borrar progreso · empezar de cero (los ajustes se quedan)',
             () => resetScreen(back),

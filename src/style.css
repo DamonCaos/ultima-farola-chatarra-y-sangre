@@ -189,3 +189,6 @@ button .bd{display:block;margin-top:3px;font-size:.84em;font-weight:550;line-hei
 .credits h2:first-child{margin-top:0}
 .credits ul{margin:0;padding-left:1.1em}
 .credits li{margin:2px 0}
+/* Pegar una copia del progreso (progress.ts). */
+#menu textarea.paste{grid-column:2/4;justify-self:stretch;min-height:7.5em;resize:vertical;padding:10px 12px;border:1px solid #52708188;border-radius:12px;background:#0b1622e6;color:#e7eef6;font:.8rem/1.4 ui-monospace,SFMono-Regular,Menlo,monospace}
+#menu textarea.paste:focus{outline:2px solid #ffca76aa}

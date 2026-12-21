@@ -4049,3 +4049,114 @@ test('build: la licencia de Phaser va al lado de phaser.min.js', () => {
   const lic = readFileSync(new URL('../dist/vendor/phaser-LICENSE.md', import.meta.url), 'utf8');
   assert.match(lic, /MIT License/);
 });
+
+test('copia de seguridad: lo que se guarda en un dispositivo se carga en otro, entero', () => {
+  // Dispositivo A, con progreso, una expedición a medias y el récord
+  // clásico en su formato viejo (número pelado).
+  const a = loadGame({
+    farolaRogue3: metaWith({ bank: 91, best: 22, wins: 2, nights: 3, opened: { marks: true, coil: true }, prestige: { xp: 500, marks: { fuerza: 2 } } }),
+    farolaS: JSON.stringify({ v: 1, pts: 300, n: 5, lv: { sp: 2 } }),
+    farola2: '4200',
+    farolaOpts: JSON.stringify({ v: 1, vol: 0.25, shake: 0, lite: true }),
+  });
+  const A = a.sandbox.Farola;
+  A.start('rogue', 0, 'marks', false, 'normal');
+  A.G.runR.scrap = 12;
+  A.storeRun('work');
+  A.home();
+  const text = A.exportProgress();
+  const copy = JSON.parse(text);
+  assert.equal(copy.game, 'ultima-farola');
+  assert.equal(copy.version, A.VERSION);
+  assert.deepEqual(Object.keys(copy.saves).sort(), ['farola2', 'farolaRogue3', 'farolaRun1', 'farolaS']);
+  assert.equal(copy.saves.farola2.best, 4200, 'el récord viejo va en el formato de ahora');
+  assert.equal(copy.saves.farolaOpts, undefined, 'los ajustes no van');
+  // Dispositivo B, con otro progreso y sus ajustes.
+  const b = loadGame({
+    farolaRogue3: metaWith({ bank: 5, best: 3 }),
+    farolaOpts: JSON.stringify({ v: 1, vol: 1, shake: 1, lite: false }),
+  });
+  const B = b.sandbox.Farola;
+  B.G.nightSel = 0;
+  const read = B.readBackup(text);
+  assert.equal(typeof read, 'object', String(read));
+  assert.match(B.describeSaves(read.saves), /prestigio \d+, 91 fichas, récord en la oleada 22, 2 victorias, expedición a medias en la oleada 1/);
+  assert.ok(B.applyBackup(read));
+  // Se lee en su sitio, sin recargar la página.
+  assert.equal(B.META.bank, 91);
+  assert.equal(B.META.nights, 3);
+  assert.equal(B.META.opened.coil, true);
+  assert.equal(B.mark('fuerza'), 2);
+  assert.equal(B.loadRun().wave, A.loadRun().wave, 'la expedición a medias llega');
+  assert.equal(JSON.parse(b.storage.farolaS).pts, 300);
+  assert.equal(JSON.parse(b.storage.farola2).best, 4200);
+  assert.equal(JSON.parse(b.storage.farolaOpts).vol, 1, 'los ajustes de B se quedan');
+  // Una copia sin expedición a medias borra la que hubiera.
+  const c = loadGame({ farolaRogue3: metaWith({ bank: 7 }) }).sandbox.Farola;
+  assert.ok(B.applyBackup(B.readBackup(c.exportProgress())));
+  assert.equal(b.storage.farolaRun1, undefined);
+  assert.equal(B.META.bank, 7);
+  assert.equal(b.storage.farolaS, undefined, 'ni variantes clásicas que no trae');
+});
+
+test('copia de seguridad: una copia rota o ajena se rechaza sin tocar nada', () => {
+  const { sandbox, storage } = loadGame({ farolaRogue3: metaWith({ bank: 33 }) });
+  const F = sandbox.Farola;
+  const before = JSON.stringify(storage);
+  const good = JSON.parse(F.exportProgress());
+  const variants = {
+    vacío: '   ',
+    'no es JSON': 'hola',
+    'otro juego': JSON.stringify({ ...good, game: 'otro' }),
+    'formato futuro': JSON.stringify({ ...good, format: 2 }),
+    'sin progreso': JSON.stringify({ ...good, saves: {} }),
+    'META dañada': JSON.stringify({ ...good, saves: { farolaRogue3: { v: 1, bank: 'muchas', best: 0, opened: {} } } }),
+    'versión de guardado ajena': JSON.stringify({ ...good, saves: { farolaRogue3: { ...good.saves.farolaRogue3, v: 9 } } }),
+    'expedición dañada': JSON.stringify({ ...good, saves: { ...good.saves, farolaRun1: { v: 1, kit: 'láser', wave: 99 } } }),
+    enorme: 'x'.repeat(300 * 1024),
+  };
+  for (const [name, text] of Object.entries(variants)) {
+    const r = F.readBackup(text);
+    assert.equal(typeof r, 'string', name);
+    F.confirmScreen(text, F.home);
+    assert.match(F.menuOptions()[0][0], /Guardar en un fichero/, name + ': vuelve a la copia de seguridad');
+  }
+  assert.equal(JSON.stringify(storage), before, 'nada tocado');
+  assert.equal(F.META.bank, 33);
+  // Claves que esta versión no conoce: se ignoran, no rompen la copia.
+  const extra = JSON.stringify({ ...good, saves: { ...good.saves, farolaFuturo: { v: 1 } } });
+  assert.equal(typeof F.readBackup(extra), 'object');
+});
+
+test('copia de seguridad: en Ajustes desde el inicio, pegar y confirmar con «No» primero', () => {
+  const src = loadGame({ farolaRogue3: metaWith({ bank: 64 }) }).sandbox.Farola.exportProgress();
+  const { sandbox, elements, listeners } = loadGame({ farolaRogue3: metaWith({ bank: 2 }) });
+  const F = sandbox.Farola;
+  const find = (p) => F.menuOptions().find((o) => o[0].startsWith(p));
+  F.G.state = 'pause';
+  F.settingsScreen(() => {});
+  assert.equal(find('Copia de seguridad'), undefined, 'a media partida no se ofrece');
+  F.home();
+  F.settingsScreen(F.home);
+  find('Copia de seguridad')[1]();
+  assert.ok(find('Guardar en un fichero') && find('Copiar como texto') && find('Cargar un fichero'));
+  find('Pegar un texto')[1]();
+  const ta = elements.menu.children.findLast((el) => el.className === 'paste');
+  assert.ok(ta, 'campo para pegar');
+  // Escribir en el campo no mueve el menú ni pone pantalla completa.
+  for (const fn of listeners.keydown) fn({ key: 'f', target: { tagName: 'TEXTAREA' }, preventDefault() {} });
+  assert.ok(!F.G.keys.f);
+  ta.value = src;
+  find('Cargar el texto pegado')[1]();
+  assert.equal(F.menuOptions()[0][0], 'No, volver', 'lo primero es no cargar');
+  F.menuOptions()[0][1]();
+  assert.equal(F.META.bank, 2, 'decir que no no toca nada');
+  find('Pegar un texto')[1]();
+  elements.menu.children.findLast((el) => el.className === 'paste').value = src;
+  find('Cargar el texto pegado')[1]();
+  find('Sí, cargar la copia')[1]();
+  assert.equal(F.META.bank, 64);
+  assert.ok(find('Guardar en un fichero'), 'vuelve a la copia de seguridad');
+  find('Volver')[1]();
+  assert.ok(find('Copia de seguridad'), 'y de ahí a Ajustes');
+});

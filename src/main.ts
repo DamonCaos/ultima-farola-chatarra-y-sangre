@@ -167,6 +167,15 @@ import { TRACKS } from './tracks';
 import { OPTS, readOpts, saveOpts } from './settings';
 import { VERSION } from './app';
 import {
+  PROGRESS_KEYS,
+  applyBackup,
+  backupScreen,
+  confirmScreen,
+  describeSaves,
+  exportProgress,
+  readBackup,
+} from './progress';
+import {
   REC,
   SFX,
   applyVolumes,
@@ -288,6 +297,13 @@ import {
   creditsScreen,
   creditList,
   VERSION,
+  PROGRESS_KEYS,
+  exportProgress,
+  readBackup,
+  applyBackup,
+  describeSaves,
+  backupScreen,
+  confirmScreen,
   screen,
   play,
   pause,

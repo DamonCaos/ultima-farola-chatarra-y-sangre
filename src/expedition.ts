@@ -41,7 +41,7 @@ import {
 } from './prestige';
 import { creditsScreen, settingsScreen, statsLine } from './menus';
 import { installedApp, quitGame } from './app';
-import { SV, blood, hurt, pool, save, shop, take } from './classic';
+import { SV, blood, hurt, loadClassic, pool, save, shop, take } from './classic';
 import { clearLog, formatLogEntry, logText, readLog } from './diag';
 import { blackout, circle, hint, siege, streetDetails, trialMenu, vision } from './core';
 import { outlinedText, popScale } from './render';
@@ -147,14 +147,17 @@ function freshMeta(): Meta {
     prestige: emptyPrestige(),
   };
 }
+export const META_KEY = 'farolaRogue3';
+/* Lo mínimo para dar por bueno un guardado de META (también al
+   importar una copia, progress.ts); el resto se sanea al cargar. */
+export function validMeta(d: Record<string, unknown>) {
+  return (
+    !!d && Number.isFinite(d.bank) && Number.isFinite(d.best) && !!d.opened && typeof d.opened === 'object'
+  );
+}
 export function rootMeta(): Meta {
   const base = freshMeta();
-  const d = loadSave<Meta & Record<string, unknown>>(
-    'farolaRogue3',
-    null,
-    (d) =>
-      d && Number.isFinite(d.bank) && Number.isFinite(d.best) && d.opened && typeof d.opened === 'object',
-  );
+  const d = loadSave<Meta & Record<string, unknown>>(META_KEY, null, validMeta);
   if (!d) return base;
   return {
     bank: Math.max(0, Math.floor(d.bank)),
@@ -172,7 +175,7 @@ export function rootMeta(): Meta {
 }
 export const META: Meta = rootMeta();
 export function saveR() {
-  storeSave('farolaRogue3', META);
+  storeSave(META_KEY, META);
 }
 /* Borrar progreso (desde Ajustes, con confirmación): deja el juego
    como recién instalado. Fichas, potenciadores, kits, récord,
@@ -191,6 +194,16 @@ export function resetProgress() {
   // avisos de cada mecánica vuelven a salir como la primera vez.
   G.nightSel = 0;
   G.taught.clear();
+  pickLater = false;
+  lastGain = { xp: 0, from: 0, to: 0 };
+}
+/* Tras importar una copia del progreso (progress.ts), que ya está en
+   el almacenamiento: META y SV se vuelven a leer en su sitio, como en
+   resetProgress, y la noche elegida no pasa de las desbloqueadas. */
+export function reloadProgress() {
+  Object.assign(META, rootMeta());
+  Object.assign(SV, loadClassic());
+  G.nightSel = Math.min(G.nightSel, META.nights);
   pickLater = false;
   lastGain = { xp: 0, from: 0, to: 0 };
 }
