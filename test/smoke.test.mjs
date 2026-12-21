@@ -2762,6 +2762,32 @@ test('taller: volver a tirar cuesta 3 y luego 5, cobra y respeta la reservada', 
   assert.deepEqual([...q.shop.offers], offersNow);
 });
 
+test('menús: al llegar desde el juego, los toques de los primeros 400 ms no cuentan', () => {
+  let now = 1000;
+  const { sandbox, elements } = loadGame({}, { globals: { performance: { now: () => now } } });
+  const F = sandbox.Farola;
+  clearedFirstWave(F);
+  const q = F.G.runR;
+  const scrap = q.scrap;
+  // El dedo que esquivaba cae en «Volver a tirar» al aparecer el taller.
+  now += 120;
+  button(elements, 'Volver a tirar').onclick();
+  assert.equal(q.scrap, scrap, 'no cobra');
+  assert.equal(q.shop.rolls, 0, 'ni tira');
+  now += 300;
+  button(elements, 'Volver a tirar').onclick();
+  assert.equal(q.scrap, scrap - 3, 'pasado el momento, sí');
+  assert.equal(q.shop.rolls, 1);
+  // Dentro del menú, de pantalla en pantalla, no hay espera.
+  button(elements, 'Reservar una mejora').onclick();
+  assert.ok(button(elements, 'Volver'), 'sin espera entre pantallas');
+  // Sin partida detrás (el inicio), tampoco.
+  F.home();
+  now += 10;
+  button(elements, 'Ajustes').onclick();
+  assert.ok(!F.menuOptions().some((o) => o[0].startsWith('Nueva expedición')), 'del inicio a Ajustes al momento');
+});
+
 test('mejoras nuevas: luz, chatarra, esquiva y rebote hacen lo que dicen', () => {
   const { sandbox } = loadGame();
   const F = sandbox.Farola;

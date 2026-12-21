@@ -630,8 +630,16 @@ function ghostOut(kind: 'fwd' | 'back' | 'game') {
    ya tiene su sonido de juego. */
 const BACK = /^(Volver|No, volver|Salir|Guardar y salir)/;
 let tap: { back: boolean; sounded: boolean; moved: boolean } | null = null;
+/* Al llegar desde el juego (fin de oleada, caer, pausa), el dedo que
+   esquivaba con ⚡ o movía el joystick puede caer justo donde aparece un
+   botón: los toques de los primeros 400 ms no cuentan, para no pulsar
+   «Volver a tirar» o una mejora sin querer. Sin reloj (Node), sin espera. */
+const ARRIVE_QUIET = 400;
+let quietUntil = 0;
+const hasClock = () => typeof performance !== 'undefined';
 function tapped(label: string, f: () => void) {
   return () => {
+    if (quietUntil && hasClock() && performance.now() < quietUntil) return;
     tap = { back: BACK.test(label), sounded: false, moved: false };
     try {
       f();
@@ -669,6 +677,7 @@ export function screen(title: string, text: string, opts: MenuOption[], extra?: 
   // animación, salvo que el mismo toque ya la esté animando.
   const shown = menu.style.display === 'grid';
   const fresh = title !== lastScreen || !shown;
+  if (!shown && G.p && hasClock()) quietUntil = performance.now() + ARRIVE_QUIET;
   const back = !!tap?.back;
   tapSound(fresh ? (back ? 'uiBack' : 'uiNext') : 'uiTap');
   let cls = '';
