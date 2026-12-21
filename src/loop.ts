@@ -228,6 +228,10 @@ export function update(dt: number) {
   for (const k in PW) if (timers[k] > 0) timers[k] -= dt;
   let dx = (G.keys.d || G.keys.arrowright ? 1 : 0) - (G.keys.a || G.keys.arrowleft ? 1 : 0),
     dy = (G.keys.s || G.keys.arrowdown ? 1 : 0) - (G.keys.w || G.keys.arrowup ? 1 : 0);
+  if (G.pad.x || G.pad.y) {
+    dx = G.pad.x;
+    dy = G.pad.y;
+  }
   if (G.joy) {
     dx = (G.joy.x - G.joy.ox) / 40;
     dy = (G.joy.y - G.joy.oy) / 40;

@@ -103,6 +103,8 @@ export interface GameStateShape {
   last: number;
   now: number;
   joy: Joy | null;
+  // Dirección del stick o la cruceta del mando (gamepad.ts), -1..1.
+  pad: { x: number; y: number };
   keys: Record<string, number>;
   runR: Run | null;
   diffSel: Difficulty;
@@ -153,6 +155,7 @@ export const G: GameStateShape = {
   last: 0,
   now: 0,
   joy: null,
+  pad: { x: 0, y: 0 },
   keys: {},
   runR: null,
   diffSel: 'normal',

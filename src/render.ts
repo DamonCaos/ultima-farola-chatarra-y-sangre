@@ -1,3 +1,4 @@
+import { tickGamepad } from './gamepad';
 import { OPTS } from './settings';
 import { decayShake, depthScale, shakeOffset, spriteScale } from './anim';
 import { inView, updateCamera } from './camera';
@@ -926,6 +927,7 @@ export function loop(t: number) {
 export function tick(frame: number) {
   const fs = frameSteps(frame);
   tickMusic();
+  tickGamepad(fs.total);
   try {
     let frozen = false;
     for (let i = 0; i < fs.n && G.state == 'play' && !G.modal; i++) {

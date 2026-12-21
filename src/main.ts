@@ -166,6 +166,7 @@ import { STINGS, musicPreview, musicState, previewTrack, sting, tickMusic } from
 import { TRACKS } from './tracks';
 import { OPTS, readOpts, saveOpts } from './settings';
 import { VERSION } from './app';
+import { tickGamepad } from './gamepad';
 import {
   PROGRESS_KEYS,
   applyBackup,
@@ -297,6 +298,7 @@ import {
   creditsScreen,
   creditList,
   VERSION,
+  tickGamepad,
   PROGRESS_KEYS,
   exportProgress,
   readBackup,

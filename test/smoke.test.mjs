@@ -4160,3 +4160,68 @@ test('copia de seguridad: en Ajustes desde el inicio, pegar y confirmar con «No
   find('Volver')[1]();
   assert.ok(find('Copia de seguridad'), 'y de ahí a Ajustes');
 });
+
+test('mando: stick con zona muerta, esquiva al pulsar (no al mantener), Start pausa y B sigue', () => {
+  const { sandbox, listeners } = loadGame();
+  const F = sandbox.Farola;
+  const pad = { connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
+  let asked = 0;
+  sandbox.navigator = { getGamepads: () => (asked++, [null, pad]) };
+  F.tickGamepad(1 / 60);
+  assert.equal(asked, 0, 'sin mando conectado ni se pregunta');
+  for (const fn of listeners.gamepadconnected) fn();
+  F.start('rogue', 0, 'marks', false, 'normal');
+  F.G.modalQ = [];
+  while (F.G.modal) F.confirmHint();
+  F.play();
+  const press = (i, on = true) => { pad.buttons[i].pressed = on; F.tickGamepad(1 / 60); };
+  // Stick: dentro de la zona muerta, quieto; fuera, reescalado.
+  pad.axes = [0.12, -0.1];
+  F.tickGamepad(1 / 60);
+  assert.equal(F.G.pad.x, 0);
+  pad.axes = [0.9, 0];
+  F.tickGamepad(1 / 60);
+  assert.ok(Math.abs(F.G.pad.x - (0.9 - 0.25) / 0.75) < 1e-9, `x ${F.G.pad.x}`);
+  F.update(1 / 60);
+  assert.equal(F.G.p.mx, F.G.pad.x, 'mueve al jugador');
+  pad.axes = [0, 0];
+  press(15);
+  assert.equal(F.G.pad.x, 1, 'la cruceta manda');
+  press(15, false);
+  // A esquiva una vez por pulsación.
+  F.G.fx.dcd = 0;
+  press(0);
+  assert.ok(F.G.fx.dcd > 0, 'esquiva');
+  F.G.fx.dcd = 0;
+  F.tickGamepad(1 / 60);
+  assert.equal(F.G.fx.dcd, 0, 'mantener A no repite');
+  press(0, false);
+  press(5);
+  assert.ok(F.G.fx.dcd > 0, 'RB también');
+  press(5, false);
+  // Start pausa y vuelve; B sigue desde la pausa.
+  press(9);
+  assert.equal(F.G.state, 'pause');
+  assert.equal(F.G.pad.x, 0, 'en la pausa no hay movimiento');
+  press(9, false);
+  press(9);
+  assert.equal(F.G.state, 'play');
+  press(9, false);
+  press(9);
+  press(9, false);
+  press(1);
+  assert.equal(F.G.state, 'play', 'B sigue');
+  press(1, false);
+  // Con un aviso abierto, A lo cierra y no esquiva.
+  F.G.modal = { id: 'prueba' };
+  F.G.fx.dcd = 0;
+  press(0);
+  assert.equal(F.G.modal, null);
+  assert.equal(F.G.fx.dcd, 0);
+  press(0, false);
+  // Desconectado: quieto.
+  pad.axes = [1, 0];
+  F.tickGamepad(1 / 60);
+  for (const fn of listeners.gamepaddisconnected) fn();
+  assert.equal(F.G.pad.x, 0);
+});
