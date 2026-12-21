@@ -4289,9 +4289,14 @@ function loadSW(net) {
     if (ignoreSearch) u.search = '';
     return u.href;
   };
+  const added = [];
   const cacheObj = (name) => ({
-    addAll: async (urls) => {
-      for (const u of urls) store(name).set(new URL(u, 'https://juego.test/farola/sw.js').href, await net(new Request(new URL(u, 'https://juego.test/farola/sw.js'))));
+    addAll: async (reqs) => {
+      for (const r of reqs) {
+        const req = typeof r === 'string' ? new Request(new URL(r, 'https://juego.test/farola/sw.js')) : r;
+        added.push(req);
+        store(name).set(req.url, await net(req));
+      }
     },
     put: async (k, r) => void store(name).set(keyOf(k), r),
   });
@@ -4330,7 +4335,7 @@ function loadSW(net) {
     await Promise.all(waits);
     return out;
   };
-  return { stores, lifecycle, request, state: () => ({ skipped, claimed }) };
+  return { stores, added, lifecycle, request, state: () => ({ skipped, claimed }) };
 }
 
 test('pwa: el service worker responde sin red, y la música por trozos (206) desde la caché', async () => {
@@ -4347,6 +4352,9 @@ test('pwa: el service worker responde sin red, y la música por trozos (206) des
   const cache = [...sw.stores.keys()].find((k) => /^farola-[0-9a-f]{12}$/.test(k));
   assert.ok(cache, 'caché del build');
   assert.equal(sw.stores.get(cache).size, swFiles().length, 'todo guardado al instalar');
+  // A la red, no a la caché HTTP: un index.html viejo dejaría el juego en blanco.
+  assert.equal(sw.added.length, swFiles().length);
+  assert.deepEqual(sw.added.filter((r) => r.cache !== 'reload').map((r) => r.url), [], 'al instalar, nada de la caché HTTP');
   assert.ok(sw.state().skipped, 'toma el control sin esperar');
   sw.stores.set('farola-viejo', new Map());
   await sw.lifecycle('activate');

@@ -28,11 +28,17 @@ const MUSIC = /\/assets\/music\/[^/]+\.mp3$/;
 // coincidiría con lo guardado al instalar, que se pidió sin ella.
 const LOOSE = { ignoreSearch: true, ignoreVary: true };
 
+// Al instalarse, cada fichero se pide a la red y no a la caché HTTP del
+// navegador (cache: 'reload'): GitHub Pages deja guardarlos unos minutos,
+// y un index.html de la versión anterior apuntaría a un script que el
+// build nuevo ya no tiene: el juego se quedaría en blanco.
+const fresh = (f) => new Request(new URL(f, self.location.href).href, { cache: 'reload' });
+
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches
       .open(CACHE)
-      .then((c) => c.addAll(FILES))
+      .then((c) => c.addAll(FILES.map(fresh)))
       .then(() => self.skipWaiting()),
   );
 });
