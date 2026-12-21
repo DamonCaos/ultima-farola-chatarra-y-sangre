@@ -1,6 +1,8 @@
 import { execSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { join, relative, resolve, sep } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 
 /* Phaser va en su propio fichero (vendor/phaser.min.js) en vez de
@@ -26,6 +28,46 @@ function phaserVendor(): Plugin {
   };
 }
 
+/* App instalable: escribe dist/sw.js desde src/sw.template.js con la
+   lista de ficheros del build (todos menos la música, que se guarda al
+   sonar) y dos nombres de caché que salen del contenido: uno de todo lo
+   demás y otro solo de la música, para que un cambio en el código no
+   obligue a bajar otra vez los 14 MB de música. */
+function pwa(): Plugin {
+  let outDir = 'dist';
+  const walk = (dir: string): string[] =>
+    readdirSync(dir).flatMap((f) => {
+      const p = join(dir, f);
+      return statSync(p).isDirectory() ? walk(p) : [p];
+    });
+  const hash = (root: string, files: string[]) => {
+    const h = createHash('sha256');
+    for (const f of files) h.update(f).update(readFileSync(join(root, f)));
+    return h.digest('hex').slice(0, 12);
+  };
+  return {
+    name: 'pwa',
+    apply: 'build',
+    configResolved(c) {
+      outDir = resolve(c.root, c.build.outDir);
+    },
+    closeBundle() {
+      const all = walk(outDir)
+        .map((p) => relative(outDir, p).split(sep).join('/'))
+        .filter((f) => f !== 'sw.js')
+        .sort();
+      const music = all.filter((f) => f.startsWith('assets/music/') && f.endsWith('.mp3'));
+      const files = all.filter((f) => !music.includes(f));
+      const sw = readFileSync(new URL('./src/sw.template.js', import.meta.url), 'utf8')
+        .replace("const CACHE = '__CACHE__'", `const CACHE = 'farola-${hash(outDir, files)}'`)
+        .replace("const MUSIC_CACHE = '__MUSIC_CACHE__'", `const MUSIC_CACHE = 'farola-musica-${hash(outDir, music)}'`)
+        .replace('const FILES = __FILES__', 'const FILES = ' + JSON.stringify(['./', ...files]));
+      if (sw.includes("'__")) throw new Error('sw.template.js: falta rellenar algún hueco');
+      writeFileSync(join(outDir, 'sw.js'), sw);
+    },
+  };
+}
+
 /* Versión del juego: la de package.json y el commit del que sale el
    build (en Pages, el de main). Se ve en el inicio, en Ajustes y en el
    registro de errores, para saber qué versión tiene quien avisa de un
@@ -44,7 +86,7 @@ function version() {
 // (damoncaos.github.io/ultima-farola-chatarra-y-sangre/) y en local.
 export default defineConfig({
   base: './',
-  plugins: [phaserVendor()],
+  plugins: [phaserVendor(), pwa()],
   define: { __VERSION__: JSON.stringify(version()) },
   build: {
     rollupOptions: {

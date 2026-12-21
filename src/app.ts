@@ -35,6 +35,10 @@ export function toggleFullscreen(): Promise<void> {
    el navegador no deja que la página se cierre sola. */
 export function installedApp() {
   try {
+    // En el iPhone la app de la pantalla de inicio también es standalone,
+    // pero allí una página no puede cerrarse: se sale con el gesto.
+    if (typeof navigator !== 'undefined' && (navigator as Navigator & { standalone?: boolean }).standalone)
+      return false;
     return typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches;
   } catch {
     return false;

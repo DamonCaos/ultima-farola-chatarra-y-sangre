@@ -130,6 +130,7 @@ import {
   play,
   playerMuzzle,
   screen,
+  screenShown,
   size,
   start,
 } from './sprites';
@@ -167,6 +168,14 @@ import { TRACKS } from './tracks';
 import { OPTS, readOpts, saveOpts } from './settings';
 import { VERSION } from './app';
 import { tickGamepad } from './gamepad';
+import {
+  canPromptInstall,
+  promptInstall,
+  registerSW,
+  runningInstalled,
+  updateWaiting,
+  whenUpdate,
+} from './pwa';
 import {
   PROGRESS_KEYS,
   applyBackup,
@@ -299,6 +308,10 @@ import {
   creditList,
   VERSION,
   tickGamepad,
+  canPromptInstall,
+  promptInstall,
+  runningInstalled,
+  updateWaiting,
   PROGRESS_KEYS,
   exportProgress,
   readBackup,
@@ -504,6 +517,12 @@ function loadTitleFont() {
 }
 
 installErrorCapture();
+registerSW();
+// Si la versión nueva llega con el inicio a la vista, se rehace para
+// ofrecer estrenarla.
+whenUpdate(() => {
+  if (screenShown() === 'Chatarra<br>y sangre') home();
+});
 loadTitleFont();
 listenForUnlock();
 size();

@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import vm from 'node:vm';
 import { bundleCode, loadGame } from './harness.mjs';
 
 test('el bundle arranca y el menú se construye', () => {
@@ -4224,4 +4225,212 @@ test('mando: stick con zona muerta, esquiva al pulsar (no al mantener), Start pa
   F.tickGamepad(1 / 60);
   for (const fn of listeners.gamepaddisconnected) fn();
   assert.equal(F.G.pad.x, 0);
+});
+
+/* ===== App instalable (PWA) ===== */
+const distFile = (f) => new URL('../dist/' + f, import.meta.url);
+const pngSize = (buf) => [buf.readUInt32BE(16), buf.readUInt32BE(20)];
+function swSource() {
+  return readFileSync(distFile('sw.js'), 'utf8');
+}
+function swFiles() {
+  return JSON.parse(/const FILES = (\[.*?\]);/.exec(swSource())[1]);
+}
+function distList(dir = '') {
+  return readdirSync(distFile(dir), { withFileTypes: true }).flatMap((d) =>
+    d.isDirectory() ? distList(dir + d.name + '/') : [dir + d.name],
+  );
+}
+
+test('pwa: manifiesto con iconos que existen y miden lo que dicen; index.html lo enlaza', () => {
+  const html = readFileSync(distFile('index.html'), 'utf8');
+  assert.match(html, /<link rel="manifest" href="manifest.webmanifest">/);
+  assert.match(html, /<link rel="apple-touch-icon" href="icons\/apple-touch-icon.png">/);
+  const m = JSON.parse(readFileSync(distFile('manifest.webmanifest'), 'utf8'));
+  assert.equal(m.start_url, './');
+  assert.equal(m.scope, './');
+  assert.equal(m.display, 'fullscreen');
+  assert.ok(m.icons.some((i) => i.purpose === 'maskable'), 'icono para Android');
+  for (const icon of m.icons) {
+    const [w, h] = pngSize(readFileSync(distFile(icon.src)));
+    assert.equal(w + 'x' + h, icon.sizes, icon.src);
+  }
+  for (const f of ['icons/apple-touch-icon.png', 'icons/favicon-64.png']) assert.ok(readFileSync(distFile(f)).length > 0);
+});
+
+test('pwa: el service worker guarda todo el build menos la música, con cachés por contenido', () => {
+  const src = swSource();
+  assert.ok(!/'__|= __/.test(src), 'sin huecos sin rellenar');
+  assert.match(src, /const CACHE = 'farola-[0-9a-f]{12}'/);
+  assert.match(src, /const MUSIC_CACHE = 'farola-musica-[0-9a-f]{12}'/);
+  const files = swFiles();
+  const all = distList().filter((f) => f !== 'sw.js');
+  const music = all.filter((f) => /^assets\/music\/.*\.mp3$/.test(f));
+  assert.ok(music.length >= 8, 'hay música');
+  assert.ok(files.includes('./') && files.includes('index.html'));
+  for (const f of all) {
+    if (music.includes(f)) assert.ok(!files.includes(f), 'la música se guarda al sonar: ' + f);
+    else assert.ok(files.includes(f), 'guardado al instalar: ' + f);
+  }
+  for (const f of files) if (f !== './') assert.ok(all.includes(f), 'existe: ' + f);
+});
+
+/* Ejecuta dist/sw.js con cachés y red simuladas (Request y Response de
+   Node) y devuelve cómo responde. */
+function loadSW(net) {
+  const handlers = {};
+  const stores = new Map();
+  const store = (name) => {
+    if (!stores.has(name)) stores.set(name, new Map());
+    return stores.get(name);
+  };
+  const keyOf = (r, ignoreSearch) => {
+    const u = new URL(typeof r === 'string' ? r : r.url);
+    if (ignoreSearch) u.search = '';
+    return u.href;
+  };
+  const cacheObj = (name) => ({
+    addAll: async (urls) => {
+      for (const u of urls) store(name).set(new URL(u, 'https://juego.test/farola/sw.js').href, await net(new Request(new URL(u, 'https://juego.test/farola/sw.js'))));
+    },
+    put: async (k, r) => void store(name).set(keyOf(k), r),
+  });
+  const caches = {
+    open: async (name) => cacheObj(name),
+    keys: async () => [...stores.keys()],
+    delete: async (name) => stores.delete(name),
+    match: async (r, { cacheName, ignoreSearch } = {}) => {
+      const hit = stores.get(cacheName)?.get(keyOf(r, ignoreSearch));
+      return hit ? hit.clone() : undefined;
+    },
+  };
+  let skipped = false, claimed = false;
+  const self = {
+    location: new URL('https://juego.test/farola/sw.js'),
+    registration: { scope: 'https://juego.test/farola/' },
+    clients: { claim: async () => { claimed = true; } },
+    skipWaiting: async () => { skipped = true; },
+    addEventListener: (t, fn) => (handlers[t] = fn),
+  };
+  const sandbox = { self, caches, fetch: (r) => net(typeof r === 'string' ? new Request(r) : r), URL, Request, Response, Headers, Promise, Set };
+  vm.createContext(sandbox);
+  vm.runInContext(swSource(), sandbox);
+  const lifecycle = async (type) => {
+    let wait;
+    handlers[type]({ waitUntil: (p) => (wait = p) });
+    await wait;
+  };
+  const request = async (url, init = {}, mode) => {
+    const req = new Request('https://juego.test/farola/' + url, init);
+    if (mode) Object.defineProperty(req, 'mode', { value: mode });
+    let res;
+    const waits = [];
+    handlers.fetch({ request: req, respondWith: (p) => (res = p), waitUntil: (p) => waits.push(p) });
+    const out = res ? await res : 'red';
+    await Promise.all(waits);
+    return out;
+  };
+  return { stores, lifecycle, request, state: () => ({ skipped, claimed }) };
+}
+
+test('pwa: el service worker responde sin red, y la música por trozos (206) desde la caché', async () => {
+  const bytes = Uint8Array.from({ length: 100 }, (_, i) => i);
+  let online = true, netHits = [];
+  const net = async (req) => {
+    netHits.push(new URL(req.url).pathname + (req.headers.get('range') ? ' ' + req.headers.get('range') : ''));
+    if (!online) throw new TypeError('sin red');
+    if (req.url.endsWith('.mp3')) return new Response(bytes, { headers: { 'Content-Type': 'audio/mpeg' } });
+    return new Response('fichero ' + new URL(req.url).pathname);
+  };
+  const sw = loadSW(net);
+  await sw.lifecycle('install');
+  const cache = [...sw.stores.keys()].find((k) => /^farola-[0-9a-f]{12}$/.test(k));
+  assert.ok(cache, 'caché del build');
+  assert.equal(sw.stores.get(cache).size, swFiles().length, 'todo guardado al instalar');
+  assert.ok(sw.state().skipped, 'toma el control sin esperar');
+  sw.stores.set('farola-viejo', new Map());
+  await sw.lifecycle('activate');
+  assert.ok(!sw.stores.has('farola-viejo'), 'borra las cachés de otras versiones');
+  assert.ok(sw.state().claimed);
+
+  online = false;
+  netHits = [];
+  const page = await sw.request('?render=webgl', {}, 'navigate');
+  assert.equal(await page.text(), 'fichero /farola/index.html', 'la página, sin red y con parámetros');
+  const js = swFiles().find((f) => f.endsWith('.js') && f.startsWith('assets/'));
+  assert.equal(await (await sw.request(js)).text(), 'fichero /farola/' + js);
+  assert.deepEqual(netHits, [], 'nada a la red');
+
+  // Música: la primera vez va a la red y se guarda entera aparte.
+  online = true;
+  const first = await sw.request('assets/music/act1.mp3', { headers: { range: 'bytes=0-' } });
+  assert.equal(first.status, 200, 'de la red');
+  assert.ok(netHits.includes('/farola/assets/music/act1.mp3'), 'y se baja entera para guardarla');
+  const music = [...sw.stores.keys()].find((k) => k.startsWith('farola-musica-'));
+  assert.ok(sw.stores.get(music).has('https://juego.test/farola/assets/music/act1.mp3'));
+  // Sin red, de la caché y por trozos.
+  online = false;
+  const part = async (range) => {
+    const r = await sw.request('assets/music/act1.mp3', { headers: { range } });
+    return { status: r.status, cr: r.headers.get('content-range'), len: r.headers.get('content-length'), body: [...new Uint8Array(await r.arrayBuffer())] };
+  };
+  assert.deepEqual(await part('bytes=10-13'), { status: 206, cr: 'bytes 10-13/100', len: '4', body: [10, 11, 12, 13] });
+  assert.deepEqual((await part('bytes=97-')).body, [97, 98, 99]);
+  assert.deepEqual((await part('bytes=-2')).body, [98, 99]);
+  assert.equal((await part('bytes=200-')).status, 416);
+  const whole = await sw.request('assets/music/act1.mp3');
+  assert.equal((await whole.arrayBuffer()).byteLength, 100, 'sin Range, entera');
+  // Una pista que nunca ha sonado, sin red: error, y el juego toca la generada.
+  await assert.rejects(sw.request('assets/music/boss3.mp3', { headers: { range: 'bytes=0-' } }));
+});
+
+test('pwa: «Instalar como app» lanza el aviso del navegador o explica cómo', async () => {
+  const { sandbox, listeners } = loadGame();
+  const F = sandbox.Farola;
+  const find = (p) => F.menuOptions().find((o) => o[0].startsWith(p));
+  F.settingsScreen(F.home);
+  find('Instalar como app')[1]();
+  assert.ok(find('Volver'), 'sin aviso del navegador: cómo instalar');
+  assert.ok(F.menuOptions().length === 1);
+  // Chrome avisa: se guarda y se lanza desde el botón.
+  let prompted = 0, prevented = false;
+  const ev = { preventDefault: () => (prevented = true), prompt: async () => void prompted++, userChoice: Promise.resolve({ outcome: 'accepted' }) };
+  for (const fn of listeners.beforeinstallprompt) fn(ev);
+  assert.ok(prevented, 'el navegador no lo enseña solo');
+  assert.ok(F.canPromptInstall());
+  F.settingsScreen(F.home);
+  find('Instalar como app')[1]();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(prompted, 1);
+  assert.ok(!F.canPromptInstall(), 'el aviso solo vale una vez');
+  // Ya instalada: no se ofrece.
+  sandbox.matchMedia = (q) => ({ matches: q === '(display-mode: standalone)' });
+  F.settingsScreen(F.home);
+  assert.equal(find('Instalar como app'), undefined);
+});
+
+test('pwa: el modo sin conexión se registra y una versión nueva se ofrece en el inicio', () => {
+  const swListeners = {};
+  let registered = null;
+  const serviceWorker = {
+    controller: {},
+    addEventListener: (t, fn) => (swListeners[t] = fn),
+    register: (url) => ((registered = url), Promise.resolve()),
+  };
+  let reloaded = 0;
+  const location = { protocol: 'https:', hostname: 'damoncaos.github.io', reload: () => reloaded++ };
+  const { sandbox } = loadGame({}, { globals: { navigator: { serviceWorker }, location } });
+  const F = sandbox.Farola;
+  assert.equal(registered, './sw.js');
+  assert.ok(!F.menuOptions().some((o) => o[0].startsWith('Versión nueva')));
+  swListeners.controllerchange();
+  assert.ok(F.updateWaiting());
+  const opt = F.menuOptions().find((o) => o[0].startsWith('Versión nueva'));
+  assert.ok(opt, 'el inicio a la vista se rehace con el aviso');
+  opt[1]();
+  assert.equal(reloaded, 1);
+  // Sin https (ni localhost) no se registra.
+  let again = null;
+  loadGame({}, { globals: { navigator: { serviceWorker: { ...serviceWorker, register: (u) => ((again = u), Promise.resolve()) } }, location: { protocol: 'http:', hostname: '192.168.1.5' } } });
+  assert.equal(again, null);
 });

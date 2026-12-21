@@ -2,6 +2,7 @@
 import { VERSION, canFullscreen, isFullscreen, toggleFullscreen } from './app';
 import { legacyInfo } from './eternal';
 import { backupScreen } from './progress';
+import { canPromptInstall, promptInstall, runningInstalled } from './pwa';
 import { REC, type SfxName, applyVolumes, loadRecordings, sfx, soundsRecorded } from './audio';
 import { type MusicPreview, type Sting, musicPreview, previewTrack, sting } from './music';
 import { OPTS, saveOpts } from './settings';
@@ -399,6 +400,19 @@ export function settingsScreen(back: () => void) {
         settingsScreen(back);
       },
     ],
+    // Fuera de la app instalada: instalarla (o cómo, donde el navegador
+    // no tiene aviso propio).
+    ...(!runningInstalled()
+      ? [
+          [
+            'Instalar como app · sin conexión y en su propia ventana',
+            () =>
+              canPromptInstall()
+                ? promptInstall().then((ok) => (ok ? settingsScreen(back) : undefined))
+                : installScreen(() => settingsScreen(back)),
+          ] as MenuOption,
+        ]
+      : []),
     // Solo donde el navegador la permite (en el iPhone, no). La línea
     // se rehace al cambiar (escuchador de arriba).
     ...(canFullscreen()
@@ -573,5 +587,20 @@ export function creditsScreen(back: () => void) {
       '.\nDe dónde sale cada fichero, en assets/music/CREDITOS.md y assets/sfx/CREDITOS.md.',
     [['Volver', back, 'aux']],
     box,
+  );
+}
+
+/* Cómo instalar el juego donde el navegador no lo ofrece con un botón
+   propio (Safari, o Chrome antes de que avise). */
+export function installScreen(back: () => void) {
+  screen(
+    'Instalar como app',
+    'Instalado, el juego se abre en su propia ventana o a pantalla completa, con su icono, y funciona sin conexión. Según dónde juegues:\n\n' +
+      '• PC con Chrome o Edge: el botón de instalar de la barra de direcciones, o menú › Instalar.\n' +
+      '• Android con Chrome: menú ⋮ › Añadir a pantalla de inicio › Instalar.\n' +
+      '• iPhone o iPad con Safari: botón Compartir › Añadir a pantalla de inicio.\n' +
+      '• Firefox en el PC no instala apps web: usa Chrome o Edge.\n\n' +
+      'En el iPhone la app guarda aparte de Safari: pasa tu progreso con Ajustes › Copia de seguridad.',
+    [['Volver', back, 'aux']],
   );
 }

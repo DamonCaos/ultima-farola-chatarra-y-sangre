@@ -12,7 +12,9 @@ export function bundleCode() {
   return readFileSync(new URL(file, assets), 'utf8');
 }
 
-export function loadGame(storage = {}, { dpr = 1, width = 1280, height = 800, random = null } = {}) {
+// globals: más globales del navegador antes de cargar el bundle (los
+// que el juego mira al arrancar, como navigator.serviceWorker).
+export function loadGame(storage = {}, { dpr = 1, width = 1280, height = 800, random = null, globals = {} } = {}) {
   const elements = {};
   const listeners = {};
   const docListeners = {};
@@ -86,6 +88,7 @@ export function loadGame(storage = {}, { dpr = 1, width = 1280, height = 800, ra
       },
     },
   };
+  Object.assign(sandbox, globals);
   sandbox.window = sandbox;
   sandbox.self = sandbox;
   vm.createContext(sandbox);

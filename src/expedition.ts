@@ -41,6 +41,7 @@ import {
 } from './prestige';
 import { creditsScreen, settingsScreen, statsLine } from './menus';
 import { installedApp, quitGame } from './app';
+import { updateWaiting } from './pwa';
 import { SV, blood, hurt, loadClassic, pool, save, shop, take } from './classic';
 import { clearLog, formatLogEntry, logText, readLog } from './diag';
 import { blackout, circle, hint, siege, streetDetails, trialMenu, vision } from './core';
@@ -2282,6 +2283,10 @@ export function home() {
     'Chatarra<br>y sangre',
     'Defiende la última farola durante treinta oleadas: la calle, el parque y el infierno, cada uno con su jefe. La luz se apaga si no la alimentas con chatarra.',
     [
+      // El modo sin conexión ya tiene la versión nueva: recargar la estrena.
+      ...(updateWaiting()
+        ? [['Versión nueva lista · toca para estrenarla', () => location.reload(), 'aux hot'] as MenuOption]
+        : []),
       ...(saved ? [[resumeLabel(saved), resumeRun] as MenuOption] : []),
       ['Nueva expedición · ' + CAMPAIGN_WAVES + ' oleadas', fresh(false), saved ? 'aux' : undefined],
       // Por bloques: jugar arriba, práctica y progreso en medias filas,

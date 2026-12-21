@@ -190,7 +190,7 @@ export function backupScreen(back: () => void, note = '') {
     (note ? note + '\n\n' : '') +
       'Tu progreso: ' +
       describeSaves(readSaves()) +
-      '.\nGuárdalo para pasarlo a otro dispositivo o al juego instalado, que guarda aparte del navegador. Los ajustes no van en la copia.',
+      '.\nGuárdalo para pasarlo a otro dispositivo, o del navegador a la app en el iPhone, que guarda aparte. Los ajustes no van en la copia.',
     [
       [
         'Guardar en un fichero',
