@@ -61,6 +61,17 @@ if (typeof addEventListener === 'function') {
 export function canPromptInstall() {
   return !!prompt;
 }
+/* ¿Va metido en otra página (un iframe, como la prueba en claude.ai)?
+   El navegador solo instala la página de fuera: desde ahí no se puede,
+   y las instrucciones de siempre añadirían esa otra página, no el juego.
+   Si el navegador no deja ni mirar la de fuera, es que la hay. */
+export function framed() {
+  try {
+    return typeof window !== 'undefined' && !!window.top && window.top !== window;
+  } catch {
+    return true;
+  }
+}
 /* Lanza el aviso de instalar del navegador; true si se ha instalado. */
 export function promptInstall(): Promise<boolean> {
   const p = prompt;

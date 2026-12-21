@@ -2,7 +2,7 @@
 import { VERSION, canFullscreen, isFullscreen, toggleFullscreen } from './app';
 import { legacyInfo } from './eternal';
 import { backupScreen } from './progress';
-import { canPromptInstall, promptInstall, runningInstalled } from './pwa';
+import { canPromptInstall, framed, promptInstall, runningInstalled } from './pwa';
 import { REC, type SfxName, applyVolumes, loadRecordings, sfx, soundsRecorded } from './audio';
 import { type MusicPreview, type Sting, musicPreview, previewTrack, sting } from './music';
 import { OPTS, saveOpts } from './settings';
@@ -593,6 +593,15 @@ export function creditsScreen(back: () => void) {
 /* Cómo instalar el juego donde el navegador no lo ofrece con un botón
    propio (Safari, o Chrome antes de que avise). */
 export function installScreen(back: () => void) {
+  if (framed()) {
+    screen(
+      'Instalar como app',
+      'Aquí el juego va dentro de otra página (como la prueba en claude.ai), y el navegador solo instala la página de fuera: desde aquí no se puede.\n\n' +
+        'Ábrelo en su propia dirección, damoncaos.github.io/ultima-farola-chatarra-y-sangre, e instálalo desde allí.',
+      [['Volver', back, 'aux']],
+    );
+    return;
+  }
   screen(
     'Instalar como app',
     'Instalado, el juego se abre en su propia ventana o a pantalla completa, con su icono, y funciona sin conexión. Según dónde juegues:\n\n' +

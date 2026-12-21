@@ -4409,6 +4409,20 @@ test('pwa: «Instalar como app» lanza el aviso del navegador o explica cómo', 
   assert.equal(find('Instalar como app'), undefined);
 });
 
+test('pwa: dentro de otra página (un iframe) explica que no se puede instalar desde ahí', () => {
+  const { sandbox, elements } = loadGame({}, { globals: { top: {} } });
+  const F = sandbox.Farola;
+  F.settingsScreen(F.home);
+  F.menuOptions().find((o) => o[0].startsWith('Instalar como app'))[1]();
+  assert.match(elements.menu.innerHTML, /desde aquí no se puede/);
+  assert.doesNotMatch(elements.menu.innerHTML, /Añadir a pantalla de inicio/, 'sin instrucciones que añadirían la otra página');
+  // Fuera de un marco, las instrucciones de siempre.
+  const plain = loadGame();
+  plain.sandbox.Farola.settingsScreen(plain.sandbox.Farola.home);
+  plain.sandbox.Farola.menuOptions().find((o) => o[0].startsWith('Instalar como app'))[1]();
+  assert.match(plain.elements.menu.innerHTML, /Añadir a pantalla de inicio/);
+});
+
 test('pwa: el modo sin conexión se registra y una versión nueva se ofrece en el inicio', () => {
   const swListeners = {};
   let registered = null;
